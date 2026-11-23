@@ -302,10 +302,13 @@ instead of three inline checks.
 
 Deliberate differences from the overhaul spec, recorded so they are not mistaken for gaps:
 
-- **Repeater send-as.** The replay API has no identity parameter; an identity is applied by editing
-  the request headers. The Proxy context menu's "Send as" therefore opens a Repeater tab whose title
-  carries `[identity]`, and no per-tab override control is shown because it could not be honest about
-  what the server will do.
+- **Repeater request options.** Each Repeater tab persists its normalized replay options (saved
+  identity, HTTP/2 preference, redirect policy, TLS verification/SNI, and timeout). The request-line
+  Options popover loads saved identities from `/api/authz`; sends include only non-default option
+  overrides, so an untouched tab retains the historical sender behavior. GET↔POST uses the pure
+  `repeater-transform-model.js` conversion and updates the same per-tab editor state. `diffModel` and
+  `diffButtonModel` in `repeater.js` resolve pinned baselines only while their flow remains in the
+  tab's loaded history, otherwise falling back to the previous send.
 - **Hint strip.** The 24px panel-footer binding list is deferred: every binding is already listed in the
   shortcut sheet and the command palette, and the footer would cost vertical space on phones.
 - **Notes layout.** Notes keeps its single-column list and editor; Map and the Proxy inspector own

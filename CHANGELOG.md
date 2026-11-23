@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Repeater request options and method conversion.** Added per-tab persisted request options for saved identity selection, HTTP/2, redirects, TLS verification/SNI, and timeout, plus a guarded GET↔POST editor conversion. The existing diff action now honors pinned baselines while they remain in history and falls back when a pin is stale. (`internal/control/ui/js/repeater-options-model.js`, `repeater-transform-model.js`, `repeater-request-ui.js`, `tools.js`, `repeater.js`.)
+
 ### Changed
 
 - **Findings editing defaults to enabled, with an explicit agent-only lock in the Findings toolbar and Settings.** Persist explicit lock state across settings updates and align the responsive header chip with the available layout.

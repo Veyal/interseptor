@@ -6,12 +6,15 @@ import { animateOnce, MOTION } from './motion.js';
 import { binaryHandoff, repeaterLoadedText } from './intercept-model.js';
 import { wireListbox, focusOption } from './listbox.js';
 import { wireRepeaterExtras } from './repeater.js';
+import { wireRepeaterRequestUI } from './repeater-request-ui.js';
 import { wireIntruderPreview } from './evidence-render.js';
 import { wireIntruderExtras, chipsHTML, baselineOf, needsLargeRunConfirm, intrRowTitle, intrRequestCount, intrRepeatError, intrCountLabel, intrNumbersError, intrProgressLabel, intrValidateRegex, intrValidateTarget, intrSortRows, mergeLiveHead, presetFromEditor, pollRebasesRunRows, intrCaptureRows, intrRowSelection, INTR_MAX_DELAY_MS, INTR_MAX_NUMBERS, INTR_MAX_REPEAT } from './intruder.js';
 import { renderHTMLResponse, RENDER_CAP, flowBodyDownloadHref, flowBodyDownloadName, mountHexDump } from './core.js';
 import { flowPngMenuItems, flowSelectionImageItems, copyPreviewPng, mountFlowCopyPng, openTextFieldCtxMenu, saveFile } from './core.js';
 import { createListView, openFlow } from './core.js';
 import { readHexViewPref } from './settings-model.js';
+import { defaultRepeaterOptions, normalizeRepeaterOptions, repeaterOptionBadges, repeaterSendOptionsPayload } from './repeater-options-model.js';
+import { toggleGetPost } from './repeater-transform-model.js';
 
 // friendlySendError turns a raw backend/network error (Go's url.Parse wording,
 // net.OpError text, etc.) into a short, actionable lead sentence for a user who
@@ -292,7 +295,7 @@ function persistedText(value,fallback=''){return typeof value==='string'?value:f
 function persistedInteger(value,fallback,min,max){return Number.isSafeInteger(value)&&value>=min&&value<=max?value:fallback;}
 function persistedStringList(value){return Array.isArray(value)?value.map(item=>persistedText(item)).filter(Boolean):[];}
 function persistedPlainObject(value,fallback){return value&&typeof value==='object'&&!Array.isArray(value)?{...value}:{...fallback};}
-export function repBlank(seq){return {tid:seq,title:'new tab',label:'',method:'GET',url:'',headers:'',body:'',reqView:'pretty',resId:null,resView:'pretty',status:'',color:'',sendError:'',sourceFlowId:null,codecId:'',rawBody:'',applyOnSend:false,decodedPlain:'',reqEditEpoch:0,requestAdoptionPristine:false,warnings:[],history:[],historyKey:newRepHistoryKey(),historyVisibleCount:REP_HISTORY_RENDER_BATCH,historyNeedsMigration:false,historyLegacyURL:'',historyStoreNeedsMigration:false};}
+export function repBlank(seq){return {tid:seq,title:'new tab',label:'',method:'GET',url:'',headers:'',body:'',options:defaultRepeaterOptions(),reqView:'pretty',resId:null,resView:'pretty',status:'',color:'',sendError:'',sourceFlowId:null,codecId:'',rawBody:'',applyOnSend:false,decodedPlain:'',reqEditEpoch:0,requestAdoptionPristine:false,warnings:[],history:[],historyKey:newRepHistoryKey(),historyVisibleCount:REP_HISTORY_RENDER_BATCH,historyNeedsMigration:false,historyLegacyURL:'',historyStoreNeedsMigration:false};}
 function normalizeRepeaterTab(t,normalizedTabs=[]){
   const url=persistedText(t.url);
   const hasHistory=Object.prototype.hasOwnProperty.call(t,'history')&&Array.isArray(t.history);
@@ -308,10 +311,10 @@ function normalizeRepeaterTab(t,normalizedTabs=[]){
   const resId=Number.isSafeInteger(t.resId)&&t.resId>0?t.resId:null;
   const status=resId?persistedText(t.resStatus).slice(0,200):'';
   const resCode=persistedInteger(t.resCode,0,0,999);
-  return {tid:t.tid,method:persistedText(t.method,'GET').slice(0,32)||'GET',url,headers:persistedText(t.headers),body:persistedText(t.body),reqView,resView,resId,status,color:resId?(/cancelled/i.test(status)?'var(--fg3)':statusColor(resCode)):'',resCode,resMime:resId?persistedText(t.resMime).slice(0,200):'',resLen:resId?persistedInteger(t.resLen,0,0,Number.MAX_SAFE_INTEGER):0,resError:resId?persistedText(t.resError).slice(0,500):'',sendError:'',title:'',label:persistedText(t.label),sourceFlowId:Number.isSafeInteger(t.sourceFlowId)&&t.sourceFlowId>0?t.sourceFlowId:null,codecId:persistedText(t.codecId),rawBody:persistedText(t.rawBody),applyOnSend:!!t.applyOnSend,decodedPlain:persistedText(t.decodedPlain),reqEditEpoch:0,requestAdoptionPristine:t.requestAdoptionPristine===true,warnings:persistedStringList(t.warnings),history,historyKey,historyVisibleCount:REP_HISTORY_RENDER_BATCH,historyNeedsMigration,historyLegacyURL:historyNeedsMigration?persistedText(t.historyLegacyURL,url):'',historyStoreNeedsMigration:hasHistory&&history.length>0};
+  return {tid:t.tid,method:persistedText(t.method,'GET').slice(0,32)||'GET',url,headers:persistedText(t.headers),body:persistedText(t.body),options:t.options||defaultRepeaterOptions(),reqView,resView,resId,status,color:resId?(/cancelled/i.test(status)?'var(--fg3)':statusColor(resCode)):'',resCode,resMime:resId?persistedText(t.resMime).slice(0,200):'',resLen:resId?persistedInteger(t.resLen,0,0,Number.MAX_SAFE_INTEGER):0,resError:resId?persistedText(t.resError).slice(0,500):'',sendError:'',title:'',label:persistedText(t.label),sourceFlowId:Number.isSafeInteger(t.sourceFlowId)&&t.sourceFlowId>0?t.sourceFlowId:null,codecId:persistedText(t.codecId),rawBody:persistedText(t.rawBody),applyOnSend:!!t.applyOnSend,decodedPlain:persistedText(t.decodedPlain),reqEditEpoch:0,requestAdoptionPristine:t.requestAdoptionPristine===true,warnings:persistedStringList(t.warnings),history,historyKey,historyVisibleCount:REP_HISTORY_RENDER_BATCH,historyNeedsMigration,historyLegacyURL:historyNeedsMigration?persistedText(t.historyLegacyURL,url):'',historyStoreNeedsMigration:hasHistory&&history.length>0};
 }
 function serializeRepeaterTab(t){
-  const out={tid:t.tid,method:t.method,url:t.url,headers:t.headers,body:t.body,reqView:t.reqView||'pretty',resView:t.resView,sourceFlowId:t.sourceFlowId||null,codecId:t.codecId||'',rawBody:t.rawBody||'',applyOnSend:!!t.applyOnSend,decodedPlain:t.decodedPlain||'',label:t.label||'',requestAdoptionPristine:!!t.requestAdoptionPristine,warnings:t.warnings||[],historyKey:t.historyKey,historyNeedsMigration:!!t.historyNeedsMigration,historyLegacyURL:t.historyNeedsMigration?String(t.historyLegacyURL||t.url||''):''};
+  const out={tid:t.tid,method:t.method,url:t.url,headers:t.headers,body:t.body,options:normalizeRepeaterOptions(t.options),reqView:t.reqView||'pretty',resView:t.resView,sourceFlowId:t.sourceFlowId||null,codecId:t.codecId||'',rawBody:t.rawBody||'',applyOnSend:!!t.applyOnSend,decodedPlain:t.decodedPlain||'',label:t.label||'',requestAdoptionPristine:!!t.requestAdoptionPristine,warnings:t.warnings||[],historyKey:t.historyKey,historyNeedsMigration:!!t.historyNeedsMigration,historyLegacyURL:t.historyNeedsMigration?String(t.historyLegacyURL||t.url||''):''};
   if(t.historyStoreNeedsMigration)out.history=normalizeRepHistory(t.history);
   if(t.resId){out.resId=t.resId;out.resStatus=t.status||'';out.resCode=t.resCode||0;out.resMime=t.resMime||'';out.resLen=t.resLen||0;out.resError=t.resError||'';}
   return out;
@@ -668,6 +671,7 @@ export function repLoadEditor(){
   else if(t.sendError)setRepSendState('error','Send failed');
   else setRepSendState('idle','Send ▸');
   repSetMethod(t.method);$('#repUrl').value=t.url||'';$('#repHeaders').value=t.headers||'';
+  repRequestUI?.sync(t);
   const rv=t.reqView||'raw';
   repSyncReqSeg(rv);
   if(rv==='decoded')$('#repBody').value=t.decodedPlain||'';
@@ -723,6 +727,8 @@ export async function repSend(){
   if(t.sendPending)return;
   if(!(t.url||'').trim()){toast('enter a URL');return;}
   let body=t.body,payload={method:t.method,url:t.url.trim(),headers:t.headers,body};
+  const sendOptions=repeaterSendOptionsPayload(t.options);
+  Object.assign(payload,sendOptions);
   if((t.reqView||'raw')==='decoded'){
     if(t.applyOnSend&&t.codecId){
       payload.bodyMode='decoded';payload.codecId=t.codecId;payload.body=t.decodedPlain||'';
@@ -1082,7 +1088,7 @@ function repAddToFinding(){
   if(!t||!t.resId){toast('Send the request first — a finding attaches the captured flow','warn');return;}
   import('./findings.js').then(m=>m.addFlowToFinding(t.resId)).catch(e=>toastError('Add to finding failed',e));
 }
-let repExtras=null,intrExtras=null,intrBaseline=null,intrRender=null,intrLastRunId='';
+let repExtras=null,repRequestUI=null,intrExtras=null,intrBaseline=null,intrRender=null,intrLastRunId='';
 function syncRepActions(){
   if(repExtras)repExtras.sync();
   const btn=$('#repAddFinding');if(!btn)return;
@@ -1103,6 +1109,7 @@ function wireRepeaterActions(){
   $('#repAddFinding').onclick=repAddToFinding;
   $('#repCopyCurl').onclick=repCopyCurl;
   repExtras=wireRepeaterExtras({$,api,toast,toastError,openCtxMenu,repCur,mountFlowCopyPng,flowPngMenuItems,flowSelectionImageItems,saveFile});
+  repRequestUI=wireRepeaterRequestUI({repCur,repSaveEditor,repPersistDebounced,repRefreshHL,toast,api});
   syncRepActions();
 }
 // parseRawRequest splits an edited raw HTTP request (CRLF or LF) into method,

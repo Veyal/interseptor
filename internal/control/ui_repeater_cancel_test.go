@@ -14,7 +14,12 @@ func TestUIRepeaterCancelAbortsTheInFlightSend(t *testing.T) {
 	requireUIContains(t, ui, `id="repCancel"`, `title="Stop the request in flight (Esc)" hidden>Cancel</button>`)
 	source := readUIAsset(t, "js/tools.js")
 	requireUIContains(t, source, "onClose:t=>{t.sendAbort?.abort();return repDeleteHistory(t);}", "else if(action==='cancel'&&repCancelSend())e.preventDefault();")
-	script := repeaterRenderJS(t, source, "function friendlySendError(raw)") +
+	optionsModel := readUIAsset(t, "js/repeater-options-model.js")
+	script := repeaterRenderJS(t, optionsModel, "export function defaultRepeaterOptions()") +
+		repeaterRenderJS(t, optionsModel, "function clampInt(raw, fallback, min, max)") +
+		repeaterRenderJS(t, optionsModel, "export function normalizeRepeaterOptions(raw)") +
+		repeaterRenderJS(t, optionsModel, "export function repeaterSendOptionsPayload(raw, base = {})") +
+		repeaterRenderJS(t, source, "function friendlySendError(raw)") +
 		repeaterRenderJS(t, source, "function setRepSendState(stateName,label)") +
 		repeaterRenderJS(t, source, "export function repCancelSend()") +
 		repeaterRenderJS(t, source, "export async function repSend()") + `

@@ -75,7 +75,7 @@ type Activity struct {
 // short one-liner (e.g. "method=POST url=https://x/login"). Tool-agnostic: it
 // picks known, high-signal keys in priority order so every tool reads sensibly.
 func activitySummary(tool string, args map[string]any) string {
-	order := []string{"method", "url", "target", "host", "path", "id", "op", "input", "match", "type", "side", "status", "message", "template", "source", "scheme", "enabled", "limit"}
+	order := []string{"method", "url", "target", "host", "path", "identity", "id", "op", "input", "match", "type", "side", "status", "message", "template", "source", "scheme", "enabled", "limit"}
 	var parts []string
 	for _, k := range order {
 		v, ok := args[k]
@@ -2569,6 +2569,7 @@ func (s *Server) registerTools() {
 			"url":      p("string", "absolute URL"),
 			"headers":  map[string]any{"oneOf": []any{map[string]any{"type": "string", "description": "'Key: Value' lines"}, map[string]any{"type": "object", "description": "header map e.g. {\"User-Agent\":\"bot\"}"}}},
 			"body":     pt("string"),
+			"identity": p("string", "optional saved Authz identity name to send as (overrides captured auth/identity headers)"),
 			"bodyMode": pe("raw (default) | decoded", "raw", "decoded"),
 			"codecId":  p("string", "required when bodyMode=decoded"),
 			"flowId":   p("integer", "optional encode context"),
@@ -2582,6 +2583,9 @@ func (s *Server) registerTools() {
 			payload := map[string]any{
 				"method": argStr(a, "method"), "url": argStr(a, "url"),
 				"headers": hdr, "body": argStr(a, "body"),
+			}
+			if ident := argStr(a, "identity"); ident != "" {
+				payload["identity"] = ident
 			}
 			if bm := argStr(a, "bodyMode"); bm != "" {
 				payload["bodyMode"] = bm

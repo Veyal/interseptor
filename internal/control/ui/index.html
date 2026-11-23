@@ -477,6 +477,19 @@
       <select id="repMethod" class="rep-method" aria-label="HTTP method"><option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option><option>HEAD</option><option>OPTIONS</option><option>CONNECT</option><option>TRACE</option><option>COPY</option><option>LINK</option><option>UNLINK</option><option>PURGE</option><option>LOCK</option><option>UNLOCK</option><option>PROPFIND</option><option>VIEW</option></select>
       <input id="repUrl" class="repurl" aria-label="Request URL" placeholder="https://api.example.com/v1/resource" spellcheck="false">
       <button type="button" class="btn" id="repHistToggle" title="Show/hide this tab's send history" aria-controls="repHistory" aria-expanded="false">⟲ History</button>
+      <button type="button" class="btn" id="repToggleMethod" title="Convert GET to POST" aria-label="Convert GET to POST">GET ↔ POST</button>
+      <div class="rep-options-wrap">
+        <button type="button" class="btn" id="repOptionsBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="repOptionsPopover"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-settings"/></svg><span>Options</span><span id="repOptionBadges" class="rep-option-badges" aria-live="polite"></span></button>
+        <section id="repOptionsPopover" class="rep-options-popover" role="dialog" aria-label="Repeater request options" hidden>
+          <label>Identity<select data-option="identity" aria-label="Saved identity"><option value="">Default</option></select></label>
+          <label><input type="checkbox" data-option="http2"> Prefer HTTP/2</label>
+          <label><input type="checkbox" data-option="followRedirects"> Follow redirects</label>
+          <label>Maximum redirects<input type="number" data-option="maxRedirects" min="1" max="20" step="1"></label>
+          <label><input type="checkbox" data-option="verifyTls"> Verify TLS certificate</label>
+          <label>SNI override<input type="text" data-option="serverName" maxlength="253" spellcheck="false"></label>
+          <label>Timeout (ms)<input type="number" data-option="timeoutMs" min="0" max="600000" step="1"></label>
+        </section>
+      </div>
       <button class="btn" id="repPostmanImport" type="button" title="Select a Postman collection JSON, optionally with an environment JSON">Import Postman</button>
       <input type="file" id="repPostmanFile" accept=".json,application/json" multiple aria-label="Import Postman collection or environment" hidden>
       <button class="btn btn-primary" id="repSend" title="Send (Ctrl/⌘+Enter)"><span id="repSendLabel">Send ▸</span><span class="kbd">Ctrl/⌘+Enter</span></button>

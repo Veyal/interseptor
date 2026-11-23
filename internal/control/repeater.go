@@ -24,6 +24,7 @@ type repeaterSendJSON struct {
 	CodecID  string          `json:"codecId"`  // required when bodyMode=decoded
 	FlowID   int64           `json:"flowId"`   // optional context for encode()
 	RawBody  string          `json:"rawBody"`  // wire body for encode context (prefix/fields)
+	Identity string          `json:"identity"` // optional saved Authz identity name to apply before send
 
 	// Replay options (sender.SendOptions). All omitted -> nil options, i.e. the
 	// historical Repeater behaviour: no redirects, no TLS verification, HTTP/1.1.
@@ -100,6 +101,20 @@ func (h *toolsAPI) repeaterSend(w http.ResponseWriter, r *http.Request) {
 		httpErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	idName := strings.TrimSpace(in.Identity)
+	if idName != "" {
+		ids, err := (&authzAPI{h.Hub}).authzIdentitiesResult()
+		if err != nil {
+			httpErr(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		ident, ok := findIdentity(ids, idName)
+		if !ok {
+			httpErr(w, http.StatusNotFound, fmt.Sprintf("unknown identity %q", idName))
+			return
+		}
+		hdr = applyIdentityHeaders(hdr, ident)
+	}
 	host, hdr := splitHostHeader(hdr)
 	body := in.Body
 	if strings.EqualFold(in.BodyMode, "decoded") {
@@ -122,14 +137,15 @@ func (h *toolsAPI) repeaterSend(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := sendContext(r, in.TimeoutMs)
 	defer cancel()
 	flow, err := h.snd.Send(sender.Request{
-		Method:  in.Method,
-		URL:     in.URL,
-		Host:    host,
-		Headers: hdr,
-		Body:    []byte(body),
-		Flags:   store.FlagRepeater | aiSourceFlag(r),
-		Options: h.guardedOptions(repeaterOptions(in)),
-		Context: ctx,
+		Method:    in.Method,
+		URL:       in.URL,
+		Host:      host,
+		Headers:   hdr,
+		Body:      []byte(body),
+		Flags:     store.FlagRepeater | aiSourceFlag(r),
+		NoSession: idName != "",
+		Options:   h.guardedOptions(repeaterOptions(in)),
+		Context:   ctx,
 	})
 	if err != nil {
 		httpErr(w, http.StatusBadRequest, err.Error())

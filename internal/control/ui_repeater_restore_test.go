@@ -14,7 +14,12 @@ func TestUIRepeaterReloadRestoresTheLastResponse(t *testing.T) {
 	requireUIContains(t, source, "if(e&&e.status===404)$('#repResView').innerHTML=REP_RES_GONE")
 	// persistedText through normalizeRepeaterTab are consecutive one-liners, so
 	// one extraction (up to the first closing brace line) covers all of them.
-	script := repeaterRenderJS(t, source, "function persistedText(value,fallback='')") +
+	optionsModel := readUIAsset(t, "js/repeater-options-model.js")
+	script := repeaterRenderJS(t, optionsModel, "export function defaultRepeaterOptions()") +
+		repeaterRenderJS(t, optionsModel, "function clampInt(raw, fallback, min, max)") +
+		repeaterRenderJS(t, optionsModel, "export function normalizeRepeaterOptions(raw)") +
+
+		repeaterRenderJS(t, source, "function persistedText(value,fallback='')") +
 		repeaterRenderJS(t, source, "function serializeRepeaterTab(t)") + `
 const REP_HISTORY_RENDER_BATCH=50,newRepHistoryKey=()=>'k'+Math.random();
 const normalizeRepHistory=h=>Array.isArray(h)?h:[];

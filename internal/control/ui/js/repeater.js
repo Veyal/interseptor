@@ -31,9 +31,27 @@ export function previousHistoryEntry(history, resId) {
 export function diffModel(tab) {
   const resId = Number(tab && tab.resId) || 0;
   if (!resId) return { ok: false, reason: 'Send the request first to compare responses' };
-  const prev = previousHistoryEntry(tab.history, resId);
-  if (!prev) return { ok: false, reason: 'No earlier send in this tab to compare with' };
-  return { ok: true, currentId: resId, previousId: prev.id };
+  const pinned = Number(tab && tab.pinnedBaselineId) || 0;
+  const history = Array.isArray(tab && tab.history) ? tab.history : [];
+  const hasPinned = pinned && pinned !== resId && history.some((h) => Number(h && h.id) === pinned);
+  if (hasPinned) return { ok: true, currentId: resId, previousId: pinned, pinned: true };
+  const prev = previousHistoryEntry(history, resId);
+  if (!prev) return { ok: false, reason: pinned ? 'Pinned baseline is unavailable and there is no earlier send to compare with' : 'No earlier send in this tab to compare with' };
+  return { ok: true, currentId: resId, previousId: prev.id, pinned: false };
+}
+
+export function diffButtonModel(tab, { desktop = false } = {}) {
+  const model = diffModel(tab);
+  const title = model.ok
+    ? (model.pinned ? `Compare this response with pinned baseline #${model.previousId}` : 'Compare this response with the previous send in this tab')
+    : model.reason;
+  if (!model.ok) return { disabled: true, text: desktop ? 'Diff' : 'Compare responses', title, pinned: false };
+  return {
+    disabled: false,
+    text: desktop ? 'Diff' : model.pinned ? `Diff vs #${model.previousId}` : 'Diff vs previous',
+    title,
+    pinned: model.pinned,
+  };
 }
 
 export const phoneViewAfterSend = () => 'res';
@@ -253,9 +271,9 @@ export function wireRepeaterExtras(deps) {
     attach.disabled = proof.disabled = a.disabled;
     attach.title = a.title;
     proof.title = attachModel(t, { proof: true }).title;
-    const d = diffModel(t || {});
-    diff.disabled = !d.ok;
-    diff.title = d.ok ? 'Compare this response with the previous send in this tab' : d.reason;
+    const d = diffButtonModel(t || {});
+    diff.disabled = d.disabled;
+    diff.title = d.title;
     copy.disabled = !t || !t.resId || !!t.sendPending;
     copy.title = copy.disabled ? 'Send the request first to copy it' : 'Copy the sent request in another format';
     chip.hidden = !(t && attachedFlows.has(t.resId));
@@ -332,7 +350,7 @@ export function wireRepeaterExtras(deps) {
       png.length ? { label: 'Copy exchange as PNG', icon: 'image', children: png } : { label: 'Copy exchange as PNG', icon: 'image', disabled: true },
       ...(sel.trim() && id && flowSelectionImageItems ? flowSelectionImageItems(id, 'res', sel) : []),
       { sep: true },
-      { label: 'Diff vs previous send', icon: 'diff', disabled: !diffModel(t || {}).ok, act: runDiff },
+      { label: diffButtonModel(t || {}).text, icon: 'diff', disabled: diffButtonModel(t || {}).disabled, act: runDiff },
       { label: 'Attach as evidence', icon: 'attach', disabled: attachModel(t).disabled, act: () => runAttach(false, resView) },
       { label: 'Save as proof', icon: 'status-done', disabled: attachModel(t, { proof: true }).disabled, act: () => runAttach(true, resView) },
     ].filter(Boolean);
