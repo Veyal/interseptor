@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Daily pentester speed pack.** Findings editing is enabled by default with an inline agent-only lock; Proxy History supports persistent six-color flow highlights with bulk actions, filters, SSE updates, MCP, and Ability hooks; Repeater exposes per-tab identity/replay options, arbitrary pinned-response diffs, and guarded GET↔POST conversion.
+
 - **Inline quick-decode.** Selecting encoded values in History, Flow Drawer, Repeater or Intercept shows a safe, bounded preview with copy, Decoder handoff and editable-field replacement; encoding previews and actions preserve the selected text's whitespace. Base64URL is labeled only when its distinct alphabet is present, and the popover respects reduced-motion preferences.
 
 ### Changed
