@@ -105,9 +105,10 @@ type FlowFilter struct {
 	NotPaths    []string // exclude rows whose path contains any of these
 	NotStatuses []int    // exclude these exact status codes
 
-	FlowIDs []int64 // when set, only these ids (used for body search results)
-	HasNote bool    // only rows with a non-empty note
-	Tag     string  // only rows carrying this exact tag
+	FlowIDs []int64  // when set, only these ids (used for body search results)
+	HasNote bool     // only rows with a non-empty note
+	Tag     string   // only rows carrying this exact tag
+	Colors  []string // only rows carrying one of these highlight colors
 
 	// AnyText is a lower-cased anywhere-search term matched in SQL against the URL,
 	// method, MIME, client, error, note, header JSON and tags; AnyTextIDs (body hits

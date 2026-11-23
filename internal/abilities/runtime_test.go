@@ -24,6 +24,7 @@ type fakeFlowStore struct {
 	bodies  map[string]string
 	tags    map[int64][]string
 	notes   map[int64]string
+	colors  map[int64]string
 	getGate chan struct{}
 	doneCh  chan int64
 }
@@ -34,6 +35,7 @@ func newFakeFlowStore() *fakeFlowStore {
 		bodies: map[string]string{},
 		tags:   map[int64][]string{},
 		notes:  map[int64]string{},
+		colors: map[int64]string{},
 	}
 }
 
@@ -74,6 +76,19 @@ func (f *fakeFlowStore) SetFlowNote(id int64, note string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.notes[id] = note
+	if f.doneCh != nil {
+		select {
+		case f.doneCh <- id:
+		default:
+		}
+	}
+	return nil
+}
+
+func (f *fakeFlowStore) SetFlowColor(id int64, color string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.colors[id] = color
 	if f.doneCh != nil {
 		select {
 		case f.doneCh <- id:

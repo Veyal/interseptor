@@ -133,6 +133,7 @@ type Flow struct {
 	Error               string
 	Flags               int64
 	Note                string   // free-text annotation an operator (or the AI) attaches to the flow
+	Color               string   // highlight palette name ("red".."purple") or ""
 	Tags                []string // labels attached to the flow (manual or AI); loaded on demand, not a flows column
 }
 
@@ -158,7 +159,7 @@ const (
 const flowColumns = `id, ts, method, original_method, scheme, host, port, path, original_path, http_version, status, original_status,
 		req_headers, res_headers, original_req_headers, original_res_headers,
 		req_body_hash, res_body_hash, original_req_body_hash, original_res_body_hash,
-		req_len, res_len, mime, duration_ms, client_addr, error, flags, note`
+		req_len, res_len, mime, duration_ms, client_addr, error, flags, note, color`
 
 const schema = `
 CREATE TABLE IF NOT EXISTS flows (
@@ -173,7 +174,8 @@ CREATE TABLE IF NOT EXISTS flows (
   req_len INTEGER, res_len INTEGER,
   mime TEXT, duration_ms INTEGER, client_addr TEXT, error TEXT,
   flags INTEGER NOT NULL DEFAULT 0,
-  note TEXT NOT NULL DEFAULT ''
+  note TEXT NOT NULL DEFAULT '',
+  color TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_flows_host ON flows(host);
 CREATE INDEX IF NOT EXISTS idx_flows_status ON flows(status);
@@ -466,6 +468,7 @@ func Open(dir string) (*Store, error) {
 	// which is the idempotent no-op we want to ignore.
 	for _, mig := range []string{
 		`ALTER TABLE flows ADD COLUMN note TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE flows ADD COLUMN color TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE flows ADD COLUMN original_req_headers TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE flows ADD COLUMN original_res_headers TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE flows ADD COLUMN original_req_body_hash TEXT NOT NULL DEFAULT ''`,
@@ -676,17 +679,18 @@ func insertFlowRowExec(ex flowExec, f *Flow, tags []string, id int64) error {
 	sh, _ := json.Marshal(f.ResHeaders)
 	orh, _ := json.Marshal(f.OriginalReqHeaders)
 	osh, _ := json.Marshal(f.OriginalResHeaders)
+	color, _ := NormalizeFlowColor(f.Color)
 	_, err := ex.Exec(
 		`INSERT INTO flows
 			 (id, ts, method, original_method, scheme, host, port, path, original_path, http_version, status, original_status,
 			  req_headers, res_headers, original_req_headers, original_res_headers,
 			  req_body_hash, res_body_hash, original_req_body_hash, original_res_body_hash,
-			  req_len, res_len, mime, duration_ms, client_addr, error, flags, note)
-			 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			  req_len, res_len, mime, duration_ms, client_addr, error, flags, note, color)
+			 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		id, f.TS.UnixMilli(), f.Method, f.OriginalMethod, f.Scheme, f.Host, f.Port, f.Path, f.OriginalPath, f.HTTPVersion, f.Status, f.OriginalStatus,
 		string(rh), string(sh), string(orh), string(osh),
 		f.ReqBodyHash, f.ResBodyHash, f.OriginalReqBodyHash, f.OriginalResBodyHash,
-		f.ReqLen, f.ResLen, f.Mime, f.DurationMs, f.ClientAddr, f.Error, f.Flags, f.Note)
+		f.ReqLen, f.ResLen, f.Mime, f.DurationMs, f.ClientAddr, f.Error, f.Flags, f.Note, color)
 	if err != nil {
 		return err
 	}
@@ -871,15 +875,17 @@ func scanFlow(row scanner) (*Flow, error) {
 		tsMillis   int64
 		reqH, resH string
 		orh, osh   string
+		color      sql.NullString
 	)
 	if err := row.Scan(
 		&f.ID, &tsMillis, &f.Method, &f.OriginalMethod, &f.Scheme, &f.Host, &f.Port, &f.Path, &f.OriginalPath, &f.HTTPVersion, &f.Status, &f.OriginalStatus,
 		&reqH, &resH, &orh, &osh, &f.ReqBodyHash, &f.ResBodyHash,
 		&f.OriginalReqBodyHash, &f.OriginalResBodyHash,
-		&f.ReqLen, &f.ResLen, &f.Mime, &f.DurationMs, &f.ClientAddr, &f.Error, &f.Flags, &f.Note,
+		&f.ReqLen, &f.ResLen, &f.Mime, &f.DurationMs, &f.ClientAddr, &f.Error, &f.Flags, &f.Note, &color,
 	); err != nil {
 		return nil, err
 	}
+	f.Color = color.String
 	f.TS = time.UnixMilli(tsMillis).UTC()
 	_ = json.Unmarshal([]byte(reqH), &f.ReqHeaders)
 	_ = json.Unmarshal([]byte(resH), &f.ResHeaders)

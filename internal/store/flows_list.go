@@ -9,7 +9,7 @@ import (
 
 // flowListColumns is the slim SELECT for history lists — no header JSON blobs.
 const flowListColumns = `id, ts, method, scheme, host, port, path, http_version, status,
-	req_len, res_len, mime, duration_ms, client_addr, error, flags, note`
+	req_len, res_len, mime, duration_ms, client_addr, error, flags, note, color`
 
 // QueryFlowsListFilter is like QueryFlowsFilter but skips req/res header columns — use for
 // list/summary views that only need flowJSON fields; use QueryFlowsFilter when headers or body
@@ -116,10 +116,11 @@ func scanFlowList(row scanner) (*Flow, error) {
 		clientAddr sql.NullString
 		flowErr    sql.NullString
 		note       sql.NullString
+		color      sql.NullString
 	)
 	if err := row.Scan(
 		&f.ID, &tsMillis, &method, &scheme, &host, &port, &path, &httpVer, &status,
-		&reqLen, &resLen, &mime, &durationMs, &clientAddr, &flowErr, &f.Flags, &note,
+		&reqLen, &resLen, &mime, &durationMs, &clientAddr, &flowErr, &f.Flags, &note, &color,
 	); err != nil {
 		return nil, err
 	}
@@ -137,6 +138,7 @@ func scanFlowList(row scanner) (*Flow, error) {
 	f.ClientAddr = clientAddr.String
 	f.Error = flowErr.String
 	f.Note = note.String
+	f.Color = color.String
 	f.TS = time.UnixMilli(tsMillis).UTC()
 	return &f, nil
 }
@@ -246,6 +248,28 @@ func buildFlowFilterWhere(f FlowFilter) ([]string, []any) {
 	if f.Tag != "" {
 		where = append(where, "EXISTS (SELECT 1 FROM flow_tags ft WHERE ft.flow_id = flows.id AND ft.tag = ?)")
 		args = append(args, normalizeTag(f.Tag))
+	}
+	if len(f.Colors) > 0 {
+		ph := make([]string, 0, len(f.Colors))
+		seen := make(map[string]struct{}, len(f.Colors))
+		for _, raw := range f.Colors {
+			c := strings.ToLower(strings.TrimSpace(raw))
+			if norm, ok := NormalizeFlowColor(raw); ok && norm != "" {
+				c = norm
+			}
+			if c == "" {
+				continue
+			}
+			if _, dup := seen[c]; dup {
+				continue
+			}
+			seen[c] = struct{}{}
+			ph = append(ph, "?")
+			args = append(args, c)
+		}
+		if len(ph) > 0 {
+			where = append(where, "color IN ("+strings.Join(ph, ",")+")")
+		}
 	}
 	if len(f.FlowIDs) > 0 {
 		ph := make([]string, len(f.FlowIDs))

@@ -1334,6 +1334,7 @@ func (s *Server) registerTools() {
 			"scheme":       pt("string"),
 			"status":       pr("class (4=4xx)", 1, 5),
 			"tag":          p("string", "filter by tag (exact, case-insensitive)"),
+			"color":        p("string", "filter by highlight color (comma-separated: red,orange,yellow,green,blue,purple)"),
 			"tlsFailed":    p("boolean", "only flows where TLS MITM failed (SSL pinning / untrusted CA)"),
 			"includeTools": p("boolean", "include Repeater/Intruder and other tool-generated flows (default true for agents; false = History UI filter)"),
 			"cursor":       map[string]any{"type": "integer", "minimum": 1, "description": "page older flows: the smallest id from the previous page, or its searchCursor when set"},
@@ -1341,7 +1342,7 @@ func (s *Server) registerTools() {
 		}),
 		func(a map[string]any) (string, error) {
 			q := url.Values{}
-			for _, k := range []string{"host", "method", "search", "scheme", "tag", "searchScope"} {
+			for _, k := range []string{"host", "method", "search", "scheme", "tag", "color", "searchScope"} {
 				if v := argStr(a, k); v != "" {
 					q.Set(k, v)
 				}
@@ -1584,6 +1585,58 @@ func (s *Server) registerTools() {
 				return "", err
 			}
 			return fmt.Sprintf("noted flow %d", id), nil
+		})
+
+	s.add("set_flow_color",
+		"Set or clear a highlight color on one flow (id) or many flows (ids).",
+		obj(map[string]any{
+			"id":    pt("integer"),
+			"ids":   map[string]any{"type": "array", "items": pt("integer"), "description": "flow ids for bulk update"},
+			"color": pe("highlight color (\"\" clears)", "", "red", "orange", "yellow", "green", "blue", "purple"),
+		}, "color"),
+		func(a map[string]any) (string, error) {
+			color := strings.ToLower(strings.TrimSpace(argStr(a, "color")))
+			_, hasID := a["id"]
+			_, hasFlow := a["flowId"]
+			rawIDs, hasIDs := a["ids"]
+			if (hasID || hasFlow) && hasIDs && rawIDs != nil {
+				return "", fmt.Errorf("pass either id or ids, not both")
+			}
+			if hasIDs && rawIDs != nil {
+				list, ok := rawIDs.([]any)
+				if !ok || len(list) == 0 {
+					return "", fmt.Errorf("ids must be a non-empty array of integers")
+				}
+				ids := make([]int64, 0, len(list))
+				for _, item := range list {
+					value, ok := item.(float64)
+					if !ok || value <= 0 || value != math.Trunc(value) || value > math.MaxInt64 {
+						return "", fmt.Errorf("ids: expected positive integer")
+					}
+					ids = append(ids, int64(value))
+				}
+				if _, err := s.api(http.MethodPost, "/api/flows/color", map[string]any{"ids": ids, "color": color}); err != nil {
+					return "", err
+				}
+				if color == "" {
+					return fmt.Sprintf("cleared highlight color on %d flow(s)", len(ids)), nil
+				}
+				return fmt.Sprintf("set highlight color %s on %d flow(s)", color, len(ids)), nil
+			}
+			if !hasID && !hasFlow {
+				return "", fmt.Errorf("id or non-empty ids is required")
+			}
+			id, err := reqFlowID(a)
+			if err != nil {
+				return "", err
+			}
+			if _, err := s.api(http.MethodPut, fmt.Sprintf("/api/flows/%d/color", id), map[string]any{"color": color}); err != nil {
+				return "", err
+			}
+			if color == "" {
+				return fmt.Sprintf("cleared highlight color on flow %d", id), nil
+			}
+			return fmt.Sprintf("set highlight color %s on flow %d", color, id), nil
 		})
 
 	s.add("tag_flow",

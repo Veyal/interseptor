@@ -114,7 +114,7 @@ var webPentestTools = []string{
 	// setup and scope
 	"check_readiness", "scope_from_url", "list_scope", "ca_info",
 	// triage
-	"list_flows", "get_flow", "analyze_flow", "host_stats", "list_endpoints", "list_params",
+	"list_flows", "get_flow", "analyze_flow", "host_stats", "list_endpoints", "list_params", "set_flow_color",
 	// replay and attack
 	"send_request", "start_intruder", "intruder_state",
 	// playbooks (the agent runs them itself; there is no passive scanner)

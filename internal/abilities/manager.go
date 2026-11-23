@@ -26,10 +26,11 @@ const (
 
 // Config configures a Manager over global and project ability directories.
 type Config struct {
-	GlobalDir  string
-	ProjectDir string
-	Store      FlowStore
-	OnChange   func()
+	GlobalDir   string
+	ProjectDir  string
+	Store       FlowStore
+	OnChange    func()
+	OnFlowColor func(flowID int64, color string)
 }
 
 type loadedEntry struct {
@@ -62,6 +63,7 @@ type Manager struct {
 	projectDir       string
 	store            FlowStore
 	onChange         func()
+	onFlowColor      func(flowID int64, color string)
 	entries          map[string]loadedEntry
 	scoped           map[string]map[string]loadedEntry
 	hookGen          atomic.Uint64
@@ -85,9 +87,10 @@ func NewManager(cfg Config) (*Manager, error) {
 	m := &Manager{
 		globalDir:  cfg.GlobalDir,
 		projectDir: cfg.ProjectDir,
-		store:      cfg.Store,
-		onChange:   cfg.OnChange,
-		entries:    map[string]loadedEntry{},
+		store:       cfg.Store,
+		onChange:    cfg.OnChange,
+		onFlowColor: cfg.OnFlowColor,
+		entries:     map[string]loadedEntry{},
 		scoped:     map[string]map[string]loadedEntry{},
 		hookCh:     make(chan flowHookJob, hookQueueCapacity),
 		actionSem:  make(chan struct{}, maxActionConcurrent),
@@ -675,23 +678,33 @@ func (m *Manager) runFlowHooks(flowID int64, snap *hookSnapshot) {
 			return
 		}
 		ctx, cancel := context.WithTimeout(snap.ctx, 5*time.Second)
-		tags, note, err := runFlowHook(ctx, h, flowDict)
+		res, err := runFlowHook(ctx, h, flowDict)
 		cancel()
 		if err != nil {
 			log.Printf("abilities: hook %s (%s) flow %d: %v", h.abilityID, h.entry, flowID, err)
 			continue
 		}
+		if res.warn != "" {
+			log.Printf("abilities: hook %s (%s) flow %d: %s", h.abilityID, h.entry, flowID, res.warn)
+		}
 		if m.closed.Load() || snap.ctx.Err() != nil {
 			return
 		}
-		if len(tags) > 0 {
-			if _, err := snap.store.AddFlowTags(flowID, tags); err != nil {
+		if len(res.tags) > 0 {
+			if _, err := snap.store.AddFlowTags(flowID, res.tags); err != nil {
 				log.Printf("abilities: add tags from %s on flow %d: %v", h.abilityID, flowID, err)
 			}
 		}
-		if note != "" {
-			if err := snap.store.SetFlowNote(flowID, note); err != nil {
+		if res.note != "" {
+			if err := snap.store.SetFlowNote(flowID, res.note); err != nil {
 				log.Printf("abilities: set note from %s on flow %d: %v", h.abilityID, flowID, err)
+			}
+		}
+		if res.color != "" {
+			if err := snap.store.SetFlowColor(flowID, res.color); err != nil {
+				log.Printf("abilities: set color from %s on flow %d: %v", h.abilityID, flowID, err)
+			} else if m.onFlowColor != nil {
+				m.onFlowColor(flowID, res.color)
 			}
 		}
 	}

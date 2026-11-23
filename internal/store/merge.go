@@ -87,7 +87,7 @@ func peerFlowQuery(peer *sql.DB) (string, error) {
 	}
 	return `SELECT id, ts, method, scheme, host, port, path, http_version, status,
 		req_headers, res_headers, req_body_hash, res_body_hash, req_len, res_len, mime,
-		duration_ms, client_addr, error, flags, note,
+		duration_ms, client_addr, error, flags, note, ` + optional("color") + `,
 		` + optional("original_req_headers") + `, ` + optional("original_res_headers") + `,
 		` + optional("original_req_body_hash") + `, ` + optional("original_res_body_hash") + `,
 		` + optional("original_method") + `, ` + optional("original_path") + `,
@@ -99,13 +99,17 @@ func peerFlowQuery(peer *sql.DB) (string, error) {
 func scanPeerFlow(rows *sql.Rows) (Flow, error) {
 	var f Flow
 	var tsMs int64
+	var color sql.NullString
 	var reqH, resH, orh, osh string
 	if err := rows.Scan(&f.ID, &tsMs, &f.Method, &f.Scheme, &f.Host, &f.Port, &f.Path,
 		&f.HTTPVersion, &f.Status, &reqH, &resH, &f.ReqBodyHash, &f.ResBodyHash,
-		&f.ReqLen, &f.ResLen, &f.Mime, &f.DurationMs, &f.ClientAddr, &f.Error, &f.Flags, &f.Note,
+		&f.ReqLen, &f.ResLen, &f.Mime, &f.DurationMs, &f.ClientAddr, &f.Error, &f.Flags, &f.Note, &color,
 		&orh, &osh, &f.OriginalReqBodyHash, &f.OriginalResBodyHash,
 		&f.OriginalMethod, &f.OriginalPath, &f.OriginalStatus); err != nil {
 		return f, err
+	}
+	if norm, ok := NormalizeFlowColor(color.String); ok {
+		f.Color = norm
 	}
 	f.TS = time.UnixMilli(tsMs)
 	_ = json.Unmarshal([]byte(reqH), &f.ReqHeaders)

@@ -28,10 +28,11 @@ type abilitiesAPI struct{ h *Hub }
 // asynchronous flow.captured Starlark hook once.
 func (h *Hub) ConfigureAbilities(globalDir, projectDir string) error {
 	mgr, err := abilities.NewManager(abilities.Config{
-		GlobalDir:  globalDir,
-		ProjectDir: projectDir,
-		Store:      h.st,
-		OnChange:   func() { h.broadcast(map[string]any{"type": "ability.update"}) },
+		GlobalDir:   globalDir,
+		ProjectDir:  projectDir,
+		Store:       h.st,
+		OnChange:    func() { h.broadcast(map[string]any{"type": "ability.update"}) },
+		OnFlowColor: func(flowID int64, color string) { h.broadcast(map[string]any{"type": "flow.color", "id": flowID, "color": color}) },
 	})
 	if err != nil {
 		return err
@@ -68,10 +69,11 @@ func (h *Hub) ensureAbilities() (*abilities.Manager, error) {
 		return h.abilities, nil
 	}
 	mgr, err := abilities.NewManager(abilities.Config{
-		GlobalDir:  h.GlobalDir,
-		ProjectDir: h.ProjectDir,
-		Store:      h.st,
-		OnChange:   func() { h.broadcast(map[string]any{"type": "ability.update"}) },
+		GlobalDir:   h.GlobalDir,
+		ProjectDir:  h.ProjectDir,
+		Store:       h.st,
+		OnChange:    func() { h.broadcast(map[string]any{"type": "ability.update"}) },
+		OnFlowColor: func(flowID int64, color string) { h.broadcast(map[string]any{"type": "flow.color", "id": flowID, "color": color}) },
 	})
 	if err != nil {
 		return nil, err

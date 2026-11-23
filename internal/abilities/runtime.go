@@ -28,6 +28,7 @@ type FlowStore interface {
 	OpenBody(sum string) (io.ReadCloser, error)
 	AddFlowTags(flowID int64, tags []string) ([]string, error)
 	SetFlowNote(id int64, note string) error
+	SetFlowColor(id int64, color string) error
 }
 
 const (
@@ -240,7 +241,7 @@ func initProgramCallable(p compiledProgram) (fn starlark.Callable, err error) {
 }
 
 func flowToStarlark(st FlowStore, f *store.Flow) *starlark.Dict {
-	d := starlark.NewDict(13)
+	d := starlark.NewDict(14)
 	_ = d.SetKey(starlark.String("id"), starlark.MakeInt64(f.ID))
 	_ = d.SetKey(starlark.String("method"), starlark.String(f.Method))
 	_ = d.SetKey(starlark.String("scheme"), starlark.String(f.Scheme))
@@ -254,6 +255,7 @@ func flowToStarlark(st FlowStore, f *store.Flow) *starlark.Dict {
 	_ = d.SetKey(starlark.String("reqBody"), starlark.String(readCappedBody(st, f.ReqBodyHash, MaxHookBodyBytes)))
 	_ = d.SetKey(starlark.String("resBody"), starlark.String(readCappedBody(st, f.ResBodyHash, MaxHookBodyBytes)))
 	_ = d.SetKey(starlark.String("note"), starlark.String(f.Note))
+	_ = d.SetKey(starlark.String("color"), starlark.String(f.Color))
 	d.Freeze()
 	return d
 }
@@ -293,14 +295,20 @@ func readCappedBody(st FlowStore, sum string, limit int64) string {
 	return string(data)
 }
 
-func runFlowHook(ctx context.Context, h compiledFlowHook, flowVal *starlark.Dict) (tags []string, note string, err error) {
+type hookResult struct {
+	tags  []string
+	note  string
+	color string
+	warn  string
+}
+
+func runFlowHook(ctx context.Context, h compiledFlowHook, flowVal *starlark.Dict) (res hookResult, err error) {
 	if err := ctx.Err(); err != nil {
-		return nil, "", err
+		return hookResult{}, err
 	}
 	defer func() {
 		if r := recover(); r != nil {
-			tags = nil
-			note = ""
+			res = hookResult{}
 			err = fmt.Errorf("hook %s/%s panicked: %v", h.abilityID, h.entry, r)
 		}
 	}()
@@ -311,32 +319,43 @@ func runFlowHook(ctx context.Context, h compiledFlowHook, flowVal *starlark.Dict
 
 	val, err := starlark.Call(thread, h.fn, starlark.Tuple{flowVal}, nil)
 	if err != nil {
-		return nil, "", starx.ScriptError("hook "+h.abilityID, err)
+		return hookResult{}, starx.ScriptError("hook "+h.abilityID, err)
 	}
 	return parseHookResult(val)
 }
 
-func parseHookResult(val starlark.Value) ([]string, string, error) {
+func parseHookResult(val starlark.Value) (hookResult, error) {
 	if val == nil || val == starlark.None {
-		return nil, "", nil
+		return hookResult{}, nil
 	}
 	d, ok := val.(*starlark.Dict)
 	if !ok {
-		return nil, "", fmt.Errorf("on_flow must return None or dict, got %s", val.Type())
+		return hookResult{}, fmt.Errorf("on_flow must return None or dict, got %s", val.Type())
 	}
 
-	var tags []string
+	var out hookResult
 	if tv, ok, _ := d.Get(starlark.String("tags")); ok && tv != starlark.None {
-		tags = extractBoundedTags(tv)
+		out.tags = extractBoundedTags(tv)
 	}
 
-	var note string
 	if nv, ok, _ := d.Get(starlark.String("note")); ok && nv != starlark.None {
 		if s, ok := starlark.AsString(nv); ok && strings.TrimSpace(s) != "" {
-			note = truncateUTF8(s, MaxNoteLen)
+			out.note = truncateUTF8(s, MaxNoteLen)
 		}
 	}
-	return tags, note, nil
+
+	if cv, ok, _ := d.Get(starlark.String("color")); ok && cv != starlark.None {
+		if s, ok := starlark.AsString(cv); !ok {
+			out.warn = fmt.Sprintf("ignoring non-string color %s", cv.Type())
+		} else if strings.TrimSpace(s) != "" {
+			if norm, valid := store.NormalizeFlowColor(s); valid && norm != "" {
+				out.color = norm
+			} else {
+				out.warn = fmt.Sprintf("ignoring invalid color %q", s)
+			}
+		}
+	}
+	return out, nil
 }
 
 func extractBoundedTags(v starlark.Value) []string {

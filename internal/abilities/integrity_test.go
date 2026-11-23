@@ -309,7 +309,8 @@ func (b *blockingHookStore) AddFlowTags(int64, []string) ([]string, error) {
 	b.mu.Unlock()
 	return nil, nil
 }
-func (b *blockingHookStore) SetFlowNote(int64, string) error { return nil }
+func (b *blockingHookStore) SetFlowNote(int64, string) error  { return nil }
+func (b *blockingHookStore) SetFlowColor(int64, string) error { return nil }
 
 func TestManagerCloseUnregistersHookAndDrains(t *testing.T) {
 	plugin.Reset()

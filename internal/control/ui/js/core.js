@@ -46,7 +46,7 @@ export function projectSwitchBlocker(){
 
 export const state={flows:[],selId:null,detail:null,intercept:{enabled:false,queue:[]},
   rules:[],scope:[],views:[],inScopeOnly:false,showManual:true,flowTruncated:false,selected:new Set(),lastSelIdx:-1,view:{req:'pretty',res:'pretty'},variant:{req:'modified',res:'modified'},sort:{key:'id',dir:-1},proxyAddr:'127.0.0.1:8080',deviceProxy:'127.0.0.1:8080',deviceProxyMode:'auto',controlAddr:'127.0.0.1:9966',
-  filters:{scheme:'',search:'',searchScope:'anywhere',method:'',status:'',host:'',tag:'',exclude:[]},notesOnly:false,hideTlsFailed:true,activity:[],actUnseen:0,tags:[],tagColors:{},flowCols:['id','method','host','path','status','size','time'],oobEnabled:false,findingsUIEditing:true};
+  filters:{scheme:'',search:'',searchScope:'anywhere',method:'',status:'',host:'',tag:'',color:'',exclude:[]},notesOnly:false,hideTlsFailed:true,activity:[],actUnseen:0,tags:[],tagColors:{},flowCols:['id','method','host','path','status','size','time'],oobEnabled:false,findingsUIEditing:true};
 
 // toast(m) = info; toast(m, 'error'|'warn'|'success') for a longer, colored one.
 // Errors and warnings are role=alert (announced assertively). Warnings live longer

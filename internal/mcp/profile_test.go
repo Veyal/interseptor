@@ -21,7 +21,7 @@ var fullToolNames = []string{
 	"collection_intruder_handoff", "collection_example_diff", "collection_run_timing",
 	"collection_attach_run_evidence",
 	"list_flows", "get_flow", "analyze_flow", "audit_endpoint", "flow_as_curl", "diff_flows",
-	"set_note", "tag_flow", "untag_flow", "list_tags",
+	"set_note", "set_flow_color", "tag_flow", "untag_flow", "list_tags",
 	"get_interception_setup", "set_interception_setup", "annotate_flow_interception",
 	"get_engagement_brief", "set_engagement_brief", "get_notes", "set_notes", "append_notes",
 	"create_finding", "list_findings", "get_finding", "list_finding_tags", "update_finding",
@@ -142,7 +142,7 @@ func TestCuratedProfilesExposeTheirDocumentedTools(t *testing.T) {
 			"list_params", "list_scope", "match_playbooks",
 			"oob_new", "oob_state", "promote_flow_to_authz", "record_playbook_coverage",
 			"render_flow_preview", "run_ability_action", "run_login_macro", "scope_from_url",
-			"send_request", "set_login_macro_from_flow", "start_intruder", "update_finding",
+			"send_request", "set_flow_color", "set_login_macro_from_flow", "start_intruder", "update_finding",
 		},
 		ProfileReporting: {
 			"check_readiness", "evaluate_finding_cvss", "export_full_project", "export_report",

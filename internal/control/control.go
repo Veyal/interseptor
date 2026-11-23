@@ -360,6 +360,7 @@ type flowJSON struct {
 	Error               string              `json:"error"`
 	Flags               int64               `json:"flags"`
 	Note                string              `json:"note"`
+	Color               string              `json:"color,omitempty"`
 	OriginalReqBodyHash string              `json:"originalReqBodyHash,omitempty"`
 	OriginalResBodyHash string              `json:"originalResBodyHash,omitempty"`
 	OriginalReqHeaders  map[string][]string `json:"originalReqHeaders,omitempty"`
@@ -494,7 +495,7 @@ func toFlowJSON(f *store.Flow) flowJSON {
 		Status: f.Status, OriginalStatus: f.OriginalStatus, Mime: f.Mime, ReqLen: f.ReqLen,
 		ResLen: f.ResLen, DurationMs: f.DurationMs, ClientAddr: f.ClientAddr, Error: f.Error, Flags: f.Flags,
 
-		Note: f.Note, Tags: f.Tags,
+		Note: f.Note, Color: f.Color, Tags: f.Tags,
 		OriginalReqBodyHash: f.OriginalReqBodyHash, OriginalResBodyHash: f.OriginalResBodyHash,
 		OriginalReqHeaders: f.OriginalReqHeaders, OriginalResHeaders: f.OriginalResHeaders,
 	}
@@ -952,6 +953,12 @@ func (h *flowAPI) listFlows(w http.ResponseWriter, r *http.Request) {
 	}
 	f.HideBrowserNoise = q.Get("hideBrowserNoise") == "1"
 	f.Tag = q.Get("tag")
+	colors, colorErr := parseFlowColorFilter(q["color"])
+	if colorErr != nil {
+		httpErr(w, http.StatusBadRequest, colorErr.Error())
+		return
+	}
+	f.Colors = colors
 	// Negative filters (repeatable): notMethod, notHost, notPath, notStatus.
 	f.NotMethods, f.NotHosts, f.NotPaths = q["notMethod"], q["notHost"], q["notPath"]
 	for _, s := range q["notStatus"] {

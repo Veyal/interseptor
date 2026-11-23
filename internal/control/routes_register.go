@@ -84,6 +84,8 @@ func (h *Hub) registerFlowRoutes(f *flowAPI) {
 	h.mux.HandleFunc("GET /api/flows/{id}/curl", f.flowCurl)
 	h.mux.HandleFunc("GET /api/flows/diff", f.diffFlows)
 	h.mux.HandleFunc("PUT /api/flows/{id}/note", f.setFlowNote)
+	h.mux.HandleFunc("PUT /api/flows/{id}/color", f.setFlowColor)
+	h.mux.HandleFunc("POST /api/flows/color", f.setFlowColorBulk)
 	h.mux.HandleFunc("PUT /api/flows/{id}/interception", f.putFlowInterception)
 	h.mux.HandleFunc("PUT /api/flows/{id}/tags", f.setFlowTags)
 	h.mux.HandleFunc("POST /api/flows/tags", f.addFlowTagsBulk)

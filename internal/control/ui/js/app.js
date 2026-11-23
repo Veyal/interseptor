@@ -468,6 +468,7 @@ const SSE_HANDLERS={
   'engagement.update':{contract:'always-reload',run:loadEngagementBrief},
   'findings.update':{contract:'panel-gated nudge (debounced)',run:debounce(()=>onPanelUpdate('findings',loadFindings),SSE_NUDGE_DEBOUNCE_MS)},
   'tags.update':{contract:'always-reload (debounced)',run:debounce(loadTags,SSE_NUDGE_DEBOUNCE_MS)},
+  'flow.color':{contract:'row patch (single or bulk)',run:m=>{const ids=Array.isArray(m.ids)?m.ids:(m.id!=null?[m.id]:[]);import('./proxy.js').then(p=>p.applyFlowColorEvent?.(ids,m.color));}},
   'allowlist.update':{contract:'visible-pane nudge',run:refreshVisibleAllowlist},
 };
 function connectEvents(){
