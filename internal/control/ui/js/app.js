@@ -8,6 +8,7 @@ import { selectFlow, revealFlowRow, focusInFlowList, renderChips, renderRows, lo
 import { renderIntercept, toggleIntercept, toggleResponseIntercept, loadRules, interceptStateGeneration, interceptFilterGeneration, mergeInterceptFilterSince, replaceInterceptState, applyInterceptDelta } from './intercept.js';
 import { repInit, intrInit, repSend, openNewRepeaterTab, sendToRepeater, sendToIntruder, intrStart, scheduleIntr, releaseWorkstationReady, uiStateSyncPending, retryUIStateSync, workspaceStorageWarningMessage } from './tools.js';
 import { openDecoder } from './decoder.js';
+import { initQuickDecode } from './quick-decode.js';
 import { loadOob } from './oob.js';
 import { loadPlaybooks, initPlaybooks } from './playbooks.js';
 import { openCodecs, loadCodecsList } from './codecs.js';
@@ -1060,4 +1061,5 @@ settleWorkspaceBootWatchdog();
 bootFirstRunUI();
 {const cb=$('#cmdkBtn');if(cb)cb.onclick=()=>cmdkOpen();}
 {const db=$('#decoderBtn');if(db)db.onclick=()=>openDecoder();}
+initQuickDecode();
 initPlaybooks();

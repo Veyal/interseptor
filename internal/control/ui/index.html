@@ -1430,6 +1430,11 @@ Content-Type: application/json
             <p class="hint u-mb-2">Optionally show Hex (hexadecimal byte dump), JSON (collapsible tree), and Params (query and form grid) tabs in History inspector and Repeater. All three are hidden by default to keep the view bar compact.</p>
             <div class="row u-gap-3 u-wrap"><button type="button" class="uisw" id="hexViewSwitch" aria-pressed="false">Hex view is off</button><button type="button" class="uisw" id="jsonViewSwitch" aria-pressed="false">JSON view is off</button><button type="button" class="uisw" id="paramsViewSwitch" aria-pressed="false">Params view is off</button></div>
           </div>
+          <div class="section settings-appearance">
+            <h3>Inline quick-decode</h3>
+            <p class="hint u-mb-2">Show a floating decode card when highlighting encoded values (JWT, Base64, URL, Hex, HTML entities, Unix timestamps) in History inspector, Flow drawer, Repeater, or Intercept. On by default.</p>
+            <div class="row u-gap-3 u-wrap"><button type="button" class="uisw on" id="quickDecodeSwitch" aria-pressed="true">Inline quick-decode on selection is on</button></div>
+          </div>
         </section>
         <section class="set-sec" data-sec="project" hidden>
           <header class="settings-section-heading"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-folder"/></svg><h2>Project &amp; data</h2></header>

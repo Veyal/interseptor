@@ -5,6 +5,7 @@ import {
   HEX_VIEW_PREF, readHexViewPref, writeHexViewPref,
   JSON_VIEW_PREF, readJsonViewPref, writeJsonViewPref,
   PARAMS_VIEW_PREF, readParamsViewPref, writeParamsViewPref,
+  QUICK_DECODE_PREF, readQuickDecodePref, writeQuickDecodePref,
   highlightRanges, matchSections, searchSummary, saveStatusText, validateTargetLines, sectionHealth, typedConfirmMatches,
   projectImportSummary, restoreNoticeText, upstreamPasswordDropWarning,
   readFlowDrawerLayoutPref, writeFlowDrawerLayoutPref, normalizeFlowDrawerLayoutChoice,
@@ -244,4 +245,28 @@ test('json and params view preferences default to off and persist on/off choices
   assert.equal(readParamsViewPref(mem), true);
   assert.equal(writeParamsViewPref(false, mem), true);
   assert.equal(readParamsViewPref(mem), false);
+});
+
+test('quick-decode preference defaults to on and persists on/off choices', () => {
+  assert.equal(QUICK_DECODE_PREF, 'interseptor.quickDecode');
+  const mem = memory();
+  assert.equal(readQuickDecodePref(mem), true);
+
+  mem.setItem(QUICK_DECODE_PREF, 'maybe');
+  assert.equal(readQuickDecodePref(mem), true);
+
+  assert.equal(writeQuickDecodePref(false, mem), true);
+  assert.equal(mem.getItem(QUICK_DECODE_PREF), 'off');
+  assert.equal(readQuickDecodePref(mem), false);
+
+  assert.equal(writeQuickDecodePref(true, mem), true);
+  assert.equal(mem.getItem(QUICK_DECODE_PREF), 'on');
+  assert.equal(readQuickDecodePref(mem), true);
+
+  const broken = {
+    getItem() { throw new Error('blocked'); },
+    setItem() { throw new Error('blocked'); },
+  };
+  assert.equal(readQuickDecodePref(broken), true);
+  assert.equal(writeQuickDecodePref(false, broken), false);
 });

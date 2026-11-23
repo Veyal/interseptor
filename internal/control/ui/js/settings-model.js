@@ -18,6 +18,7 @@ export const HINTS_PREF = 'interseptor.hints';
 export const HEX_VIEW_PREF = 'interseptor.hexView';
 export const JSON_VIEW_PREF = 'interseptor.jsonView';
 export const PARAMS_VIEW_PREF = 'interseptor.paramsView';
+export const QUICK_DECODE_PREF = 'interseptor.quickDecode';
 export const FLOW_DRAWER_LAYOUT_PREF = 'interseptor.flowDrawerLayout';
 export const FLOW_DRAWER_LAYOUT_CHOICES = [
   { id: 'bottom', label: 'Bottom panel' },
@@ -85,6 +86,10 @@ export function readJsonViewPref(storage) { return readBoolPref(JSON_VIEW_PREF, 
 export function writeJsonViewPref(on, storage) { return writeBoolPref(JSON_VIEW_PREF, on, storage); }
 export function readParamsViewPref(storage) { return readBoolPref(PARAMS_VIEW_PREF, storage); }
 export function writeParamsViewPref(on, storage) { return writeBoolPref(PARAMS_VIEW_PREF, on, storage); }
+export function readQuickDecodePref(storage) {
+  try { return (storage || globalThis.localStorage).getItem(QUICK_DECODE_PREF) !== 'off'; } catch (e) { return true; }
+}
+export function writeQuickDecodePref(on, storage) { return writeBoolPref(QUICK_DECODE_PREF, on, storage); }
 
 /* ---- section search ---- */
 

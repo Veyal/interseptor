@@ -11,11 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- **Repeater request options and method conversion.** Added per-tab persisted request options for saved identity selection, HTTP/2, redirects, TLS verification/SNI, and timeout, plus a guarded GET↔POST editor conversion. The existing diff action now honors pinned baselines while they remain in history and falls back when a pin is stale. (`internal/control/ui/js/repeater-options-model.js`, `repeater-transform-model.js`, `repeater-request-ui.js`, `tools.js`, `repeater.js`.)
+- **Inline quick-decode.** Selecting encoded values in History, Flow Drawer, Repeater or Intercept shows a safe, bounded preview with copy, Decoder handoff and editable-field replacement; encoding previews and actions preserve the selected text's whitespace. Base64URL is labeled only when its distinct alphabet is present, and the popover respects reduced-motion preferences.
 
 ### Changed
 
-- **Findings editing defaults to enabled, with an explicit agent-only lock in the Findings toolbar and Settings.** Persist explicit lock state across settings updates and align the responsive header chip with the available layout.
 - **Post-release maintenance.** Advanced the dev-build fallback to the published `2.27.0` release.
 
 ## [2.27.0] - 2026-11-19

@@ -79,7 +79,7 @@ func TestUISettingsKeepsSectionIdsAndNavLinks(t *testing.T) {
 
 func TestUISettingsAppearanceSection(t *testing.T) {
 	index := readUIAsset(t, "index.html")
-	for _, id := range []string{"themeSeg", "densitySeg", "singleKeySwitch", "hintsSwitch", "hexViewSwitch", "jsonViewSwitch", "paramsViewSwitch"} {
+	for _, id := range []string{"themeSeg", "densitySeg", "singleKeySwitch", "hintsSwitch", "hexViewSwitch", "jsonViewSwitch", "paramsViewSwitch", "quickDecodeSwitch"} {
 		if !strings.Contains(index, `id="`+id+`"`) {
 			t.Errorf("Appearance control #%s missing", id)
 		}
@@ -98,6 +98,7 @@ func TestUISettingsAppearanceSection(t *testing.T) {
 	requireUIContains(t, src, "setDensity(", "setSingleKeyShortcuts(", "SINGLE_KEY_EVENT", "readSingleKeyPref(", "themeStoragePlan(", "writeHintsPref(",
 		"INSPECTOR_VIEW_SWITCHES", "readHexViewPref", "writeHexViewPref", "'hexviewchange'",
 		"readJsonViewPref", "writeJsonViewPref", "readParamsViewPref", "writeParamsViewPref", "'inspectorviewchange'",
+		"readQuickDecodePref", "writeQuickDecodePref", "'quickdecodechange'",
 		"prefers-color-scheme", "aria-pressed", "data-hints", "'densitychange'")
 }
 

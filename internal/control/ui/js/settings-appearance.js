@@ -11,6 +11,7 @@ import {
   readHexViewPref, writeHexViewPref,
   readJsonViewPref, writeJsonViewPref,
   readParamsViewPref, writeParamsViewPref,
+  readQuickDecodePref, writeQuickDecodePref,
   readFlowDrawerLayoutPref, writeFlowDrawerLayoutPref, themeToggleLabel,
 } from './settings-model.js';
 
@@ -18,6 +19,7 @@ const INSPECTOR_VIEW_SWITCHES = [
   { id: 'hexViewSwitch', read: readHexViewPref, write: writeHexViewPref, events: ['hexviewchange', 'inspectorviewchange'], on: 'Hex view is on', off: 'Hex view is off' },
   { id: 'jsonViewSwitch', read: readJsonViewPref, write: writeJsonViewPref, events: ['inspectorviewchange'], on: 'JSON view is on', off: 'JSON view is off' },
   { id: 'paramsViewSwitch', read: readParamsViewPref, write: writeParamsViewPref, events: ['inspectorviewchange'], on: 'Params view is on', off: 'Params view is off' },
+  { id: 'quickDecodeSwitch', read: readQuickDecodePref, write: writeQuickDecodePref, events: ['quickdecodechange'], on: 'Inline quick-decode on selection is on', off: 'Inline quick-decode on selection is off' },
 ];
 
 const root = document.documentElement;
