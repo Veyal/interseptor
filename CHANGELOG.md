@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Settings workspace redesign.** Reworked desktop navigation, section hierarchy, controls, and responsive spacing without changing setting behavior.
 - **Post-release maintenance.** Advanced the dev-build fallback to the published `2.27.0` release.
 
 ## [2.27.0] - 2026-11-19

@@ -92,17 +92,16 @@ func TestUISettingsShareFieldsFitTheirPlaceholders(t *testing.T) {
 	}
 }
 
-// Regression (native shell, full screen): the Settings section list was a 22%
-// split, so it grew to ~520px while the 720px cards hugged it and left the
-// rest of the window empty. The list is capped and the column is centred.
+// Regression (native shell, full screen): keep the section list capped while
+// centring the wider Settings workspace in the content pane.
 func TestUIDesktopSettingsStaysBalancedOnWideWindows(t *testing.T) {
 	js := readUIAsset(t, "js/settings.js")
 	if !strings.Contains(js, "min:[200,360],maxList:320,default:22") {
 		t.Fatal("settings split must cap the section list width")
 	}
 	css := readUIAsset(t, "css/desktop/panel-settings.css")
-	if !strings.Contains(css, "html.desktop-app .settings-body>.set-sec:not([hidden]){max-width:720px;margin-inline:auto}") {
-		t.Fatal("desktop settings column must be centred in the pane")
+	if !strings.Contains(css, "html.desktop-app .settings-body>.set-sec:not([hidden]){max-width:1040px;margin:0 auto}") {
+		t.Fatal("desktop settings workspace must be wider and centred in the pane")
 	}
 }
 

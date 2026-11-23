@@ -7,45 +7,50 @@
    switches. No setting, id or behaviour changes: this is CSS only.
    Every selector is scoped under html.desktop-app. */
 
-/* ---- the section list ---- */
-html.desktop-app .settings-nav{width:auto;padding:12px 8px;gap:2px;background:var(--surface-0);border-right:1px solid var(--border-subtle)}
-html.desktop-app .settings-search{height:var(--control-h);min-height:var(--control-h);margin:0 4px 8px;width:calc(100% - 8px);padding:0 10px;background:var(--surface-inset);border:1px solid var(--border-subtle);border-radius:var(--radius-sm);font-size:var(--text-ui)}
-html.desktop-app .settings-nav-group{gap:1px}
-html.desktop-app .settings-nav-group+.settings-nav-group{margin-top:12px}
-html.desktop-app .settings-nav-group-label{padding:4px 10px 2px;font-size:var(--text-caption);line-height:var(--lh-caption);font-weight:500;letter-spacing:normal;color:var(--text-muted)}
-html.desktop-app .settings-nav button{min-height:30px;padding:0 10px;border-radius:var(--radius-sm);font-size:var(--text-ui);line-height:var(--lh-ui);font-weight:500;color:var(--text-secondary)}
+/* ---- Settings workspace ---- */
+html.desktop-app .settings-wrap{background:var(--surface-1)}
+html.desktop-app .settings-nav{width:232px;flex:0 0 232px;padding:20px 12px;background:var(--surface-0);border-right:1px solid var(--border-subtle);gap:4px}
+html.desktop-app .settings-search{height:36px;min-height:36px;margin:0 2px 14px;width:calc(100% - 4px);padding:0 12px;background:var(--surface-inset);border:1px solid var(--border-subtle);border-radius:var(--radius-sm);font-size:var(--text-ui)}
+html.desktop-app .settings-nav-group{gap:3px}
+html.desktop-app .settings-nav-group+.settings-nav-group{margin-top:16px}
+html.desktop-app .settings-nav-group-label{padding:4px 10px 6px;font-size:10px;line-height:14px;font-weight:600;letter-spacing:.04em;color:var(--text-muted)}
+html.desktop-app .settings-nav button{position:relative;min-height:36px;padding:0 11px;border-radius:var(--radius-sm);font-size:var(--text-ui);line-height:var(--lh-ui);font-weight:500;color:var(--text-secondary);transition:transform .14s ease,opacity .14s ease}
 html.desktop-app .settings-nav button:hover{color:var(--text-primary)}
-html.desktop-app .settings-nav button.on{color:var(--text-primary)}
+html.desktop-app .settings-nav button.on{color:var(--text-primary);background:var(--surface-selected)}
+html.desktop-app .settings-nav button.on::before{content:"";position:absolute;left:0;top:7px;bottom:7px;width:2px;border-radius:2px;background:var(--accent)}
 html.desktop-app .settings-nav-empty{padding:8px 10px;font-size:var(--text-ui);color:var(--text-muted)}
 
-/* ---- the pane ---- */
-html.desktop-app .settings-body{padding:24px 40px 48px;background:var(--surface-1)}
-html.desktop-app .settings-section-heading{gap:10px;padding:0 0 16px;max-width:720px;border-bottom:0}
-html.desktop-app .settings-section-heading .icon{width:20px;height:20px;color:var(--text-muted)}
-html.desktop-app .settings-section-heading h2{font-size:var(--text-heading);line-height:var(--lh-heading);font-weight:600;letter-spacing:normal;color:var(--text-primary)}
+/* ---- section canvas ---- */
+html.desktop-app .settings-body{padding:30px clamp(28px,5vw,76px) 64px;background:var(--surface-1)}
+html.desktop-app .settings-section-heading{position:sticky;top:0;z-index:2;gap:12px;padding:12px 0 20px;margin:0 0 8px;max-width:1040px;border-bottom:1px solid var(--border-subtle);background:color-mix(in srgb,var(--surface-1) 94%,transparent);backdrop-filter:blur(12px)}
+html.desktop-app .settings-section-heading .icon{width:18px;height:18px;color:var(--accent)}
+html.desktop-app .settings-section-heading h2{font-size:24px;line-height:32px;font-weight:600;letter-spacing:0;color:var(--text-primary)}
 html.desktop-app .settings-health{padding:0 8px;border:0;border-radius:var(--radius-xs);background:color-mix(in srgb,var(--text-primary) 8%,transparent);font-size:var(--text-caption);line-height:22px;font-weight:500;color:var(--text-secondary)}
 html.desktop-app .settings-health[data-state="ok"]{background:var(--accent-subtle);color:var(--accent)}
 html.desktop-app .settings-health[data-state="warn"]{background:var(--warning-subtle);color:var(--warning)}
 html.desktop-app .settings-health[data-state="unknown"]{background:color-mix(in srgb,var(--text-primary) 8%,transparent);color:var(--text-muted)}
 
-/* Each section block is one grouped card. */
-html.desktop-app .settings-body .section{padding:16px 20px 18px;margin:0 0 16px;border:1px solid var(--border-subtle);border-radius:var(--radius-md);background:var(--surface-1)}
-html.desktop-app .settings-body .set-sec:not([hidden])>.section{max-width:720px}
-/* On wide (full-screen) windows the 720px column sits centred in the pane, not
-   against the section list with the rest of the window empty. */
-html.desktop-app .settings-body>.set-sec:not([hidden]){max-width:720px;margin-inline:auto}
-html.desktop-app .settings-body .set-sec:not([hidden]):has(> .section:not(details) ~ .section:not(details)){grid-template-columns:minmax(0,720px);gap:0}
-html.desktop-app .settings-body .set-sec:not([hidden]):has(> .section:not(details) ~ .section:not(details))>.section{margin:0 0 16px}
+/* Section modules use quiet rules, not nested card chrome. */
+html.desktop-app .settings-body>.set-sec:not([hidden]){max-width:1040px;margin:0 auto}
+html.desktop-app .settings-body .set-sec:not([hidden])>.section{max-width:none}
+html.desktop-app .settings-body .section{position:relative;padding:20px 24px 22px;margin:0 0 14px;border:1px solid var(--border-subtle);border-radius:var(--radius-md);background:var(--surface-2)}
+html.desktop-app .settings-body .set-sec:not([hidden]):has(> .section:not(details) ~ .section:not(details)){grid-template-columns:minmax(0,1fr);gap:0}
+html.desktop-app .settings-body .set-sec:not([hidden]):has(> .section:not(details) ~ .section:not(details))>.section{margin:0 0 14px}
 html.desktop-app .settings-body .section:last-child{margin-bottom:0}
-html.desktop-app .settings-body .section h3{margin:0 0 4px;font-size:var(--text-title);line-height:var(--lh-title);font-weight:600;color:var(--text-primary)}
+html.desktop-app .settings-body .section h3{margin:0 0 6px;font-size:var(--text-title);line-height:var(--lh-title);font-weight:600;color:var(--text-primary)}
 html.desktop-app .settings-body .section h3.micro-label{font-size:var(--text-ui);line-height:var(--lh-ui);font-weight:600;letter-spacing:normal;text-transform:none;color:var(--text-primary)}
 /* The h3 reset above zeroes margins; a sub-block label still needs room above it. */
 html.desktop-app .settings-body .section h3.micro-label{margin-top:16px}
-html.desktop-app .settings-body .section.danger-zone{padding:16px 20px;border-color:var(--danger-border);background:var(--danger-subtle);border-radius:var(--radius-md)}
+html.desktop-app .settings-body .section.danger-zone{padding:20px 24px;border-color:var(--danger-border);background:var(--danger-subtle);border-radius:var(--radius-md)}
 html.desktop-app .settings-body .section.danger-zone h3{color:var(--danger)}
 /* Helper text: muted, 13px, directly under what it explains. */
 html.desktop-app .settings-body .hint{font-size:var(--text-ui);line-height:var(--lh-ui);color:var(--text-muted)}
-html.desktop-app .settings-body .section>.hint:first-of-type{margin-bottom:12px}
+html.desktop-app .settings-body .section>.hint:first-of-type{margin-bottom:16px}
+html.desktop-app .settings-body .settings-save-row{padding-top:14px;margin-top:8px;border-top:1px solid var(--border-subtle)}
+html.desktop-app .settings-body :is(.row.u-gap-2,.row.u-gap-3){row-gap:8px}
+html.desktop-app .settings-body .btn{min-height:32px}
+html.desktop-app .settings-body .section .btn.btn-primary:not(:is(#saveAddrBtn,#dlCaBtn,#androidSetupAllBtn,#addScopeBtn,#keyCreate,#saveSessionBtn,#exportProject)){background:var(--surface-inset);border-color:var(--border-strong);color:var(--text-primary)}
+html.desktop-app .settings-body .section .btn.btn-primary:not(:is(#saveAddrBtn,#dlCaBtn,#androidSetupAllBtn,#addScopeBtn,#keyCreate,#saveSessionBtn,#exportProject)):hover{background:var(--surface-hover)}
 html.desktop-app .settings-body .hint b{color:var(--text-secondary);font-weight:500}
 html.desktop-app .settings-lead,html.desktop-app .settings-help p{line-height:var(--lh-ui)}
 html.desktop-app .set-disc>summary{font-size:var(--text-ui);font-weight:500;letter-spacing:normal;color:var(--text-secondary)}
@@ -54,7 +59,7 @@ html.desktop-app .settings-info-callout{padding:8px 12px;border-color:var(--info
 html.desktop-app .settings-error-help{border-color:var(--warning-border);background:var(--warning-subtle)}
 
 /* ---- rows: label left, control right ---- */
-html.desktop-app .settings-body .field:not(.field-inline):not(.row>.field):not(.settings-quick-add>.field):not(.android-toolbar>.field){display:grid;grid-template-columns:minmax(120px,190px) minmax(0,1fr);align-items:center;column-gap:16px;row-gap:4px;max-width:none;margin:0;padding:8px 0;border-top:1px solid color-mix(in srgb,var(--border-subtle) 60%,transparent)}
+html.desktop-app .settings-body .field:not(.field-inline):not(.row>.field):not(.settings-quick-add>.field):not(.android-toolbar>.field){display:grid;grid-template-columns:minmax(160px,240px) minmax(0,1fr);align-items:center;column-gap:24px;row-gap:5px;max-width:none;margin:0;padding:11px 0;border-top:1px solid color-mix(in srgb,var(--border-subtle) 72%,transparent)}
 html.desktop-app .settings-body .field:not(.field-inline):not(.row>.field):not(.settings-quick-add>.field):not(.android-toolbar>.field):first-child{border-top:0}
 html.desktop-app .settings-body .field:not(.field-inline):not(.row>.field):not(.settings-quick-add>.field):not(.android-toolbar>.field)>label{grid-column:1;font-size:var(--text-ui);line-height:var(--lh-ui);font-weight:500;color:var(--text-primary)}
 html.desktop-app .settings-body .field:not(.field-inline):not(.row>.field):not(.settings-quick-add>.field):not(.android-toolbar>.field)>:not(label){grid-column:2;min-width:0}
@@ -93,7 +98,7 @@ html.desktop-app .proxy-listener-row .proxy-listener-del{min-width:var(--control
 html.desktop-app .proxy-listener-row .proxy-listener-del:hover{background:var(--danger-subtle);color:var(--danger)!important}
 
 /* ---- toggles read as switches ---- */
-html.desktop-app .settings-body .uisw{min-height:var(--control-h);padding:0;gap:10px;border:0;background:transparent;color:var(--text-primary);font-size:var(--text-ui);font-weight:400}
+html.desktop-app .settings-body .uisw{min-height:36px;padding:0;gap:10px;border:0;background:transparent;color:var(--text-primary);font-size:var(--text-ui);font-weight:400}
 html.desktop-app .settings-body .uisw:hover{background:transparent;color:var(--text-primary)}
 html.desktop-app .settings-body :is(.uisw.on,.uisw[aria-pressed="true"]){background:transparent;border:0;color:var(--text-primary)}
 html.desktop-app .settings-body .uisw::before{content:"";flex:none;width:28px;height:16px;border-radius:999px;background:radial-gradient(circle at 8px 50%,var(--text-muted) 5.5px,transparent 6px),var(--surface-inset);box-shadow:inset 0 0 0 1px var(--border-strong)}
@@ -117,3 +122,19 @@ html.desktop-app .settings-body .proxy-listener-row .field{margin-bottom:0;gap:0
    28px track, 24px segments with room around the words ---- */
 html.desktop-app .settings-body .seg{min-height:var(--control-h);padding:2px}
 html.desktop-app .settings-body .seg button{min-height:24px;padding:0 12px}
+
+@media (max-width:980px){
+  html.desktop-app .settings-nav{width:202px;flex-basis:202px}
+  html.desktop-app .settings-body{padding-inline:24px}
+  html.desktop-app .settings-body .field:not(.field-inline):not(.row>.field):not(.settings-quick-add>.field):not(.android-toolbar>.field){grid-template-columns:minmax(130px,190px) minmax(0,1fr);column-gap:16px}
+}
+@media (max-width:720px){
+  html.desktop-app .settings-wrap{background:var(--surface-1)}
+  html.desktop-app .settings-nav{width:100%;flex-basis:auto;padding:14px;background:var(--surface-0)}
+  html.desktop-app .settings-body{padding:14px 16px 36px}
+  html.desktop-app .settings-section-heading{position:static;padding:10px 0 14px}
+  html.desktop-app .settings-section-heading h2{font-size:20px;line-height:28px}
+  html.desktop-app .settings-body .section{padding:16px;margin-bottom:10px}
+  html.desktop-app .settings-body .field:not(.field-inline):not(.row>.field):not(.settings-quick-add>.field):not(.android-toolbar>.field){grid-template-columns:minmax(0,1fr);gap:5px;padding:10px 0}
+  html.desktop-app .settings-body .field:not(.field-inline):not(.row>.field):not(.settings-quick-add>.field):not(.android-toolbar>.field)>*{grid-column:1}
+}

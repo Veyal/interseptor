@@ -52,11 +52,14 @@ func TestUIDesktopSettingsKeepsRowsControlsAndSwitches(t *testing.T) {
 	css := assertDesktopPanelSheetFNS(t, "css/desktop/panel-settings.css")
 	for _, want := range []string{
 		// section list: nav-list selected style comes from states.css; here the list chrome and type
-		`.settings-nav button{min-height:30px`,
-		`.settings-section-heading h2{font-size:var(--text-heading);line-height:var(--lh-heading)`,
-		// grouped card per section and label-left / control-right rows
-		`.settings-body .section{padding:16px 20px 18px`,
-		`grid-template-columns:minmax(120px,190px) minmax(0,1fr)`,
+		`.settings-nav button{position:relative;min-height:36px`,
+		`.settings-section-heading h2{font-size:24px;line-height:32px`,
+		// section modules and roomier label-left / control-right rows
+		`.settings-body .section{position:relative;padding:20px 24px 22px`,
+		`grid-template-columns:minmax(160px,240px) minmax(0,1fr)`,
+		`max-width:1040px;margin:0 auto`,
+		`.settings-nav button.on::before`,
+		`@media (max-width:720px)`,
 		// one shared control width
 		`max-width:320px`,
 		// toggles read as switches
