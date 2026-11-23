@@ -147,11 +147,12 @@ func TestUIInlineNewFindingHandsOffToFullForm(t *testing.T) {
 	}
 }
 
-// Regression (QA10): at 900px the header's Done and more-menu wrapped onto a second row.
-func TestUIFindingHeaderChipCollapsesInNarrowWorkspace(t *testing.T) {
+// Regression (QA10): the Findings toolbar editing toggle keeps its short label in narrow layouts.
+func TestUIFindingHeaderToggleHasNarrowLayout(t *testing.T) {
 	css := readUIAsset(t, "findings.css")
-	if !strings.Contains(css, "@container findws (max-width:520px){\n  .find-workspace .find-header-top .find-mode-chip span{display:none}") {
-		t.Fatal("the mode chip must drop its label in a narrow workspace container")
+	if !strings.Contains(css, ".findings-toolbar-actions .find-editing-toggle .lbl-long{display:none}") ||
+		!strings.Contains(css, ".findings-toolbar-actions .find-editing-toggle .lbl-short{display:inline}") {
+		t.Fatal("the Findings toolbar editing toggle must use its compact label in narrow layouts")
 	}
 }
 

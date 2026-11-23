@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Findings editing defaults to enabled, with an explicit agent-only lock in the Findings toolbar and Settings.** Persist explicit lock state across settings updates and align the responsive header chip with the available layout.
 - **Post-release maintenance.** Advanced the dev-build fallback to the published `2.27.0` release.
 
 ## [2.27.0] - 2026-11-19

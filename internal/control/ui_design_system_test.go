@@ -599,7 +599,7 @@ func TestUIHoverStatesDoNotShiftLayout(t *testing.T) {
 func TestUISharedToggleAndSegmentContracts(t *testing.T) {
 	index := readUIAsset(t, "index.html")
 	for _, id := range []string{
-		"notesFilter", "hideTlsFilter", "scopeToggle", "manualFilter", "aiFilter",
+		"notesFilter", "hideTlsFilter", "scopeToggle", "manualFilter", "aiFilter", "findEditingToggle",
 		"interceptToggle", "respInterceptToggle", "mapHideNoise", "mapCollapseIdentical",
 		"sysProxyToggle", "capScopeToggle", "suppressTelemetryToggle",
 		"suppressAndroidTelemetryToggle", "invisibleProxyToggle", "findingsUIEditingToggle", "autoBypassToggle",

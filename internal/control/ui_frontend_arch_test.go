@@ -98,7 +98,6 @@ func TestUIBusBreaksProxyFindingsSettingsCycle(t *testing.T) {
 	if regexp.MustCompile(`(?m)^import .* from './settings\.js'`).MatchString(findings) {
 		t.Error("findings.js must not statically import settings.js (closes the findings->settings cycle edge)")
 	}
-	requireUIContains(t, findings, "EVENTS.SETTINGS_OPEN_SECTION")
 
 	// The panels that own the behaviour listen on the bus.
 	requireUIContains(t, executableJS(readUIAsset(t, "js/proxy.js")), "EVENTS.PROXY_RELOAD_FLOWS")

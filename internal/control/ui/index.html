@@ -627,6 +627,7 @@ Content-Type: application/json
     <div class="toolbar findings-toolbar">
       <div class="findings-toolbar-title"><strong>Findings</strong><span id="findCount" class="count" role="status" aria-live="polite"></span></div>
       <div class="findings-toolbar-actions">
+        <button type="button" class="uisw on find-editing-toggle" id="findEditingToggle" aria-pressed="true" aria-label="Findings editing is on. Switch to agent-only lock." title="Findings editing is on — click to lock for agent-only mode"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-lock-open"/></svg><span class="lbl-long">Editing on</span><span class="lbl-short">Editing</span></button>
         <button class="btn btn-primary" id="findNew" aria-label="New finding"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg> <span class="lbl-long">New finding</span><span class="lbl-short">New</span></button>
         <button class="btn" id="findGuide" aria-expanded="false" aria-controls="findGuideAside" title="How to write a clear, reproducible technical finding" aria-label="Writing guide"><svg class="icon mob-ico" aria-hidden="true" focusable="false"><use href="#i-info"/></svg><span class="lbl-long">Writing guide</span></button>
 
@@ -1422,8 +1423,8 @@ Content-Type: application/json
           <div id="settingsChecklistMount" hidden></div>
           <div class="section">
             <h3>Findings editing</h3>
-            <p class="hint u-mb-2">Findings are written by agents over MCP and REST. The Findings page is read-only so an agent's evidence and revision trail cannot be changed by a stray click. <b>Off</b> by default. Turning this on does not change what agents can do.</p>
-            <div class="row u-gap-3"><button type="button" class="uisw" id="findingsUIEditingToggle" aria-pressed="false">Findings editing is off</button></div>
+            <p class="hint u-mb-2"><b>On</b> by default so you can create, edit, and attach evidence directly. Turn this off (or lock from the Findings header) for agent-only mode where findings are written only over MCP and REST; agents keep full write access either way.</p>
+            <div class="row u-gap-3"><button type="button" class="uisw on" id="findingsUIEditingToggle" aria-pressed="true">Findings editing is on</button></div>
           </div>
           <div class="section">
             <h3>Project</h3>

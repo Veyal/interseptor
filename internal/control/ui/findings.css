@@ -318,12 +318,13 @@
   .findings-toolbar-actions .btn{padding:7px 9px;min-height:34px}
   .findings-toolbar-actions #findNew .lbl-long{display:none}
   .findings-toolbar-actions #findNew .lbl-short{display:inline}
+  .findings-toolbar-actions .find-editing-toggle{padding:5px 9px;min-height:34px}
+  .findings-toolbar-actions .find-editing-toggle .lbl-long{display:none}
+  .findings-toolbar-actions .find-editing-toggle .lbl-short{display:inline}
   .find-workspace .find-header{padding:8px 12px 6px}
   .find-workspace .find-title-text{font-size:var(--fs-xl)}
   .find-workspace .find-mobile-back{min-width:30px;padding:6px}
   .find-workspace .find-mobile-back .lbl-long{display:none}
-  .find-workspace .find-header-top .find-mode-chip span{display:none}
-  .find-workspace .find-header-top .find-mode-chip{padding-inline:6px}
   .find-workspace .find-report-flow{padding:10px}
   .find-review-gaps{grid-template-columns:minmax(0,1fr)}
   .find-properties{grid-template-columns:96px minmax(0,1fr);gap:12px}
@@ -506,10 +507,13 @@ a.rm-seg:focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}
 .find-st-needs_verification{color:var(--amber)}
 .find-gate-ok.is-pass{color:var(--accent)}
 .find-gate-ok.is-fail{color:var(--amber)}
-.find-workspace .find-header-top .find-mode-chip{color:var(--fg2);gap:var(--sp-1)}
-.find-workspace .find-header-top .find-mode-chip .icon{width:12px;height:12px;flex:none}
+.find-editing-toggle{gap:var(--sp-1)}
+.find-editing-toggle .icon{width:13px;height:13px;flex:none}
+.find-editing-toggle[aria-pressed="false"]{color:var(--warnFg);border-color:var(--warnLine);background:var(--noteDim)}
+.find-editing-toggle[aria-pressed="false"]:hover{color:var(--warnFg);border-color:var(--amber);background:var(--noteDim)}
+.find-editing-toggle[aria-busy="true"]{opacity:.7;cursor:wait}
 @media(pointer:coarse){
-  .find-mode-chip{min-height:44px}
+  .find-editing-toggle{min-height:44px}
   .find-rail-toggle,.find-prep-sum,.find-xchhd,.find-evref,.find-cp,.find-xch-open{min-height:44px;min-width:44px}
   .find-xch-open{display:inline-flex;align-items:center}
 }
@@ -530,12 +534,6 @@ a.rm-seg:focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}
 .find-block-meta .find-proof-label{flex:1 1 260px}
 .find-block-meta .find-proof-label{white-space:nowrap}
 .find-block-meta .find-proof-label .find-block-proof{flex:1 1 120px;min-width:0}
-/* A ~900px window gives the workspace ~450px: the "Editing on" chip keeps only its
-   icon (its aria-label names it) so Done and the more-menu stay on the first row. */
-@container findws (max-width:520px){
-  .find-workspace .find-header-top .find-mode-chip span{display:none}
-  .find-workspace .find-header-top .find-mode-chip{padding-inline:6px}
-}
 .find-inline-new input[aria-invalid="true"]{border-color:var(--rd-block)}
 
 .find-status-badge.find-status-trigger{cursor:pointer;display:inline-flex;align-items:center;gap:3px;border:1px solid transparent;background:var(--bg3);color:var(--fg);padding:1px 6px;border-radius:var(--r-sm);font-size:var(--fs-xs);font-weight:500;line-height:18px}

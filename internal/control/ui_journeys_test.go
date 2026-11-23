@@ -191,6 +191,11 @@ func TestUIJourneySettingsRetainsNonAIControls(t *testing.T) {
 		"buildUpstreamProxyURL()",
 		"upstreamProxyCA",
 	)
+	index := readUIAsset(t, "index.html")
+	requireUIContains(t, index,
+		`class="uisw on" id="findingsUIEditingToggle" aria-pressed="true">Findings editing is on</button>`,
+		`class="uisw on find-editing-toggle" id="findEditingToggle" aria-pressed="true"`,
+	)
 }
 
 func TestUIBrowserBackgroundSuppressionExplainsScope(t *testing.T) {

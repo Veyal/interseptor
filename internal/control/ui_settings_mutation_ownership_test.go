@@ -27,7 +27,7 @@ func TestUIImmediateSettingsMutationsSerializeLatestIntent(t *testing.T) {
 		"settingsMutationValue('suppressBrowserTelemetry',s.suppressBrowserTelemetry!==false,settingsRevision)",
 		"settingsMutationValue('suppressAndroidTelemetry',s.suppressAndroidTelemetry!==false,settingsRevision)",
 		"settingsMutationValue('invisibleProxy',!!s.invisibleProxy,settingsRevision)",
-		"settingsMutationValue('findingsUIEditing',!!s.findingsUIEditing,settingsRevision)",
+		"settingsMutationValue('findingsUIEditing',s.findingsUIEditing!==false,settingsRevision)",
 		"settingsMutationValue('autoBypassOnPinFailure',!!s.autoBypassOnPinFailure,settingsRevision)",
 	)
 

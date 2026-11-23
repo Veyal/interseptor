@@ -1,18 +1,20 @@
-// Behavioural contract for findings.uiEditing = false. The REAL modules run
-// against a stub DOM; fetch is the observation point: with the gate off, no
-// finding write may reach the network no matter which entry point is called.
+// Behavioural contract for findings.uiEditing (editable by default, lockable via
+// agent-only mode). The REAL modules run against a stub DOM; fetch is the
+// observation point: when locked off, no finding write may reach the network no
+// matter which entry point is called.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
 class Obs { observe() {} disconnect() {} unobserve() {} }
 const toasts = [];
+const elements = new Map();
 const node = () => {
   const n = {
-    children: [], dataset: {}, style: {}, textContent: '', className: '', innerHTML: '', hidden: false, tabIndex: 0,
+    children: [], dataset: {}, style: {}, textContent: '', className: '', innerHTML: '', hidden: false, disabled: false, tabIndex: 0,
     classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
     addEventListener() {}, removeEventListener() {}, setAttribute() {}, getAttribute: () => null, removeAttribute() {},
     querySelector: () => null, querySelectorAll: () => [], closest: () => null, contains: () => false,
-    append() {}, remove() {}, focus() {}, matches: () => false, getBoundingClientRect: () => ({}),
+    append() {}, remove() {}, focus() {}, click() {}, matches: () => false, getBoundingClientRect: () => ({}),
     appendChild(c) { if (n.isToast) toasts.push(c); return c; },
   };
   return n;
@@ -20,8 +22,12 @@ const node = () => {
 const toastHost = node(); toastHost.isToast = true;
 globalThis.MutationObserver = Obs; globalThis.ResizeObserver = Obs; globalThis.IntersectionObserver = Obs;
 globalThis.document = Object.assign(node(), {
-  createElement: node, getElementById: () => node(), getElementsByClassName: () => [], getElementsByTagName: () => [], createDocumentFragment: node, createTextNode: node, documentElement: node(), body: node(), activeElement: null,
-  querySelector: (sel) => (sel === '#toast' ? toastHost : null), querySelectorAll: () => [], readyState: 'complete',
+  createElement: node,
+  getElementById: (id) => elements.get('#' + id) || node(),
+  getElementsByClassName: () => [], getElementsByTagName: () => [], createDocumentFragment: node, createTextNode: node,
+  documentElement: node(), body: node(), activeElement: null,
+  querySelector: (sel) => (sel === '#toast' ? toastHost : (elements.get(sel) || null)),
+  querySelectorAll: () => [], readyState: 'complete',
 });
 globalThis.window = globalThis;
 globalThis.addEventListener = () => {};
@@ -44,12 +50,34 @@ const core = await import('../js/core.js');
 const evidence = await import('../js/evidence-attach.js');
 const revisions = await import('../js/finding-revisions.js');
 
-test('core exports the single findingsEditable chokepoint', () => {
+test('core defaults findingsUIEditing to true and exports the single findingsEditable chokepoint', () => {
+  assert.equal(core.state.findingsUIEditing, true);
+  assert.equal(core.findingsEditable(), true);
   assert.equal(typeof core.findingsEditable, 'function');
   core.state.findingsUIEditing = false;
   assert.equal(core.findingsEditable(), false);
   core.state.findingsUIEditing = true;
   assert.equal(core.findingsEditable(), true);
+});
+
+test('toggleFindingsEditing delegates to #findingsUIEditingToggle in both directions', () => {
+  assert.equal(typeof core.toggleFindingsEditing, 'function');
+  elements.delete('#findingsUIEditingToggle');
+  assert.equal(core.toggleFindingsEditing(), false);
+
+  let clicks = 0;
+  const settingsBtn = node();
+  settingsBtn.disabled = false;
+  settingsBtn.click = () => { clicks += 1; };
+  elements.set('#findingsUIEditingToggle', settingsBtn);
+
+  assert.equal(core.toggleFindingsEditing(), true);
+  assert.equal(clicks, 1);
+
+  settingsBtn.disabled = true;
+  assert.equal(core.toggleFindingsEditing(), false);
+  assert.equal(clicks, 1);
+  elements.delete('#findingsUIEditingToggle');
 });
 
 test('attachEvidence performs no write when editing is off, and toasts once', async () => {

@@ -1846,7 +1846,7 @@ func (h *settingsAPI) getSettings(w http.ResponseWriter, r *http.Request) {
 		UpstreamProxy: up, UpstreamProxyPasswordSet: upPasswordSet, UpstreamProxyCA: upCA, OobEnabled: h.oobEnabled(),
 		CaptureScopeOnly: ResolveCaptureScopeOnly(scopeOnly, scopeOnlySet, h.sc.HasIncludes()), SuppressBrowserTelemetry: suppressTelemetryOn,
 		SuppressAndroidTelemetry: suppressAndroidOn, InvisibleProxy: invisibleProxy == "1",
-		FindingsUIEditing: findingsUIEditing == "1",
+		FindingsUIEditing: findingsUIEditing != "0",
 		OriginTLSVerify:   originTLSVerify == "1", TLSBypassHosts: parseHostList(tlsBypassRaw),
 		OriginTLSVerifyBypassHosts: parseHostList(originTLSVerifyBypassRaw), AutoBypassOnPinFailure: autoBypass == "1",
 		ProxyAuthEnabled: proxyAuthEnabled == "1", ProxyAuthUser: proxyAuthUser, ProxyAuthPasswordSet: passwordSet,

@@ -9,8 +9,9 @@ import (
 	"testing"
 )
 
-// Findings are authored by agents over MCP/REST; the web UI is a reader unless
-// findings.uiEditing is on. These source-level contracts pin the gate.
+// Findings are editable by default; the operator can lock them to agent-only mode
+// (findings.uiEditing = false) from the Findings header or Settings. These source-level
+// contracts pin the write gate and inline header toggle.
 func TestFindingsReadOnlyGate(t *testing.T) {
 	js := readUIAsset(t, "js/findings.js")
 	css := readUIAsset(t, "findings.css")
@@ -61,20 +62,49 @@ func TestFindingsReadOnlyGate(t *testing.T) {
 		}
 	}
 
-	// Mode chip.
+	// Inline Findings header lock toggle (replaces the old detail-header jump to Settings).
+	index := readUIAsset(t, "index.html")
+	findingsRegion := index[strings.Index(index, `id="panel-findings"`):strings.Index(index, `<!-- /region:findings -->`)]
 	for _, want := range []string{
-		`id="findModeChip"`, `<button type="button" class="btn xs find-mode-chip"`,
-		`href="#i-lock"`, `href="#i-lock-open"`, "Agent-maintained", "Writing enabled",
-		"aria-label=", "EVENTS.SETTINGS_OPEN_SECTION, 'project'",
+		`id="findEditingToggle"`,
+		`class="uisw on find-editing-toggle"`,
+		`aria-pressed="true"`,
+		`href="#i-lock-open"`,
+		`Editing on`,
 	} {
-		if !strings.Contains(js, want) {
-			t.Errorf("findings.js missing mode chip anchor %q", want)
+		if !strings.Contains(findingsRegion, want) {
+			t.Errorf("index.html Findings header missing inline toggle anchor %q", want)
 		}
 	}
-	chip := js[strings.Index(js, `id="findModeChip"`):]
-	chip = chip[:strings.Index(chip, "</button>")]
-	if !strings.Contains(chip, "aria-label=") {
-		t.Error("mode chip needs an aria-label")
+	if !strings.Contains(index, `id="findingsUIEditingToggle" aria-pressed="true">Findings editing is on</button>`) {
+		t.Error("index.html Settings #findingsUIEditingToggle must default to aria-pressed=\"true\" (Findings editing is on)")
+	}
+	if !strings.Contains(core, "findingsUIEditing:true") {
+		t.Error("core.js state.findingsUIEditing must default to true")
+	}
+	if !strings.Contains(core, "export function toggleFindingsEditing()") {
+		t.Error("core.js must export toggleFindingsEditing()")
+	}
+	for _, want := range []string{
+		"toggleFindingsEditing",
+		`$('#findEditingToggle')`,
+		`'Editing on' : 'Agent-only lock'`,
+		`'lock-open' : 'lock'`,
+		"syncFindEditingToggleBusy",
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("findings.js missing inline header toggle anchor %q", want)
+		}
+	}
+	if strings.Contains(js, "findModeChip") {
+		t.Error("findings.js must not duplicate mode state with #findModeChip now that #findEditingToggle lives in the Findings header")
+	}
+	settings := readUIAsset(t, "js/settings.js")
+	if !strings.Contains(settings, "s.findingsUIEditing!==false") {
+		t.Error("settings.js must default undefined findingsUIEditing to true via s.findingsUIEditing!==false")
+	}
+	if !strings.Contains(readUIAsset(t, "css/desktop/panel-findings.css"), ".find-editing-toggle") {
+		t.Error("css/desktop/panel-findings.css must style .find-editing-toggle for desktop compatibility")
 	}
 
 	// Live re-render, deferred when a draft or save is in flight.
@@ -95,7 +125,7 @@ func TestFindingsReadOnlyGate(t *testing.T) {
 	}
 	for _, c := range []string{".sev-critical", ".sev-high", ".sev-medium", ".sev-low", ".sev-info",
 		".find-st-verified", ".find-st-fixed", ".find-st-needs_verification", ".find-st-false_positive", ".find-st-wont_fix",
-		".find-gate-ok.is-pass", ".find-gate-ok.is-fail", ".find-mode-chip"} {
+		".find-gate-ok.is-pass", ".find-gate-ok.is-fail", ".find-editing-toggle"} {
 		if !strings.Contains(css, c) {
 			t.Errorf("findings.css missing %s", c)
 		}
@@ -486,4 +516,71 @@ func TestUIFindingStatusPathsConfirmSavedStatus(t *testing.T) {
 			t.Errorf("findings.js still assumes the saved status: %q", stale)
 		}
 	}
+}
+
+func TestFindingsHeaderToggleSyncsChromeAndLock(t *testing.T) {
+	src := readUIAsset(t, "js/findings.js")
+	syncFn := sliceBetween(t, src, "function syncFindEditingToggleBusy()", "\nlet findSection =")
+	wireFn := sliceBetween(t, src, "let findEditingToggleWired = false;", "\nwireFindEditingToggle();")
+	script := `
+let gate = true, toggleCalls = 0;
+const findingsEditable = () => gate;
+const toggleFindingsEditing = () => { toggleCalls++; return true; };
+const icon = name => '<svg><use href="#i-' + name + '"/></svg>';
+const makeEl = () => ({
+  hidden: false, disabled: false, title: '', innerHTML: '', attrs: {}, classes: new Set(['on']),
+  listeners: {},
+  classList: {
+    toggle(c, v) { if (v) this._s.add(c); else this._s.delete(c); },
+  },
+  setAttribute(k, v) { this.attrs[k] = String(v); },
+  getAttribute(k) { return this.attrs[k] ?? null; },
+  removeAttribute(k) { delete this.attrs[k]; },
+  addEventListener(k, fn) { this.listeners[k] = fn; },
+});
+const els = {
+  '#findNew': makeEl(),
+  '#findEmptyNew': makeEl(),
+  '#findEditingToggle': makeEl(),
+  '#findingsUIEditingToggle': makeEl(),
+};
+for (const k of Object.keys(els)) els[k].classList._s = els[k].classes;
+const $ = sel => els[sel] || null;
+const document = { documentElement: { dataset: {} } };
+let observed = null;
+globalThis.MutationObserver = class { constructor(cb) { this.cb = cb; } observe(t, o) { observed = { t, o, cb: this.cb }; } };
+` + syncFn + `
+` + wireFn + `
+wireFindEditingToggle();
+syncFindingsEditChrome();
+const tgl = els['#findEditingToggle'];
+if (document.documentElement.dataset.findingsEditing !== 'on') throw Error('default should be on');
+if (tgl.attrs['aria-pressed'] !== 'true' || !tgl.classes.has('on') || !tgl.innerHTML.includes('Editing on') || !tgl.innerHTML.includes('#i-lock-open')) {
+  throw Error('unexpected on state: ' + JSON.stringify({ attrs: tgl.attrs, html: tgl.innerHTML }));
+}
+if (els['#findNew'].hidden || els['#findEmptyNew'].hidden) throw Error('create buttons must be visible when on');
+
+// Click delegates through toggleFindingsEditing().
+tgl.listeners.click();
+if (toggleCalls !== 1) throw Error('click must invoke toggleFindingsEditing()');
+
+// Busy state mirrors from #findingsUIEditingToggle without disabling #findEditingToggle.
+els['#findingsUIEditingToggle'].setAttribute('aria-busy', 'true');
+els['#findingsUIEditingToggle'].disabled = true;
+observed.cb();
+if (tgl.attrs['aria-busy'] !== 'true' || tgl.disabled) throw Error('toggle should mirror aria-busy without disabling focus');
+
+// Locking updates both dataset, create buttons, and header toggle to Agent-only lock.
+els['#findingsUIEditingToggle'].removeAttribute('aria-busy');
+els['#findingsUIEditingToggle'].disabled = false;
+gate = false;
+syncFindingsEditChrome();
+if (document.documentElement.dataset.findingsEditing !== 'off') throw Error('expected off');
+if (tgl.attrs['aria-pressed'] !== 'false' || tgl.classes.has('on') || !tgl.innerHTML.includes('Agent-only lock') || !tgl.innerHTML.includes('#i-lock')) {
+  throw Error('unexpected locked state: ' + JSON.stringify({ attrs: tgl.attrs, html: tgl.innerHTML }));
+}
+if (!els['#findNew'].hidden || !els['#findEmptyNew'].hidden) throw Error('create buttons must hide when locked');
+if (tgl.attrs['aria-busy']) throw Error('aria-busy should clear when settings toggle finishes');
+`
+	nodeModule(t, script)
 }

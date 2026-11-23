@@ -130,7 +130,7 @@ func TestUIDesktopFindingsHasOnePrimaryPerView(t *testing.T) {
 	}
 	// The controls those rules rely on keep their ids in the markup.
 	index := readUIAsset(t, "index.html")
-	for _, id := range []string{"findNew", "findListNew", "findInlineNew", "findInlineCreate", "findReportMount", "findGuide", "findFilterBtn", "findSearch", "findList", "findDetail", "findDeletedOpen"} {
+	for _, id := range []string{"findEditingToggle", "findNew", "findListNew", "findInlineNew", "findInlineCreate", "findReportMount", "findGuide", "findFilterBtn", "findSearch", "findList", "findDetail", "findDeletedOpen"} {
 		if !strings.Contains(index, `id="`+id+`"`) {
 			t.Errorf("index.html lost #%s", id)
 		}

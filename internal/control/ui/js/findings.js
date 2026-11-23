@@ -1,8 +1,5 @@
-// Opening a Settings section goes over the bus instead of importing settings.js
-// directly — that back-edge was part of the proxy↔findings↔settings ESM cycle.
-import { emit as busEmit, EVENTS } from './bus.js';
 import { renderFindingRevisions, bindFindingRevisions, openDeletedFindings } from './finding-revisions.js';
-import { $, icon, findingsEditable, enableFindingsEditing, requireFindingsEditing, assertFindingsWritable, FINDINGS_EDITING_OFF, registerProjectSwitchGuard, copyImageButton, esc, escAttr, state, toast, api, openModal, closeModal, renderMD, uiPrompt, uiConfirm, methodColor, statusColor, renderLoadError, projectStorageKey, toastError, copyText, openCtxMenu, highlightHTTP, prettify, RENDER_CAP, initUiSelects, closeAllUiSelects, bodyMime, isBinaryMime, headerBlockText, flowBodyDownloadHref, saveFile } from './core.js';
+import { $, icon, findingsEditable, enableFindingsEditing, toggleFindingsEditing, requireFindingsEditing, assertFindingsWritable, FINDINGS_EDITING_OFF, registerProjectSwitchGuard, copyImageButton, esc, escAttr, state, toast, api, openModal, closeModal, renderMD, uiPrompt, uiConfirm, methodColor, statusColor, renderLoadError, projectStorageKey, toastError, copyText, openCtxMenu, highlightHTTP, prettify, RENDER_CAP, initUiSelects, closeAllUiSelects, bodyMime, isBinaryMime, headerBlockText, flowBodyDownloadHref, saveFile } from './core.js';
 import { FORMAT_CHOICES, TRACKER_CHOICES, findingReportURL, findingReportName, findingExportURL, findingExportName } from './report-preflight-model.js';
 registerProjectSwitchGuard(()=>findingDrafts.hasAny()||cvssPreviewDrafts.hasAny()||bodySaveTimers.size||bodySavesInFlight||findingWritesInFlight||findingAttachPending.size||findingDeletesPending.size||findingEvidenceWrites.size?'Save or retry Findings before switching projects.':'');
 import { filterFindingRecords, parseFindingRoute, findingSectionForGap, createFindingDraftStore } from './finding-workspace.js';
@@ -62,17 +59,34 @@ function findingsLoadState() {
 }
 // Default Read/report view; Edit toggles the block editor.
 let findEditMode = false;
-// Findings are agent-maintained; the UI edits only when Settings opts in. The
-// gate (findingsEditable / requireFindingsEditing) lives in core.js.
+// Findings are editable by default; the UI writes only when findings.uiEditing is on.
+// The gate (findingsEditable / requireFindingsEditing) lives in core.js.
+function syncFindEditingToggleBusy() {
+  const src = $('#findingsUIEditingToggle');
+  const btn = $('#findEditingToggle');
+  if (!btn) return;
+  const busy = !!(src && (src.getAttribute('aria-busy') === 'true' || src.disabled));
+  if (busy) btn.setAttribute('aria-busy', 'true');
+  else btn.removeAttribute('aria-busy');
+}
 function syncFindingsEditChrome(){
   const on = findingsEditable();
   // CSS hides every static control that only exists to write a finding.
   document.documentElement.dataset.findingsEditing = on ? 'on' : 'off';
   for (const id of ['findNew', 'findEmptyNew']) { const b = $('#' + id); if (b) b.hidden = !on; }
-}
-function findingModeChipHTML(){
-  const on = findingsEditable();
-  return `<button type="button" class="btn xs find-mode-chip" id="findModeChip" aria-label="${on ? 'Findings writing is enabled. Open settings to change it.' : 'Findings are maintained by agents. Open settings to allow writing.'}">${on ? '<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-lock-open"/></svg>' : '<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-lock"/></svg>'}<span>${on ? 'Writing enabled' : 'Agent-maintained'}</span></button>`;
+  const toggle = $('#findEditingToggle');
+  if (toggle) {
+    toggle.classList.toggle('on', on);
+    toggle.setAttribute('aria-pressed', on ? 'true' : 'false');
+    toggle.setAttribute('aria-label', on
+      ? 'Findings editing is on. Switch to agent-only lock.'
+      : 'Agent-only lock is active. Switch to editing on.');
+    toggle.title = on
+      ? 'Findings editing is on — click to lock for agent-only mode'
+      : 'Agent-only lock — click to enable UI editing';
+    toggle.innerHTML = `${icon(on ? 'lock-open' : 'lock')}<span class="lbl-long">${on ? 'Editing on' : 'Agent-only lock'}</span><span class="lbl-short">${on ? 'Editing' : 'Locked'}</span>`;
+  }
+  syncFindEditingToggleBusy();
 }
 let findSection = 'overview';
 let findSearch = '', findSeverityFilter = '', findStatusFilter = '';
@@ -492,7 +506,7 @@ function findingsEmptyHTML() {
     <div class="state-empty-title">No findings yet</div>
     <p class="state-empty-hint">${findingsEditable()
       ? 'File a vulnerability manually with PoC evidence, or attach captured flows from History.'
-      : 'Agents maintain findings over MCP. To file one here, or attach flows from History and Repeater, turn on findings editing.'}</p>
+      : 'Findings are locked in agent-only mode. Agents write findings over MCP; unlock editing to file or attach flows here.'}</p>
     <div class="find-empty-actions">
       ${findingsEditable() ? '<button type="button" class="btn btn-primary" id="findEmptyNew">New finding</button>' : '<button type="button" class="btn btn-primary" id="findEmptyEnable">Enable findings editing</button>'}
        </div>
@@ -1863,7 +1877,6 @@ function renderFindingDetail() {
         <span class="find-id-badge">#${f.id}</span>
         <span class="sev find-sev-chip ${sevClass(f.severity)}" id="findSeverityChip" data-severity="${escAttr(f.severity)}">${esc(f.severity)}${f.cvssScore != null ? `<span class="find-sev-score">${esc(Number(f.cvssScore).toFixed(1))}</span>` : ''}</span>
         <button type="button" class="sev find-status-badge find-status-trigger ${statusBadgeClass(f.status)}" id="findStatusBadge" aria-haspopup="menu" aria-expanded="false" title="Change status: ${escAttr(statusLabel(f.status))}">${esc(statusLabel(f.status))}<svg class="icon icon-chevron-sm" aria-hidden="true" focusable="false"><use href="#i-chevron"/></svg></button>
-        ${findingModeChipHTML()}
         <div class="spacer"></div>
         <span id="findSaveState" class="find-save-state" role="status" aria-live="polite">${edit ? 'Saved' : ''}</span>
         ${findingsEditable() ? `<button class="btn ${edit ? '' : 'btn-primary'}" id="findToggleEdit">${edit ? 'Done' : 'Edit'}</button>` : ''}
@@ -1924,7 +1937,6 @@ function renderFindingDetail() {
     focusTarget?.scrollIntoView({block:'nearest'});
     focusTarget?.focus({preventScroll:true});
   }));
-  $('#findModeChip')?.addEventListener('click', () => busEmit(EVENTS.SETTINGS_OPEN_SECTION, 'project'));
   const statusBadge = box.querySelector('#findStatusBadge');
   if (statusBadge) statusBadge.onclick = e => openFindingStatusMenu(e, statusBadge, f);
   const moreBtn = $('#findMore');
@@ -2930,6 +2942,22 @@ $('#findDeletedOpen')?.addEventListener('click', () => openDeletedFindings({
   } catch (err) { /* the fixed 300px list remains */ }
 })();
 
+let findEditingToggleWired = false;
+function wireFindEditingToggle() {
+  if (findEditingToggleWired) return;
+  const btn = $('#findEditingToggle');
+  if (!btn) return;
+  findEditingToggleWired = true;
+  btn.addEventListener('click', () => { toggleFindingsEditing(); });
+  const settingsToggle = $('#findingsUIEditingToggle');
+  if (settingsToggle && typeof MutationObserver === 'function') {
+    new MutationObserver(syncFindEditingToggleBusy).observe(settingsToggle, {
+      attributes: true,
+      attributeFilter: ['aria-busy', 'disabled'],
+    });
+  }
+}
+wireFindEditingToggle();
 syncFindingsEditChrome();
 // The Settings switch flips the mode live. Never replace a detail that holds an
 // unsaved draft or an in-flight save; the deferred refresh re-renders it later.

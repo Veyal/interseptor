@@ -738,8 +738,9 @@ export async function loadSettings(){const epoch=++settingsLoadEpoch;const setti
   if($('#suppressTelemetryToggle'))setSuppressTelemetry(settingsMutationValue('suppressBrowserTelemetry',s.suppressBrowserTelemetry!==false,settingsRevision));
   if($('#suppressAndroidTelemetryToggle'))setSuppressAndroidTelemetry(settingsMutationValue('suppressAndroidTelemetry',s.suppressAndroidTelemetry!==false,settingsRevision));
   if($('#invisibleProxyToggle'))setInvisibleProxy(settingsMutationValue('invisibleProxy',!!s.invisibleProxy,settingsRevision));
-  state.findingsUIEditing=!!s.findingsUIEditing;
-  if($('#findingsUIEditingToggle'))setFindingsUIEditing(settingsMutationValue('findingsUIEditing',!!s.findingsUIEditing,settingsRevision));
+  const findingsEditingOn=settingsMutationValue('findingsUIEditing',s.findingsUIEditing!==false,settingsRevision);
+  state.findingsUIEditing=findingsEditingOn;
+  if($('#findingsUIEditingToggle'))setFindingsUIEditing(findingsEditingOn);
   if($('#proxyAuthToggle')?.dataset.settingsDirty!=='1')setProxyAuth(!!s.proxyAuthEnabled);
   if($('#proxyAuthUser')&&document.activeElement!==$('#proxyAuthUser')&&$('#proxyAuthUser').dataset.settingsDirty!=='1')$('#proxyAuthUser').value=s.proxyAuthUser||'';
   // Saved passwords are write-only: the server reports only that one exists.

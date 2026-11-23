@@ -31,7 +31,7 @@ func TestFindingHeaderIsThreeRows(t *testing.T) {
 		t.Fatalf("header must be status row, title row, context row in order (top=%d title=%d ctx=%d)", top, title, ctx)
 	}
 	row1 := h[top:title]
-	for _, want := range []string{`find-id-badge`, `find-sev-chip`, `findingModeChipHTML()`, `id="findSaveState"`, `id="findToggleEdit"`, `id="findMore"`, `id="findBackToList"`} {
+	for _, want := range []string{`find-id-badge`, `find-sev-chip`, `id="findSaveState"`, `id="findToggleEdit"`, `id="findMore"`, `id="findBackToList"`} {
 		if !strings.Contains(h, want) {
 			t.Errorf("header missing %s", want)
 		}

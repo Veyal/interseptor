@@ -92,10 +92,11 @@ func TestInvisibleProxySetting(t *testing.T) {
 	}
 }
 
-// findingsUIEditing defaults to false, round-trips through PUT/GET, and can be
-// turned back off. It gates the web UI only; nothing server-side acts on it.
+// findingsUIEditing defaults to true, round-trips through PUT/GET, and persists
+// explicit false across reloads and unrelated settings updates. It gates the web UI only;
+// nothing server-side acts on it.
 func TestFindingsUIEditingSetting(t *testing.T) {
-	h, _, _ := newHub(t)
+	h, st, _ := newHub(t)
 	ts := httptest.NewServer(h.Handler())
 	defer ts.Close()
 
@@ -110,9 +111,9 @@ func TestFindingsUIEditingSetting(t *testing.T) {
 		json.NewDecoder(resp.Body).Decode(&s)
 		return s["findingsUIEditing"]
 	}
-	put := func(v bool) {
+	put := func(patch map[string]any) {
 		t.Helper()
-		body, _ := json.Marshal(map[string]any{"findingsUIEditing": v})
+		body, _ := json.Marshal(patch)
 		req, _ := http.NewRequest(http.MethodPut, ts.URL+"/api/settings", bytes.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
 		resp, err := http.DefaultClient.Do(req)
@@ -125,16 +126,27 @@ func TestFindingsUIEditingSetting(t *testing.T) {
 		}
 	}
 
-	if v := get(); v != false {
-		t.Fatalf("default findingsUIEditing = %v, want false", v)
+	if v := get(); v != true {
+		t.Fatalf("default findingsUIEditing = %v, want true", v)
 	}
-	put(true)
+	put(map[string]any{"findingsUIEditing": false})
+	if v := get(); v != false {
+		t.Fatalf("after PUT false findingsUIEditing = %v, want false", v)
+	}
+	if stored, ok, err := st.GetSetting("findings.uiEditing"); err != nil || !ok || stored != "0" {
+		t.Fatalf("stored findings.uiEditing = %q, %v, %v; want %q, true, nil", stored, ok, err, "0")
+	}
+	// An unrelated settings update must preserve an explicit false lock.
+	put(map[string]any{"oobEnabled": true})
+	if v := get(); v != false {
+		t.Fatalf("after unrelated PUT findingsUIEditing = %v, want false", v)
+	}
+	put(map[string]any{"findingsUIEditing": true})
 	if v := get(); v != true {
 		t.Fatalf("after PUT true findingsUIEditing = %v, want true", v)
 	}
-	put(false)
-	if v := get(); v != false {
-		t.Fatalf("after PUT false findingsUIEditing = %v, want false", v)
+	if stored, ok, err := st.GetSetting("findings.uiEditing"); err != nil || !ok || stored != "1" {
+		t.Fatalf("stored findings.uiEditing = %q, %v, %v; want %q, true, nil", stored, ok, err, "1")
 	}
 }
 

@@ -14,6 +14,10 @@ html.desktop-app .findings-toolbar-title{gap:8px;align-items:center}
 html.desktop-app .findings-toolbar-title strong{font-size:var(--text-title);line-height:var(--lh-title);font-weight:600;color:var(--text-primary)}
 html.desktop-app .findings-toolbar-title .count{font-size:var(--text-caption);color:var(--text-muted);font-weight:500}
 html.desktop-app .findings-toolbar-actions{flex:none;order:0;width:auto;margin-left:auto;gap:4px;flex-wrap:nowrap}
+html.desktop-app .findings-toolbar .find-editing-toggle{min-height:var(--control-h);padding:0 10px;gap:6px}
+html.desktop-app .findings-toolbar .find-editing-toggle .icon{width:14px;height:14px}
+html.desktop-app .findings-toolbar .find-editing-toggle[aria-pressed="false"]{background:var(--warning-subtle);border-color:var(--warning-border);color:var(--warning)}
+html.desktop-app .findings-toolbar .find-editing-toggle[aria-pressed="false"]:hover{background:var(--warning-subtle);border-color:var(--warning);color:var(--warning)}
 html.desktop-app .findings-toolbar .toolbar-divider{display:none}
 /* One primary per view: the list's "+" and the toolbar's New finding never compete
    with the inline form's Create or the report's Download. */
@@ -117,8 +121,6 @@ html.desktop-app .find-workspace .find-header .find-status-badge:is(.find-st-ver
 html.desktop-app .find-workspace .find-header .find-status-badge:is(.find-st-false_positive,.find-st-wont_fix,.find-st-ignored){color:var(--text-muted)}
 html.desktop-app .find-triage-bar .find-triage-btn{border-radius:var(--radius-sm)}
 html.desktop-app .find-ignored-banner{background:var(--surface-sunken);border-color:var(--border-subtle);color:var(--text-secondary)}
-html.desktop-app .find-workspace .find-header-top .find-mode-chip{min-height:var(--control-h-sm);padding:0 6px;border-color:transparent;background:transparent;color:var(--text-muted);font-size:var(--text-caption);font-weight:500}
-html.desktop-app .find-workspace .find-header-top .find-mode-chip:hover{background:var(--surface-hover);color:var(--text-primary)}
 html.desktop-app .find-workspace .find-more-btn{min-width:var(--control-h);padding:0;background:transparent;border-color:transparent;color:var(--text-secondary)}
 html.desktop-app .find-workspace .find-more-btn:hover{background:var(--surface-hover);color:var(--text-primary)}
 html.desktop-app .find-workspace .find-title-text{font-size:var(--text-heading);line-height:var(--lh-heading);letter-spacing:normal;font-weight:600;color:var(--text-primary)}

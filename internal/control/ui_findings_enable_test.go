@@ -2,13 +2,14 @@ package control
 
 import "testing"
 
-// With findings editing off by default, every write entry point used to end in
-// a toast that only said "Enable it in Settings" and an empty Findings page
-// with no action at all. Both now offer the fix in place.
+// When findings editing is locked to agent-only mode, write entry points still
+// offer an in-place enable control (toast action and empty-state button) while
+// core.js also exposes toggleFindingsEditing() for the inline Findings header lock pill.
 func TestUIFindingsEditingOffOffersEnableInPlace(t *testing.T) {
 	core := executableJS(readUIAsset(t, "js/core.js"))
 	requireUIRegex(t, core, `export function requireFindingsEditing\(\)\{[\s\S]*?b\.textContent='Enable editing'[\s\S]*?enableFindingsEditing\(\)`)
 	requireUIRegex(t, core, `export function enableFindingsEditing\(\)\{[\s\S]*?\$\('#findingsUIEditingToggle'\)[\s\S]*?b\.click\(\)`)
+	requireUIRegex(t, core, `export function toggleFindingsEditing\(\)\{[\s\S]*?\$\('#findingsUIEditingToggle'\)[\s\S]*?b\.click\(\)`)
 
 	findings := executableJS(readUIAsset(t, "js/findings.js"))
 	requireUIContains(t, findings,
