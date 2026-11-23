@@ -436,6 +436,7 @@ function flowMatchesFilters(f){
   // With a regex rule in play flowInScope() reports false, which keeps the row
   // out until the full reload canIncremental() is already forcing places it.
   if(state.inScopeOnly&&(!scopeLoaded||!flowInScope(f,activeScopeMatcher())))return false;
+  if(state.filters.color&&String(f.color||'')!==state.filters.color)return false;
 
   if(state.notesOnly&&!(f.note&&String(f.note).trim()))return false;
   if(fl.scheme&&f.scheme!==fl.scheme)return false;
@@ -516,8 +517,9 @@ function flowRowHTML(f){
   const stHTML=f.status?String(f.status):clientAborted(f)?`<span title="aborted: ${escAttr(f.error)}">ABRT</span>`:(f.flags&FLAG_DROPPED)?`<span title="${escAttr(f.error||'dropped by interseptor')}">DROP</span>`:(f.error?(f.flags&FLAG_TLS?'<span title="TLS MITM failed — likely SSL pinning or untrusted CA">PIN</span>':'ERR'):'<span class="blink tr-wait" title="waiting for response" aria-label="waiting for response">…</span>');
   const linked=attachedLabel(flowFindings(f.id));
   const phoneCard=!!(flowPhoneQuery&&flowPhoneQuery.matches);
-  const rowTitle=[pending?'[pending]':'',hasNote?String(f.note).trim():''].filter(Boolean).join(' · ');
+  const rowTitle=[pending?'[pending]':'',hasNote?String(f.note).trim():'',f.color?'highlight: '+f.color:''].filter(Boolean).join(' · ');
   const title=rowTitle?` title="${escAttr(rowTitle)}"`:'';
+  const colorClass=f.color?' flow-color-'+escAttr(f.color):'';
   const cells={
     id:`<div class="tr-id" data-field="id">${f.id}</div>`,
     attached:`<div class="tr-att" data-field="attached">${linked?`<span title="${escAttr(linked)}">${icon('attach')}<span class="u-sr">${esc(linked)}</span></span>`:''}</div>`,
@@ -535,7 +537,7 @@ function flowRowHTML(f){
   // the tag chips and the actions glyph are plain spans: the mouse reaches them
   // through the row's click/contextmenu handlers, the keyboard through the row's
   // context menu (Shift+F10: Tags > Filter, and every row action).
-  return `<div class="trow ${f.id===state.selId?'sel':''}${state.selected.has(f.id)?' msel':''}${pending?' pending':''}${hasNote?' has-note':''}" data-id="${f.id}" role="option" tabindex="-1" aria-selected="${rowSelected(f.id)?'true':'false'}" aria-current="${f.id===state.selId?'true':'false'}"${title}>
+  return `<div class="trow${colorClass} ${f.id===state.selId?'sel':''}${state.selected.has(f.id)?' msel':''}${pending?' pending':''}${hasNote?' has-note':''}" data-id="${f.id}" role="option" tabindex="-1" aria-selected="${rowSelected(f.id)?'true':'false'}" aria-current="${f.id===state.selId?'true':'false'}"${title}>
       ${visibleFlowCols().map(k=>cells[k]).join('')}
       <span class="tr-more rowOverflow" data-rowmenu="${f.id}" role="img" aria-label="Actions for flow #${f.id}">${icon('chevron')}</span>
     </div>`;
@@ -1283,6 +1285,7 @@ function buildFlowParams(){
   if(f.status)q.set('status',f.status);
   if(f.host)q.set('host',f.host);
   if(f.tag)q.set('tag',f.tag);
+  if(f.color)q.set('color',f.color);
   (f.exclude||[]).forEach(e=>{const k={method:'notMethod',host:'notHost',path:'notPath',status:'notStatus'}[e.field];if(k)q.append(k,e.value);});
   if(state.inScopeOnly)q.set('inScope','1');
 
@@ -2689,7 +2692,7 @@ export function renderViews(){
 }
 function applyView(v){
   let f={};try{f=JSON.parse(v.data||'{}');}catch(e){}
-  state.filters={scheme:f.scheme||'',method:f.method||'',status:f.status||'',search:f.search||'',searchScope:f.searchScope||'anywhere',host:f.host||'',tag:f.tag||'',exclude:Array.isArray(f.exclude)?f.exclude:[]};
+  state.filters={scheme:f.scheme||'',method:f.method||'',status:f.status||'',search:f.search||'',searchScope:f.searchScope||'anywhere',host:f.host||'',tag:f.tag||'',color:f.color||'',exclude:Array.isArray(f.exclude)?f.exclude:[]};
   state.inScopeOnly=!!f.inScope;
   state.notesOnly=!!f.notesOnly;
   state.showManual=f.showManual!==false;state.showAI=f.showAI!==false;state.showCollection=f.showCollection!==false;
@@ -2850,7 +2853,7 @@ export function clearFilter(key){
   setFilter(key,'');
 }
 export function clearAllFilters(){
-  state.filters={scheme:'',search:'',searchScope:'anywhere',method:'',status:'',host:'',tag:'',exclude:[]};
+  state.filters={scheme:'',search:'',searchScope:'anywhere',method:'',status:'',host:'',tag:'',color:'',exclude:[]};
   state.notesOnly=false;state.showManual=true;state.showAI=true;state.showCollection=true;state.inScopeOnly=false;state.hideTlsFailed=false;state.hideBrowserNoise=false;
   try{localStorage.setItem(HIDE_TLS_KEY,'0');localStorage.setItem(HIDE_NOISE_KEY,'0');}catch(e){}
   syncSourceFilters();syncHideTlsFilter();syncHideNoiseFilter();
@@ -2862,10 +2865,33 @@ export function anyFilter(){const f=state.filters;return !!(f.scheme||f.method||
 // filterByTag toggles the History tag filter (click a tag chip to filter; click the
 // active one again to clear).
 export function filterByTag(t){setFilter('tag',state.filters.tag===t?'':t);}
+export function filterByColor(c){setFilter('color',state.filters.color===c?'':c);}
 // parseTags splits a comma/space/semicolon-separated tag string into a list.
 function parseTags(s){return String(s||'').split(/[,;\s]+/).map(x=>x.trim()).filter(Boolean);}
 // tagFlowPrompt edits one flow's tags — prefilled with its current tags, so removing
 // a tag is just deleting it from the field. Replaces the flow's tag set (PUT).
+const FLOW_COLORS=['red','orange','yellow','green','blue','purple'];
+function flowColorItems(ids){return [{label:'Clear color',act:()=>setFlowColor(ids,'')},...FLOW_COLORS.map(color=>({label:color,act:()=>setFlowColor(ids,color)}))];}
+async function setFlowColor(ids,color){
+  try{
+    const path=ids.length===1?'/api/flows/'+ids[0]+'/color':'/api/flows/color';
+    const body=ids.length===1?{color}:{ids,color};
+    await api(path,{method:ids.length===1?'PUT':'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+    for(const id of ids){const f=flowStore.byId.get(id);if(f)f.color=color;}
+    refreshVisibleRows();toast(color?'highlighted '+ids.length+' flow'+(ids.length===1?'':'s')+' '+color:'cleared flow highlight','success');
+  }catch(e){toastError('Set flow color failed',e);}
+}
+export function applyFlowColorEvent(ids,color){
+  let changed=false;
+  for(const id of ids||[]){const f=flowStore.byId.get(Number(id));if(f){f.color=String(color||'');changed=true;}}
+  if(changed){refreshVisibleRows();if(state.filters.color)loadFlows();}
+}
+function flowColorRoot(f){
+  const ids=state.selected?.size>1&&state.selected.has(f.id)?[...state.selected]:[f.id];
+  const children=flowColorItems(ids);
+  children.push({sep:true},{label:'Filter by this color',act:()=>filterByColor(f.color||'')});
+  return {label:'Highlight color',icon:'appearance',val:f.color||'none',children};
+}
 async function tagFlowPrompt(f){
   const cur=(f.tags||[]).join(' ');
   const v=await uiPrompt({title:'Tag flow #'+f.id,value:cur,placeholder:'space- or comma-separated, e.g. auth idor'});
@@ -2909,6 +2935,7 @@ export function renderChips(){
   add('status','status',f.status?f.status+'xx':'');
   add('host','host',f.host);
   add('tag','<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tag"/></svg>',f.tag);
+  add('color','color',f.color);
   // The search box carries exclusions too ("-.jpg -analytics"), except in
   // saved-script mode where the box holds one script name.
   const searchTerms=f.searchScope==='script'?{positive:String(f.search||'').trim(),exclude:[]}:splitSearchTerms(f.search);
@@ -3184,6 +3211,7 @@ export function showCtx(x,y,f,field){
     flowSendRoot(f),
     flowCopyRoot(f,'both'),
     flowEvidenceRoot(f),
+    flowColorRoot(f),
     flowFilterRoot(f),
     flowTagRoot(f),
     flowAnalyseRoot(f),
@@ -3371,7 +3399,7 @@ export function updateSelBar(){
   $('#selCount').textContent=n+' selected';
   // Verbs stay visible and are disabled with a reason, so "Diff" is discoverable
   // before the second flow is selected.
-  const buttonFor={repeater:'selSendTo',intruder:'selSendTo',tag:'selTag',finding:'selAddFinding',copyas:'selCopyAs',diff:'selCompare',render:'selRender',delete:'selDelete'};
+  const buttonFor={repeater:'selSendTo',intruder:'selSendTo',tag:'selTag',color:'selColor',finding:'selAddFinding',copyas:'selCopyAs',diff:'selCompare',render:'selRender',delete:'selDelete'};
   const enabled={};
   bulkVerbs(n).forEach(v=>{
     const id=buttonFor[v.id];
@@ -3478,6 +3506,8 @@ if($('#selCompare'))$('#selCompare').onclick=()=>openFlowDiff();
   };
 }
 if($('#compareClose'))$('#compareClose').onclick=closeCompare;
+const colorBtn=$('#selColor');
+if(colorBtn)colorBtn.onclick=()=>openMenu(0,0,[{head:'HIGHLIGHT COLOR',items:flowColorItems([...state.selected])}],colorBtn);
 $('#selClear').onclick=()=>{state.selected.clear();state.selAnchorId=null;state.lastSelIdx=-1;renderRows();updateSelBar();};
 
 $('#selScope').onclick=async()=>{
