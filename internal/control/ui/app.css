@@ -52,6 +52,7 @@
   /* Elevation */
   --elev-1:0 2px 6px var(--shadow);
   --elev-2:0 8px 24px var(--shadow);
+  --shadow-lg:0 16px 48px var(--shadow);
   --elev-3:0 16px 48px var(--shadow);
   /* Semantic color roles — reference the themed base tokens so severity colours
      follow the theme instead of being frozen at their dark-mode values. */
