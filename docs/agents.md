@@ -897,7 +897,7 @@ The tables below are generated from the MCP tool registry and the REST route cat
 `go run ./tools/docscheck generate`. Do not edit them by hand.
 
 <!-- docscheck:begin reference -->
-### MCP tools (136)
+### MCP tools (137)
 
 Generated from the MCP tool registry (stdio `interseptor mcp` and `POST /mcp`). Read a tool's JSON Schema with `tools/list`; the table shows the first sentence of its description and its required parameters.
 
@@ -1017,6 +1017,7 @@ Generated from the MCP tool registry (stdio `interseptor mcp` and `POST /mcp`). 
 | `send_request` | `url` | Send an HTTP request (Repeater) and record it. |
 | `set_authz` | `identities` | Save authorization-test identities. |
 | `set_engagement_brief` | none | Replace the project's engagement brief (the operator's authorisation and conduct rules). |
+| `set_flow_color` | `color` | Set or clear a highlight color on one flow (id) or many flows (ids). |
 | `set_intercept` | `enabled` | Enable/disable request interception (hold requests to edit/drop). |
 | `set_interception_setup` | none | Record the interception setup (system proxy, CA fingerprint, pinning-bypass enablers such as a Frida hook... |
 | `set_login_macro` | `enabled`, `target`, `request` | Configure the login macro directly (raw HTTP request + target URL). |
@@ -1144,7 +1145,7 @@ Generated from the `create_finding` input schema. `update_finding` accepts the s
 | `verificationInstructions` | string | when status is needs_verification: exact steps for the human |
 | `why` | string | why this is a vulnerability — which security property breaks |
 
-### REST routes (306)
+### REST routes (308)
 
 Generated from the route catalog served by `GET /api/reference`. Paths are relative to the control address (default `http://127.0.0.1:9966`). `{name}` is a path parameter.
 
@@ -1272,6 +1273,7 @@ Generated from the route catalog served by `GET /api/reference`. Paths are relat
 | PUT | `/api/flow-searches/{name}` | Compile and replace a project-scoped saved flow search. |
 | GET | `/api/flow-searches/{name}/source` | Get source for one project-scoped saved flow search |
 | GET | `/api/flows` | List compact captured proxy flows as {flows:[{id,method,host,path,...}],truncated}. |
+| POST | `/api/flows/color` | Set or clear a highlight color across many flows. |
 | POST | `/api/flows/delete` | Delete flows by id. |
 | GET | `/api/flows/diff` | Diff two flows' responses (?a=&b=, optional maxBytes, format=text): status, length, headers, body |
 | POST | `/api/flows/gc` | Reclaim orphaned body files (no flows deleted, no body). |
@@ -1289,6 +1291,7 @@ Generated from the route catalog served by `GET /api/reference`. Paths are relat
 | GET | `/api/flows/{id}/analyze` | Compact AI-friendly summary of a flow |
 | GET | `/api/flows/{id}/auth-timeline` | Read-only auth timeline for a login flow and the same client's following flows (windowSeconds default 120 max... |
 | GET | `/api/flows/{id}/body` | Body bytes only (?side=req\|res) — for download with MIME extension |
+| PUT | `/api/flows/{id}/color` | Set or clear a flow's highlight color. |
 | GET | `/api/flows/{id}/curl` | Reconstruct the flow's request as a runnable curl command |
 | GET | `/api/flows/{id}/decoded` | App-layer message codec decode (?side=req\|res). |
 | PUT | `/api/flows/{id}/interception` | Mark a bodiless CONNECT status-0 flow as pinning_blocked or not_intercepted so a capture gap is not read as a... |
