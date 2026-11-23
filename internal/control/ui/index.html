@@ -482,12 +482,12 @@
         <button type="button" class="btn" id="repOptionsBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="repOptionsPopover"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-settings"/></svg><span>Options</span><span id="repOptionBadges" class="rep-option-badges" aria-live="polite"></span></button>
         <section id="repOptionsPopover" class="rep-options-popover" role="dialog" aria-label="Repeater request options" hidden>
           <label>Identity<select data-option="identity" aria-label="Saved identity"><option value="">Default</option></select></label>
-          <label><input type="checkbox" data-option="http2"> Prefer HTTP/2</label>
-          <label><input type="checkbox" data-option="followRedirects"> Follow redirects</label>
-          <label>Maximum redirects<input type="number" data-option="maxRedirects" min="1" max="20" step="1"></label>
-          <label><input type="checkbox" data-option="verifyTls"> Verify TLS certificate</label>
-          <label>SNI override<input type="text" data-option="serverName" maxlength="253" spellcheck="false"></label>
-          <label>Timeout (ms)<input type="number" data-option="timeoutMs" min="0" max="600000" step="1"></label>
+          <label><input type="checkbox" data-option="http2" aria-label="Prefer HTTP/2"> Prefer HTTP/2</label>
+          <label><input type="checkbox" data-option="followRedirects" aria-label="Follow redirects"> Follow redirects</label>
+          <label>Maximum redirects<input type="number" data-option="maxRedirects" aria-label="Maximum redirects" min="1" max="20" step="1"></label>
+          <label><input type="checkbox" data-option="verifyTls" aria-label="Verify TLS certificate"> Verify TLS certificate</label>
+          <label>SNI override<input type="text" data-option="serverName" aria-label="SNI override" maxlength="253" spellcheck="false"></label>
+          <label>Timeout (ms)<input type="number" data-option="timeoutMs" aria-label="Timeout in milliseconds" min="0" max="600000" step="1"></label>
         </section>
       </div>
       <button class="btn" id="repPostmanImport" type="button" title="Select a Postman collection JSON, optionally with an environment JSON">Import Postman</button>
