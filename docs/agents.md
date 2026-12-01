@@ -47,9 +47,14 @@ pages, or tool output.
    invent policy.
    If neither a brief nor such a message exists, ask the human; do not assume permission.
 2. **Scope before traffic.** Add include rules (`scope_from_url`, `add_scope_rule`) before testing.
-   Scope focuses History and intercept; it does **not** stop `send_request`, Intruder, or
-   REST sends. You must never send to a host that is out of scope. Collection runs are the exception:
-   they enforce scope policy `block`.
+   A send that arrives on the agent channel (every MCP tool call, and any REST call carrying the
+   header `X-Interseptor-Source: ai`) to a URL outside the project scope is refused with HTTP 403 and
+   code `out_of_scope`. That covers Repeater (`send_request`), replay, Intruder, WebSocket send,
+   finding retest and the authorization replays. An empty scope admits every host, so set scope
+   first. REST calls without that header are not checked: a script that calls the REST API directly
+   is trusted like the human. On the agent channel you can add the first include rule, but you
+   cannot widen an existing allow-list, and you cannot update or delete scope rules. Collection runs
+   enforce scope policy `block`. You must never send to a host that is out of scope.
 3. **No destructive actions without approval.** Do not delete or modify other users' data, run mass
    fuzzing against production-like targets, lock accounts, or run denial-of-service tests unless the
    brief allows it or the human explicitly approves. Keep Intruder and race
