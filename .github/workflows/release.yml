@@ -167,6 +167,9 @@ jobs:
           test -x "$APP/Contents/MacOS/interseptor-macapp"
           test -x "$APP/Contents/MacOS/InterseptorApp"
           plutil -lint "$APP/Contents/Info.plist"
+          # A published app is a binary distribution: the licenses must be inside it.
+          test -s "$APP/Contents/Resources/LICENSE"
+          test -s "$APP/Contents/Resources/THIRD_PARTY_NOTICES.md"
           expected_version="interseptor v${GITHUB_REF_NAME#v}"
           actual_version="$("$APP/Contents/MacOS/interseptor" version)"
           [[ "$actual_version" == "$expected_version" ]] || {

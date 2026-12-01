@@ -34,6 +34,8 @@ Interseptor.app/Contents/
   MacOS/interseptor-macapp   ← Go supervisor (cmd/interseptor-macapp), run as `--shell`
   MacOS/interseptor          ← the real server binary
   Resources/AppIcon.icns     ← from packaging/macos/AppIcon.png
+  Resources/LICENSE          ← the MIT license
+  Resources/THIRD_PARTY_NOTICES.md ← licenses of the linked Go modules (go run ./tools/notices)
 ```
 
 The shell executable is named `InterseptorApp`, not `Interseptor`, because macOS volumes
