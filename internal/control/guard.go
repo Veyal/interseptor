@@ -80,6 +80,17 @@ func (h *Hub) securityGuard(next http.Handler) http.Handler {
 		}
 		loopbackHost := isLoopbackHost(r.Host)
 
+		// Browsers omit Origin on a plain GET subresource (an <img> or <script>
+		// tag), so the Origin checks below never see a cross-site read. Fetch
+		// Metadata does. This runs before the trust branches so a valid key, a
+		// loopback socket or an allowlisted IP all still refuse a page from
+		// another origin. Paths outside /api/ stay reachable: the UI and replay
+		// links are opened from other sites on purpose.
+		if strings.HasPrefix(r.URL.Path, "/api/") && crossSiteFetch(r) && !fetchMetadataExempt(r) {
+			httpErr(w, http.StatusForbidden, "cross-site request rejected")
+			return
+		}
+
 		switch {
 		case keyOK:
 			// Authenticated remote (or local) client. Bypass the loopback Host/Origin
@@ -184,6 +195,42 @@ func (h *Hub) securityGuard(next http.Handler) http.Handler {
 			return
 		}
 	})
+}
+
+// crossSiteFetch reports whether a browser declared this request as coming from
+// another site or origin (Fetch Metadata). "same-site" is rejected too: a page on
+// another port of the same host is same-site but not same-origin. An absent
+// header means a non-browser client or an old browser and proves nothing.
+func crossSiteFetch(r *http.Request) bool {
+	switch strings.ToLower(strings.TrimSpace(r.Header.Get("Sec-Fetch-Site"))) {
+	case "", "same-origin", "none":
+		return false
+	default:
+		return true
+	}
+}
+
+// fetchMetadataExempt reports whether a GET path is one another site is expected
+// to reach: install and download artefacts, and the OAuth redirect target. Every
+// other /api/ path is driven only by the embedded UI, which is same-origin.
+func fetchMetadataExempt(r *http.Request) bool {
+	if r.Method != http.MethodGet {
+		return false
+	}
+	switch r.URL.Path {
+	// An identity provider redirects the browser here after the operator
+	// approved the grant; the one-time state parameter authorises it.
+	case "/api/collections/oauth/callback":
+		return true
+	// Public CA certificate, linked from the docs and every device setup page.
+	case "/api/ca.crt":
+		return true
+	// The iOS configuration profile: the device fetches it by URL.
+	case "/api/ios/profile.mobileconfig":
+		return true
+	default:
+		return false
+	}
 }
 
 func requestScope(r *http.Request) string {
