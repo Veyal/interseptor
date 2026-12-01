@@ -76,6 +76,7 @@ type Server struct {
 	suppressed               suppressedLog // recent drops, so a filtered capture is not silent
 	suppressAndroidTelemetry atomic.Bool   // Android background traffic bypasses capture processing when set
 	invisible                atomic.Bool   // when set, origin-form requests (no absolute URI) are forwarded from the Host header
+	maxMITMHeader            atomic.Int64  // cap on an intercepted HTTPS/1.1 request head; 0 → defaultMITMHeaderBytes
 
 	// TLS-bypass: CONNECTs to a matching host are tunneled raw (no MITM) so the
 	// client's pinning/handshake reaches the real origin and the app keeps working.
@@ -116,6 +117,19 @@ func (s *Server) isSelfPort(port int) bool {
 		}
 	}
 	return false
+}
+
+// SetMaxMITMHeaderBytes caps the request head parsed on an intercepted
+// HTTPS/1.1 tunnel. n <= 0 restores the default (1 MiB, the same cap net/http
+// applies to the plain-HTTP listener).
+func (s *Server) SetMaxMITMHeaderBytes(n int) { s.maxMITMHeader.Store(int64(n)) }
+
+// mitmHeaderLimit is the cap in force, defaulting when nothing was set.
+func (s *Server) mitmHeaderLimit() int64 {
+	if n := s.maxMITMHeader.Load(); n > 0 {
+		return n
+	}
+	return defaultMITMHeaderBytes
 }
 
 // refuseSelfDial is a net.Dialer Control hook. It sees the resolved address, so
@@ -589,16 +603,26 @@ func (s *Server) handleConnect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	br := bufio.NewReader(tlsConn)
+	// The cap sits under bufio so it counts every byte the head parser pulls in,
+	// then is disarmed for the body: a large upload must still stream.
+	hl := &headLimitReader{r: tlsConn}
+	br := bufio.NewReader(hl)
 	for {
 		// Reap tunnels left idle between requests. The deadline is cleared once a
 		// request arrives, so in-flight requests, slow bodies, and long-lived
 		// WebSocket splices (which are legitimately idle) are never affected.
 		tlsConn.SetReadDeadline(time.Now().Add(tunnelIdleTimeout))
+		hl.arm(s.mitmHeaderLimit() + headReadAheadSlack)
 		req, err := http.ReadRequest(br)
 		if err != nil {
-			return // EOF, idle timeout, or malformed → close tunnel
+			// Only the cap produces this error; everything else (EOF, idle
+			// timeout, malformed head) closes the tunnel without a reply.
+			if errors.Is(err, errHeaderTooLarge) || hl.hit {
+				writeHeadTooLarge(tlsConn)
+			}
+			return
 		}
+		hl.disarm()
 		tlsConn.SetReadDeadline(time.Time{})
 		if !s.mitmExchange(tlsConn, br, req, dialHost, logicalHost, port) {
 			return

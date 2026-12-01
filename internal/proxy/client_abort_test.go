@@ -74,6 +74,7 @@ func TestClientAbortInFlightIsRecordedDistinctly(t *testing.T) {
 // a raw-CONNECT dialer that yields a TLS (HTTP/1.1-only) client conn.
 type mitmAbortHarness struct {
 	t      *testing.T
+	srv    *Server
 	st     *store.Store
 	origin *httptest.Server
 	ln     net.Listener
@@ -105,7 +106,7 @@ func newMITMAbortHarness(t *testing.T, h http.HandlerFunc) *mitmAbortHarness {
 	go srv.Serve(ln)
 	pool := x509.NewCertPool()
 	pool.AppendCertsFromPEM(ca.CertPEM())
-	return &mitmAbortHarness{t: t, st: st, origin: origin, ln: ln, pool: pool}
+	return &mitmAbortHarness{t: t, srv: srv, st: st, origin: origin, ln: ln, pool: pool}
 }
 
 // dial opens CONNECT through the proxy and completes an HTTP/1.1-only TLS handshake.
