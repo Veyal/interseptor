@@ -63,7 +63,11 @@ type SendOptions struct {
 	// macro are not injected: the caller owns the exact wire request. Not
 	// supported through HTTP(S) upstream proxies.
 	RawHeaders []RawHeader
-	Meta       Meta
+	// RawWire forces the hand-written HTTP/1.1 path even when RawHeaders is
+	// empty, so a request whose typed block carries no header lines still gets
+	// no rewriting. Implied by non-empty RawHeaders.
+	RawWire bool
+	Meta    Meta
 	// OnFlow runs after each flow (every redirect hop) has been persisted and
 	// the sender's persist hook has returned.
 	OnFlow func(*store.Flow, Meta)
@@ -184,7 +188,7 @@ func (s *Sender) persistFor(r Request, flow *store.Flow) {
 // do performs the round trip, honouring per-send options.
 func (s *Sender) do(r Request, req *http.Request) (*http.Response, error) {
 	o := r.Options
-	if o != nil && len(o.RawHeaders) > 0 {
+	if rawWire(o) {
 		return s.rawRoundTrip(req, r.Body, o)
 	}
 	if len(req.Header.Values("Transfer-Encoding")) > 0 && isChunkFramed(r.Body) {
@@ -200,6 +204,12 @@ func (s *Sender) do(r Request, req *http.Request) (*http.Response, error) {
 		return nil, err
 	}
 	return cl.Do(req)
+}
+
+// rawWire reports whether this send writes its own request bytes: a typed
+// header block, or RawWire for a request that has none.
+func rawWire(o *SendOptions) bool {
+	return o != nil && (len(o.RawHeaders) > 0 || o.RawWire)
 }
 
 // isChunkFramed reports whether body is already chunked transfer-coded (as a
@@ -521,10 +531,7 @@ func reportRawContentLength(ctx context.Context, hdrs []RawHeader, body []byte) 
 func buildRawRequest(method string, u *url.URL, hdrs []RawHeader, body []byte) []byte {
 	var b bytes.Buffer
 	fmt.Fprintf(&b, "%s %s HTTP/1.1\r\n", method, u.RequestURI())
-	has := map[string]bool{}
-	for _, h := range hdrs {
-		has[strings.ToLower(h.Name)] = true
-	}
+	has := rawHeaderSet(hdrs)
 	if !has["host"] {
 		fmt.Fprintf(&b, "Host: %s\r\n", u.Host)
 	}
@@ -540,4 +547,32 @@ func buildRawRequest(method string, u *url.URL, hdrs []RawHeader, body []byte) [
 	b.WriteString("\r\n")
 	b.Write(body)
 	return b.Bytes()
+}
+
+// rawHeaderSet indexes the typed names lower-case, the only case-insensitive
+// part of the verbatim path: the written names keep their spelling.
+func rawHeaderSet(hdrs []RawHeader) map[string]bool {
+	has := make(map[string]bool, len(hdrs))
+	for _, h := range hdrs {
+		has[strings.ToLower(h.Name)] = true
+	}
+	return has
+}
+
+// RawAddedHeaders lists, in wire order, the header lines buildRawRequest
+// synthesises for a typed block that omits them, so a caller can report
+// exactly what it added to the bytes the operator typed.
+func RawAddedHeaders(hdrs []RawHeader, host string, body []byte) []string {
+	has := rawHeaderSet(hdrs)
+	out := make([]string, 0, 3)
+	if !has["host"] {
+		out = append(out, "Host: "+host)
+	}
+	if rawAddsContentLength(hdrs, body) {
+		out = append(out, "Content-Length: "+strconv.Itoa(len(body)))
+	}
+	if !has["connection"] {
+		out = append(out, "Connection: close")
+	}
+	return out
 }
