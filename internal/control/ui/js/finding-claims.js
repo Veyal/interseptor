@@ -18,10 +18,10 @@ export function renderCapabilityClaims(f, edit) {
 export function bindCapabilityClaims(root, getReview, stage, save) {
  root.querySelectorAll('[data-capability]').forEach(card => {
   const note=card.querySelector('[data-claim-note]');if(!note)return;
-  const collect=()=>{const claims=structuredClone(getReview().claims||{}),key=card.dataset.capability;claims[key]={note:note.value,evidence:[...card.querySelectorAll('[data-claim-evidence][aria-pressed="true"]')].map(b=>{const [kind,id]=b.dataset.claimEvidence.split(':');return kind==='flow'?{flowId:Number(id)}:{hash:id};})};const basis=card.querySelector('[data-claim-basis]');if(basis)claims[key].basis=basis.value;return claims;};
+  const collect=()=>{const claims=JSON.parse(JSON.stringify(getReview().claims||{})),key=card.dataset.capability;claims[key]={note:note.value,evidence:[...card.querySelectorAll('[data-claim-evidence][aria-pressed="true"]')].map(b=>{const [kind,id]=b.dataset.claimEvidence.split(':');return kind==='flow'?{flowId:Number(id)}:{hash:id};})};const basis=card.querySelector('[data-claim-basis]');if(basis)claims[key].basis=basis.value;return claims;};
   note.addEventListener('input',()=>stage(collect()));note.addEventListener('blur',()=>save(collect()));
   card.querySelector('[data-claim-basis]')?.addEventListener('change',()=>save(collect()));
   card.querySelectorAll('[data-claim-evidence]').forEach(button=>button.onclick=()=>{button.setAttribute('aria-pressed',String(button.getAttribute('aria-pressed')!=='true'));save(collect());});
-  card.querySelector('[data-claim-remove]')?.addEventListener('click',()=>{const claims=structuredClone(getReview().claims||{});delete claims[card.dataset.capability];save(claims);});
+  card.querySelector('[data-claim-remove]')?.addEventListener('click',()=>{const claims=JSON.parse(JSON.stringify(getReview().claims||{}));delete claims[card.dataset.capability];save(claims);});
  });
 }
