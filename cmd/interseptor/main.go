@@ -34,11 +34,15 @@ import (
 const defaultControlAddr = "127.0.0.1:9966"
 
 // isLoopbackBind reports whether an address (host or host:port) names the
-// loopback interface: 127.0.0.0/8, ::1, "localhost", or empty (all-interfaces
-// bare ":port" is intentionally NOT loopback).
+// loopback interface: 127.0.0.0/8, ::1 or "localhost". A bare ":port" is NOT
+// loopback: net.Listen binds every interface for it. A wholly empty address is
+// treated as loopback because every caller replaces it with a loopback default.
 func isLoopbackBind(addr string) bool {
 	host := addr
 	if h, _, err := net.SplitHostPort(addr); err == nil {
+		if h == "" {
+			return false
+		}
 		host = h
 	}
 	if host == "" || host == "localhost" {

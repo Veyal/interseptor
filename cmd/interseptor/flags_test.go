@@ -68,6 +68,26 @@ func TestResolveControlAddrRejectsExternalWhenLocked(t *testing.T) {
 	}
 }
 
+// net.Listen("tcp", ":9966") binds every interface, so a bare port is an
+// external bind and the lock must refuse it like 0.0.0.0.
+func TestResolveControlAddrRejectsBarePortWhenLocked(t *testing.T) {
+	t.Setenv("INTERSEPTOR_ALLOW_EXTERNAL_BIND", "0")
+	if got := resolveControlAddr(nil, ":9966"); got != defaultControlAddr {
+		t.Fatalf("got %q, want default: a bare port listens on all interfaces", got)
+	}
+}
+
+func TestIsLoopbackBind(t *testing.T) {
+	for addr, want := range map[string]bool{
+		"127.0.0.1:9966": true, "[::1]:9966": true, "localhost:9966": true, "127.0.0.1": true, "localhost": true,
+		":9966": false, "0.0.0.0:9966": false, "[::]:9966": false, "192.168.1.10:9966": false, "example.com:9966": false,
+	} {
+		if got := isLoopbackBind(addr); got != want {
+			t.Errorf("isLoopbackBind(%q) = %v, want %v", addr, got, want)
+		}
+	}
+}
+
 func TestDefaultControlHost(t *testing.T) {
 	if h := defaultControlHost(); !strings.Contains(defaultControlAddr, h) {
 		t.Fatalf("host %q not in %q", h, defaultControlAddr)
