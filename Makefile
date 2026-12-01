@@ -1,4 +1,4 @@
-.PHONY: build test race vet check fmt-check ui-smoke audit-digest vulncheck run clean macos-app
+.PHONY: build test race vet check fmt-check ui-smoke audit-digest notices vulncheck run clean macos-app
 
 # Mirrors the "Green before commit" gate in CONTRIBUTING.md:
 #   gofmt + go test ./... + go test -race ./... + go vet ./... + CGO_ENABLED=0 build
@@ -39,6 +39,11 @@ ui-smoke:
 # Without this, TestUIVisualAuditEvidenceMatchesCurrentRuntime fails.
 audit-digest:
 	go run ./tools/auditdigest -write
+
+# Rewrite THIRD_PARTY_NOTICES.md from the linked module graph after a dependency
+# change; `go run ./tools/notices -check` (and its test) fails while it is stale.
+notices:
+	go run ./tools/notices
 
 vulncheck:
 	go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
