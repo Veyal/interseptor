@@ -83,14 +83,17 @@ independently tested.
 
 ## Capture write path
 
-Capture is best-effort and off the forwarding path. Three parts of the store exist to keep it that
-way under burst traffic.
+Capture is best-effort and normally off the forwarding path. Three parts of the store exist to keep
+it that way under burst traffic.
 
 **Flow metadata is written behind a queue.** The proxy enqueues a flow's insert at request time and
-its update at response time and never waits on SQLite. One flusher goroutine drains that buffer in
-FIFO order, so a flow's insert always lands before its update. The buffer holds 4,096 queued writes;
-past that the oldest is dropped and counted, which is reported as dropped flows rather than slowing
-the proxy down.
+its update at response time. While the buffer has room, queueing a capture does not wait on SQLite.
+One flusher goroutine drains that buffer in FIFO order, so a flow's insert always lands before its
+update. The buffer holds 4,096 queued writes. When the buffer is full, a capture waits up to one
+second (`flowFullWait`) for the flusher to take it, which slows the proxy to the rate at which
+evidence can be saved; only after that wait is the oldest queued write dropped and counted as a
+dropped flow. The consequence is that when the database stalls — a locked file, a slow disk —
+requests through the proxy can each wait up to a second before captures start to be dropped.
 
 The flusher applies the buffer in chunks of 512 writes, one SQLite transaction per chunk, instead of
 one transaction per write. Its failure policy is **commit the chunk whole, or replay it write by
