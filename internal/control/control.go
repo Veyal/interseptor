@@ -18,6 +18,8 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
@@ -461,6 +463,7 @@ type settingsJSON struct {
 	UpstreamProxyPasswordMissing bool   `json:"upstreamProxyPasswordMissing"`
 	DeviceProxy                  string `json:"deviceProxy,omitempty"`
 	DeviceProxyMode              string `json:"deviceProxyMode,omitempty"`
+	CACertPath                   string `json:"caCertPath"`
 }
 
 // tlsBypassSettingKey stores the newline-separated host patterns that bypass MITM.
@@ -1830,6 +1833,21 @@ func ResolveCaptureScopeOnly(stored string, ok bool, hasIncludes bool) bool {
 	return hasIncludes
 }
 
+// verifiedCACertPath returns <GlobalDir>/ca/ca.crt only when the file on disk
+// exists and byte-equals the active CA certificate. An unverified or mismatched
+// path would make `curl --cacert` fail and look like broken interception.
+func (h *Hub) verifiedCACertPath() string {
+	if h.GlobalDir == "" || h.ca == nil {
+		return ""
+	}
+	p := filepath.Join(h.GlobalDir, "ca", "ca.crt")
+	diskPEM, err := os.ReadFile(p)
+	if err != nil || !bytes.Equal(diskPEM, h.ca.CertPEM()) {
+		return ""
+	}
+	return p
+}
+
 func (h *settingsAPI) getSettings(w http.ResponseWriter, r *http.Request) {
 	up, _, _ := h.st.GetSetting("upstream.proxy")
 	upCA, _, _ := h.st.GetSetting("upstream.proxyCA")
@@ -1865,6 +1883,7 @@ func (h *settingsAPI) getSettings(w http.ResponseWriter, r *http.Request) {
 		ProxyAuthEnabled: proxyAuthEnabled == "1", ProxyAuthUser: proxyAuthUser, ProxyAuthPasswordSet: passwordSet,
 		ProxyAuthPasswordMissing:     proxyAuthEnabled == "1" && proxyAuthPassword == "",
 		UpstreamProxyPasswordMissing: upPasswordRemoved == "1" && up != "" && !upPasswordSet,
+		CACertPath:                   h.verifiedCACertPath(),
 	})
 }
 
