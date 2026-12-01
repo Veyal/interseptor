@@ -30,6 +30,8 @@
 .brief-field{display:flex;flex-direction:column;min-width:0}
 .brief-form textarea{width:100%;max-width:100%;box-sizing:border-box;min-height:calc(var(--sp-8) * 2)}
 .brief-form textarea[aria-invalid="true"]{border-color:var(--rd-block)}
+.settings-body [aria-invalid="true"]{border-color:var(--rd-block)}
+.uisw.is-pending,.uisw.is-pending[aria-pressed="true"]{color:var(--rd-gap);border-color:var(--rd-gap);background:var(--rd-gap-dim)}
 .brief-help{margin:0 0 var(--sp-1)}
 .field-error{display:flex;flex-direction:column;gap:var(--sp-1);margin:0 0 var(--sp-2);padding:var(--sp-2);border:1px solid var(--rd-block);border-radius:var(--r-md);background:var(--rd-block-dim);color:var(--rd-block);font:600 var(--fs-sm)/1.4 var(--ui)}
 .field-error[hidden]{display:none}

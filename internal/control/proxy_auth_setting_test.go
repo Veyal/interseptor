@@ -144,3 +144,50 @@ func TestProxyBasicAuthSetting_persistenceFailureLeavesRuntimeUntouched(t *testi
 		t.Fatal("runtime proxy auth changed after persistence failure")
 	}
 }
+
+func TestProxyAuthToggleShowsPendingUntilSaved(t *testing.T) {
+	src := executableJS(readUIAsset(t, "js/settings.js"))
+	fn := sliceBetween(t, src, "let proxyAuthSavedEnabled=", "let proxyAuthPasswordSaved=")
+	fn = fn[:strings.Index(fn, "$('#proxyAuthToggle')&&")]
+	script := `
+function makeEl() {
+  const cls = new Set();
+  const attrs = new Map();
+  return {
+    value: '', hidden: false, textContent: '',
+    classList: {
+      toggle(k, v) { if (v) cls.add(k); else cls.delete(k); },
+      contains(k) { return cls.has(k); },
+    },
+    setAttribute(k, v) { attrs.set(k, String(v)); },
+    getAttribute(k) { return attrs.get(k); },
+  };
+}
+const els = {
+  '#proxyAuthToggle': makeEl(),
+  '#proxyAuthEnabled': makeEl(),
+  '#proxyAuthFields': makeEl(),
+};
+const $ = s => els[s];
+` + strings.ReplaceAll(fn, "export ", "") + `
+setProxyAuth(false, { saved: false });
+if (els['#proxyAuthToggle'].textContent !== 'Proxy authentication is off') {
+  throw new Error('saved off text = ' + els['#proxyAuthToggle'].textContent);
+}
+setProxyAuth(true);
+if (!els['#proxyAuthToggle'].classList.contains('is-pending') || els['#proxyAuthToggle'].classList.contains('on')) {
+  throw new Error('unsaved on toggle must be .is-pending and not .on');
+}
+if (!/pending/i.test(els['#proxyAuthToggle'].textContent)) {
+  throw new Error('unsaved on label must mention pending: ' + els['#proxyAuthToggle'].textContent);
+}
+setProxyAuth(true, { saved: true });
+if (els['#proxyAuthToggle'].classList.contains('is-pending') || !els['#proxyAuthToggle'].classList.contains('on')) {
+  throw new Error('saved on toggle must be .on and not .is-pending');
+}
+if (els['#proxyAuthToggle'].textContent !== 'Proxy authentication is on') {
+  throw new Error('saved on text = ' + els['#proxyAuthToggle'].textContent);
+}
+`
+	nodeModule(t, script)
+}

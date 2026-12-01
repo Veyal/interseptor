@@ -505,7 +505,8 @@ var mcpDescriptor = map[string]any{
 }
 
 func (h *metaAPI) apiMCP(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, mcpDescriptorForRequest(r.Host))
+	keys, err := h.st.ListAPIKeys()
+	writeJSON(w, http.StatusOK, mcpDescriptorForRequestWithAuth(r.Host, err == nil && len(keys) > 0))
 }
 
 func (h *metaAPI) apiMCPCapabilities(w http.ResponseWriter, r *http.Request) {
