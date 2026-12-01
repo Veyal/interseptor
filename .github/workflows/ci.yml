@@ -26,6 +26,10 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
+      # Fail before building anything if a module in the cache does not match
+      # go.sum, which a corrupted proxy response or a stale cache can cause.
+      - name: Verify module checksums
+        run: go mod verify
       - name: gofmt (whole tree)
         run: scripts/gofmt_check.sh
       - run: go vet ./...
@@ -36,6 +40,22 @@ jobs:
       # more on a shared runner), so a passing package can still trip Go's
       # default ten-minute per-package limit and fail the release for being slow.
       - run: CGO_ENABLED=1 go test -race -timeout 30m ./...
+
+  # Windows binaries are released but the suite never ran there, so platform
+  # assumptions (path handling, sysproxy, process control) are untested.
+  test-windows:
+    runs-on: windows-latest
+    # Non-blocking until the first green run on Windows; then remove this line.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - run: go test ./...
 
   # Real-browser boot check for the vanilla-JS UI (no build step, no type
   # checker). ubuntu-latest ships google-chrome.
