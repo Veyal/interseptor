@@ -453,6 +453,14 @@ func copyHeader(dst, src http.Header) {
 	}
 }
 
+// stripClientOnlyHeaders removes response headers that must not reach the
+// client but are kept in the recorded flow. Alt-Svc advertises HTTP/3, which
+// this proxy does not intercept (it is UDP): a client that follows it leaves the
+// proxy and its traffic silently stops appearing in History.
+func stripClientOnlyHeaders(h http.Header) {
+	h.Del("Alt-Svc")
+}
+
 // ServeHTTP dispatches: CONNECT → TLS MITM; absolute-URI → HTTP forward proxy.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodConnect {
@@ -942,6 +950,7 @@ func (s *Server) tunnelUpgrade(clientConn net.Conn, clientReader *bufio.Reader, 
 	flow.ResHeaders = resp.Header.Clone()
 	flow.Mime = resp.Header.Get("Content-Type")
 	flow.DurationMs = time.Since(flow.TS).Milliseconds()
+	stripClientOnlyHeaders(resp.Header)
 
 	// Relay the handshake head verbatim (do NOT strip hop headers — Connection
 	// and Upgrade are the handshake) without consuming the upgraded stream.
@@ -1600,6 +1609,7 @@ func (s *Server) writeResponseHTTP(w http.ResponseWriter, resp *http.Response, f
 		return
 	} else if transformed {
 		copyHeader(w.Header(), hdr)
+		stripClientOnlyHeaders(w.Header())
 		w.WriteHeader(st)
 		_, werr := w.Write(body)
 		if werr == nil {
@@ -1630,6 +1640,8 @@ func (s *Server) writeResponseHTTP(w http.ResponseWriter, resp *http.Response, f
 		resp.TransferEncoding = []string{"chunked"}
 	}
 	copyHeader(w.Header(), resp.Header)
+	// After the flow snapshot above: the capture keeps the origin's Alt-Svc.
+	stripClientOnlyHeaders(w.Header())
 	if len(resp.Trailer) > 0 {
 		// Declare announced trailer keys before the body so the server emits them.
 		tk := make([]string, 0, len(resp.Trailer))
@@ -1702,6 +1714,8 @@ func (s *Server) writeResponseConn(conn net.Conn, resp *http.Response, flow *pro
 		flow.Status, flow.ResHeaders, flow.Mime = st, hdr.Clone(), hdr.Get("Content-Type")
 		flow.ResBodyHash, flow.ResLen = s.storeBytes(body)
 		flow.DurationMs = time.Since(flow.TS).Milliseconds()
+		// The flow keeps its own clone above, so the copy going out is stripped.
+		stripClientOnlyHeaders(hdr)
 		werr := writeRawResponse(conn, st, hdr, body)
 		if werr != nil {
 			flow.Flags |= store.FlagCaptureError
@@ -1713,6 +1727,9 @@ func (s *Server) writeResponseConn(conn net.Conn, resp *http.Response, flow *pro
 	flow.Status = resp.StatusCode
 	flow.ResHeaders = resp.Header.Clone()
 	flow.Mime = resp.Header.Get("Content-Type")
+	// resp.Header is what resp.Write puts on the wire below; strip after the
+	// snapshot so the captured flow keeps the origin's Alt-Svc.
+	stripClientOnlyHeaders(resp.Header)
 
 	removeHopHeaders(resp.Header)
 
