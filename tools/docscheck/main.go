@@ -271,6 +271,9 @@ func check(root string) error {
 	if err := checkAgentFiles(root); err != nil {
 		return err
 	}
+	if err := validateToolCounts(root, registryToolCount()); err != nil {
+		return err
+	}
 	for _, source := range sortedKeys(publicDocs) {
 		body, err := readDoc(root, source)
 		if err != nil {
