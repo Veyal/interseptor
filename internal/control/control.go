@@ -120,9 +120,14 @@ type Hub struct {
 	// The zero value runs everything in-process (tests); cmd wires the
 	// worker. Set before serving.
 	ScriptRouter scriptworker.Router
-	collAPI      *collectionsAPI
-	abilitiesMu  sync.Mutex
-	abilities    *abilities.Manager
+	// SearchScripts evaluates saved-search predicates. cmd wires the
+	// out-of-process worker: the routes take scripts from callers that are not
+	// trusted, and in-process nothing bounds a predicate's memory. The zero
+	// value evaluates in-process (tests). Set before serving.
+	SearchScripts SearchScriptRunner
+	collAPI       *collectionsAPI
+	abilitiesMu   sync.Mutex
+	abilities     *abilities.Manager
 
 	// selfAddr is this control plane's own host:port (e.g. 127.0.0.1:9966). Set by
 	// cmd; request-generating tools refuse to target it.
@@ -970,7 +975,7 @@ func (h *flowAPI) listFlows(w http.ResponseWriter, r *http.Request) {
 	searchScope := f.SearchScope
 	searchNote, emptySearch, err := h.applyFlowSearch(r, &f)
 	if err != nil {
-		httpErr(w, http.StatusBadRequest, err.Error())
+		writeFlowSearchError(w, err)
 		return
 	}
 	if emptySearch {

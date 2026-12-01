@@ -275,6 +275,8 @@ func run() error {
 	hub := control.New(st, eng, ca, pm, sc)
 	defer hub.Close()
 	hub.ScriptRouter = newScriptRouter() // collection scripts run in the isolated worker
+	// Saved-search scripts come from callers that are not trusted: each runs in its own worker.
+	hub.SearchScripts = newSearchScripts()
 	hub.SetControlRebinder(cm)
 	hub.WireIntruderRunSink() // persist finished Intruder runs for evidence renders
 	hub.ProjectName = projectName
