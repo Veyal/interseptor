@@ -380,12 +380,15 @@ func TestInitializeAndCapabilitiesReportTheProfile(t *testing.T) {
 // Measured schema sizes back the documented token numbers, and guard against a
 // future edit quietly inflating a curated profile back toward the full surface.
 func TestProfileSchemaSizeStaysUnderBudget(t *testing.T) {
-	// The reporting profile grew by one parameter pair (preview scale, capture
-	// counters) after landing exactly on the 22 KiB line; 23 KiB leaves room for
-	// that without drifting toward the 110 KiB full surface. Trim prose before
-	// raising it again.
+	// Annotations add protocol metadata (about 75 bytes per tool) that lets a
+	// client gate a risky call, not prose an author can trim; the web-pentest
+	// profile therefore moves from 40 KiB to 44 KiB. The reporting profile grew
+	// by one parameter pair (preview scale, capture counters) after landing
+	// exactly on the 22 KiB line; 23 KiB leaves room for that without drifting
+	// toward the 110 KiB full surface. Prose must still be trimmed before either
+	// is raised again.
 	budget := map[Profile]int{
-		ProfileWebPentest: 40 << 10,
+		ProfileWebPentest: 44 << 10,
 		ProfileReporting:  23 << 10,
 		ProfileMobile:     10 << 10,
 	}

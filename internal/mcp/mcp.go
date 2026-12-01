@@ -483,11 +483,18 @@ func (s *Server) toolList() []map[string]any {
 		if s.profile != ProfileFull {
 			desc = condenseDescription(desc)
 		}
-		out = append(out, map[string]any{
+		entry := map[string]any{
 			"name":        name,
 			"description": desc,
 			"inputSchema": t.schema,
-		})
+		}
+		// Annotations let a client gate a risky call before it happens; a
+		// registered tool without a class is caught by the registry test, not
+		// advertised as if it were safe.
+		if ann := annotationsFor(name); ann != nil {
+			entry["annotations"] = ann
+		}
+		out = append(out, entry)
 	}
 	return out
 }
