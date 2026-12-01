@@ -31,7 +31,6 @@ import (
 	"github.com/Veyal/interseptor/internal/capture"
 	"github.com/Veyal/interseptor/internal/intercept"
 	"github.com/Veyal/interseptor/internal/intruder"
-	"github.com/Veyal/interseptor/internal/ios"
 	"github.com/Veyal/interseptor/internal/mcp"
 	"github.com/Veyal/interseptor/internal/oob"
 	"github.com/Veyal/interseptor/internal/proc"
@@ -153,7 +152,6 @@ type Hub struct {
 	mcpSrv           *mcp.Server // lazily built streamable-HTTP MCP front end (POST /mcp)
 	beforeScanCommit func()      // test seam fired in the scan's commit window; nil in production, set before serving
 	mcpKeysSeen      atomic.Bool // last-known durable auth mode — mcpAuthorized fails closed on a store error once true
-	iosTCPReachable  func(string, int) bool
 
 	tun             tunnelManager // Cloudflare quick-tunnel manager (remote sharing)
 	tunnelHost      atomic.Value  // string: running tunnel's public hostname (trusted forwarder)
@@ -215,7 +213,6 @@ func New(st *store.Store, eng *intercept.Engine, ca *tlsca.CA, rebind Rebinder, 
 		mux:                  http.NewServeMux(),
 		clients:              map[chan string]struct{}{},
 		streamStop:           make(chan struct{}),
-		iosTCPReachable:      ios.TCPReachable,
 		setSetting:           st.SetSetting,
 		setSettings:          st.SetSettings,
 		sysProxyEnable:       sysproxy.Enable,
