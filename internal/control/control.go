@@ -195,6 +195,10 @@ type Hub struct {
 	maintenanceWG     sync.WaitGroup
 	gcBodiesFn        func() (int64, int64, error)
 	suppressedFn      func(time.Duration) proxy.SuppressedReport
+
+	// exposureLog holds the last open-proxy warning so it is logged once per
+	// exposure state (see LogProxyExposure).
+	exposureLog exposureLog
 }
 
 // New builds a Hub. eng, ca, and rebind may be nil. If eng is non-nil, the
@@ -2228,6 +2232,9 @@ func (h *settingsAPI) commitSettingsUpdate(u *settingsUpdate) error {
 	}
 	if len(u.values) > 0 {
 		h.broadcast(map[string]any{"type": "settings.update"})
+		// A listener rebind or a proxy-auth change moves the exposure state;
+		// say so once, and say nothing while the state stays the same.
+		h.LogProxyExposure()
 	}
 	return nil
 }

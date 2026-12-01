@@ -402,6 +402,9 @@ func run() error {
 	}
 	prx.SetSelfPorts(selfPorts(append([]string{cm.Addr()}, pm.Addrs()...)...))
 	hub.SetSelfAddr(cm.Addr())
+	// One line when the listeners just started open to the network without a proxy
+	// credential (rebinds and credential changes log from the settings commit).
+	hub.LogProxyExposure()
 	if socket := mcp.ActivitySocketPath("http://" + cm.Addr()); socket != "" {
 		if err := hub.StartActivitySocket(socket); err != nil {
 			log.Printf("activity socket unavailable: %v", err)
