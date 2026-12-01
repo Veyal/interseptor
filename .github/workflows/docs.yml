@@ -7,6 +7,9 @@ concurrency:
   # Pages deploys must finish; only superseded PR validations are cancelled.
   group: docs-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+# Least privilege by default; the deploy job adds the pages permissions it needs.
+permissions:
+  contents: read
 jobs:
   validate:
     runs-on: ubuntu-latest

@@ -5,8 +5,9 @@ on:
     tags:
       - 'v*'
 
+# Least privilege by default; only the publish job may write to the repository.
 permissions:
-  contents: write
+  contents: read
 
 env:
   # Candidate validation and publication must use the same reviewed toolchain.
@@ -191,6 +192,9 @@ jobs:
   publish:
     needs: [validate-candidate, macos-app, ui-smoke]
     runs-on: ubuntu-latest
+    # The only job that creates the release (GoReleaser, then `gh release upload`).
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
