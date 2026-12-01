@@ -113,7 +113,8 @@ Continue with the [workspace guide](workspace.md) for the main menus and respons
 
 1. Point your client at the proxy (`127.0.0.1:8080`).
 2. Download the CA from the **Settings** tab (or `http://127.0.0.1:9966/api/ca.crt`) and
-   install/trust it in your OS/browser trust store.
+   install/trust it in your OS/browser trust store. The commands per system and browser are in
+   [Trust the CA on your system](proxy-and-tls.md#trust-the-ca-on-your-system).
 3. HTTPS flows are now decrypted, captured, and editable. Per-host leaf certs are minted on demand
    and cached.
 
