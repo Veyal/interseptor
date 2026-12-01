@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeRefs, flowAttachRequest, imageAttachRequest, newFindingRequest, filterFindings, readinessPips, findingOptionLabel, undoPlan, EVIDENCE_KINDS, validateAltText, attachKeyTarget, evidenceSourceLabel } from '../js/evidence-attach.js';
+import { normalizeRefs, flowAttachRequest, imageAttachRequest, newFindingRequest, filterFindings, readinessPips, readinessBadgeText, findingOptionLabel, undoPlan, EVIDENCE_KINDS, validateAltText, attachKeyTarget, evidenceSourceLabel } from '../js/evidence-attach.js';
 
 test('normalizeRefs dedupes, drops invalid ids and caps the list', () => {
   assert.deepEqual(normalizeRefs('flow', [3, '3', 4, 0, -1, 'x', 5.5]), [3, 4]);
@@ -57,6 +57,10 @@ test('readinessPips reads the readiness payload the server actually sends', () =
   assert.deepEqual(readinessPips({ stage: 'report_ready', checks: [], gaps: [] }), { passed: 0, total: 0, label: 'ready' });
   assert.deepEqual(readinessPips(null), { passed: 0, total: 0, label: 'readiness unknown' });
   assert.deepEqual(readinessPips({}), { passed: 0, total: 0, label: 'readiness unknown' });
+  assert.equal(readinessBadgeText(p), '2 gaps');
+  assert.equal(readinessBadgeText({ passed: 0, total: 1, label: '1 check open' }), '1 gap');
+  assert.equal(readinessBadgeText({ passed: 0, total: 0, label: 'ready' }), 'Ready');
+  assert.equal(readinessBadgeText({ passed: 0, total: 0, label: 'readiness unknown' }), '');
 });
 
 test('findingOptionLabel is a plain-text accessible name', () => {

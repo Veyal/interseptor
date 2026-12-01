@@ -164,12 +164,11 @@ a.flow-chip:focus-visible{outline:3px solid var(--focus-ring);outline-offset:1px
 .attach-list{margin:0;padding:0;list-style:none;overflow:auto;overscroll-behavior:contain}
 .attach-opt{display:flex;align-items:center;gap:var(--sp-2);min-height:var(--hit-min);padding:0 var(--sp-2);border-radius:var(--r-md);font-size:var(--fs-sm);cursor:pointer}
 .attach-opt-title{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.attach-opt-sub{color:var(--fg2);font-size:var(--fs-xs)}
+.attach-opt-sub{color:var(--fg2);font-size:var(--fs-xs);flex:none}
 .attach-opt:hover{background:var(--bg3)}
 .attach-opt[aria-selected="true"]{background:var(--sel);box-shadow:inset 2px 0 0 var(--sel-cursor,var(--accent))}
-.attach-pips{display:inline-flex;gap:2px}
-.attach-pip{width:var(--sp-2);height:var(--sp-2);border:1px solid var(--rd-na);border-radius:50%}
-.attach-pip.is-on{background:var(--rd-pass);border-color:var(--rd-pass)}
+.attach-ready-pill{flex:none;padding:1px 6px;border:1px solid var(--rd-gap);border-radius:var(--r-pill);background:var(--rd-gap-dim);color:var(--rd-gap);font:600 var(--fs-xs)/1.3 var(--mono)}
+.attach-ready-pill.is-ready{border-color:var(--rd-pass);background:var(--rd-pass-dim);color:var(--rd-pass)}
 @media (max-width:720px){
   .attach-pop{left:0;right:0;top:auto;bottom:0;width:auto;max-height:70dvh;border-radius:var(--r-lg) var(--r-lg) 0 0;padding-bottom:max(var(--sp-3),var(--safe-b))}
 }

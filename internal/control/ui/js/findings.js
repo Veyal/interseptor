@@ -329,19 +329,26 @@ function orderFindings(list) {
     const bIgnored = b.status === 'ignored';
     if (aIgnored !== bIgnored) return aIgnored ? 1 : -1;
 
-    if (findSortBy === 'status') {
+    const statusDiff = () => {
       const sa = STATUS_ORDER.indexOf(a.status || 'open');
       const sb = STATUS_ORDER.indexOf(b.status || 'open');
-      if (sa !== sb) return (sa < 0 ? 99 : sa) - (sb < 0 ? 99 : sb);
-      return SEVERITY_ORDER.indexOf(severityKey(a.severity)) - SEVERITY_ORDER.indexOf(severityKey(b.severity)) || a.id - b.id;
-    }
-    if (findSortBy === 'severity' || findGroupBySeverity) {
-      const d = SEVERITY_ORDER.indexOf(severityKey(a.severity)) - SEVERITY_ORDER.indexOf(severityKey(b.severity));
+      return (sa < 0 ? 99 : sa) - (sb < 0 ? 99 : sb);
+    };
+    const sevDiff = () => SEVERITY_ORDER.indexOf(severityKey(a.severity)) - SEVERITY_ORDER.indexOf(severityKey(b.severity));
+
+    // When grouped by severity, severity stays the primary key so headings never split
+    // or render a lower severity (e.g. MEDIUM needs_verification) ahead of HIGH (open).
+    if (findGroupBySeverity) {
+      const d = sevDiff();
       if (d !== 0) return d;
-      const sa = STATUS_ORDER.indexOf(a.status || 'open');
-      const sb = STATUS_ORDER.indexOf(b.status || 'open');
-      if (sa !== sb) return (sa < 0 ? 99 : sa) - (sb < 0 ? 99 : sb);
-      return a.id - b.id;
+      if (findSortBy === 'id') return (b.id || 0) - (a.id || 0);
+      return statusDiff() || (a.id || 0) - (b.id || 0);
+    }
+    if (findSortBy === 'status') {
+      return statusDiff() || sevDiff() || (a.id || 0) - (b.id || 0);
+    }
+    if (findSortBy === 'severity') {
+      return sevDiff() || statusDiff() || (a.id || 0) - (b.id || 0);
     }
     return (b.id || 0) - (a.id || 0);
   });

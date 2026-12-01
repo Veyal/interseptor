@@ -70,7 +70,7 @@ function previewHTML() {
   if (S.loading && !S.quality) return '<div class="skel skel-row" aria-hidden="true"></div><div class="skel skel-row" aria-hidden="true"></div><div class="skel skel-row" aria-hidden="true"></div>';
   const rows = previewRows(S.quality);
   if (!rows.length) return '<p class="hint">Nothing to preview.</p>';
-  return '<ol class="rp-preview-list">' + rows.map((r) => `<li class="rp-prow${r.ready ? ' is-ready' : ' is-blocked'}">${icon(r.ready ? 'status-done' : 'alert')}<span class="rp-title">${esc(r.title)}</span>${r.severity ? `<span class="rp-sev">${esc(r.severity)}</span>` : ''}<span class="rp-state">${r.status}</span></li>`).join('') + '</ol><div class="rp-page" aria-hidden="true"><span class="skel rp-line"></span><span class="skel rp-line rp-line-s"></span><span class="skel rp-line"></span></div>';
+  return '<ol class="rp-preview-list">' + rows.map((r) => `<li class="rp-prow${r.ready ? ' is-ready' : ' is-blocked'}">${icon(r.ready ? 'status-done' : 'alert')}<span class="rp-title">${esc(r.title)}</span>${r.severity ? `<span class="rp-sev">${esc(r.severity)}</span>` : ''}<span class="rp-state">${r.status}</span></li>`).join('') + '</ol>';
 }
 
 function actionsHTML() {

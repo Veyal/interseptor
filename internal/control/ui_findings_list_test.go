@@ -173,20 +173,36 @@ let findGroupBySeverity = true;
 const sample = [
   { id: 1, severity: 'Critical', status: 'ignored', title: 'Ignored Critical' },
   { id: 2, severity: 'Low', status: 'open', title: 'Open Low' },
-  { id: 3, severity: 'High', status: 'needs_verification', title: 'Needs Verif High' },
+  { id: 3, severity: 'High', status: 'open', title: 'Open High' },
   { id: 4, severity: 'Critical', status: 'verified', title: 'Verified Critical' },
   { id: 5, severity: 'High', status: 'ignored', title: 'Ignored High' },
   { id: 6, severity: 'Critical', status: 'needs_verification', title: 'Needs Verif Critical' },
+  { id: 7, severity: 'Medium', status: 'needs_verification', title: 'Needs Verif Medium' },
 ];
 
-// In status sort:
-const ordered = orderFindings(sample);
-if (ordered[0].id !== 6 || ordered[1].id !== 3) throw new Error('needs_verification must come first');
-if (ordered[ordered.length - 2].status !== 'ignored' || ordered[ordered.length - 1].status !== 'ignored') {
+// Grouped by severity (default): severity stays primary even when sortBy is 'status',
+// so MEDIUM (needs_verification) never sorts above HIGH (open).
+const groupedOrdered = orderFindings(sample);
+const groupedIds = groupedOrdered.map(f => f.id);
+if (groupedIds.indexOf(3) > groupedIds.indexOf(7)) {
+  throw new Error('grouped High (#3) must come before Medium (#7), got ' + JSON.stringify(groupedIds));
+}
+if (groupedOrdered[0].id !== 6 || groupedOrdered[1].id !== 4) {
+  throw new Error('within Critical group, needs_verification (#6) must precede verified (#4), got ' + JSON.stringify(groupedIds));
+}
+if (groupedOrdered[groupedOrdered.length - 2].status !== 'ignored' || groupedOrdered[groupedOrdered.length - 1].status !== 'ignored') {
   throw new Error('ignored findings must always be at the bottom');
 }
 
-// In severity sort: ignored findings still stay at the bottom!
+// Flat (ungrouped) status sort: status order crosses severities.
+findGroupBySeverity = false;
+const flatStatusOrdered = orderFindings(sample);
+if (flatStatusOrdered[0].id !== 6 || flatStatusOrdered[1].id !== 7) {
+  throw new Error('when ungrouped, needs_verification must come first regardless of severity, got ' + JSON.stringify(flatStatusOrdered.map(f => f.id)));
+}
+
+// Severity sort: ignored findings still stay at the bottom!
+findGroupBySeverity = true;
 findSortBy = 'severity';
 const sevOrdered = orderFindings(sample);
 if (sevOrdered[0].id !== 6) throw new Error('Active critical must come first in severity sort');
