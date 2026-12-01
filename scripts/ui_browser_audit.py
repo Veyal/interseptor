@@ -2721,8 +2721,7 @@ def run_audit(args: argparse.Namespace, application_source: Optional[Dict[str, A
                     )
                     setup_page.locator("#setupNext").click()
                     setup_page.wait_for_function("document.querySelector('#setupStep')?.textContent.trim()==='2 / 5'")
-                    setup_page.locator("#setupTrusted").check()
-                    setup_page.locator("#setupNext").click()
+                    setup_page.locator("#setupCaSkip").click()
                     setup_page.wait_for_function("document.querySelector('#setupStep')?.textContent.trim()==='3 / 5'")
                     result.require(
                         setup_page.locator("#setupScopeHost").get_attribute("aria-label") == "Scope host",

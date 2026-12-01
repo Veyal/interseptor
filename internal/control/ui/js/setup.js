@@ -2,10 +2,12 @@
 // (point at the proxy → trust the CA → set target scope → done) instead of making
 // them hunt across the Settings sections. Shown once on boot unless skipped, and
 // reopenable from Settings → Project & data.
-import { $, esc, escAttr, state, toast, toastError, api, openModal, closeModal, copyText, projectStorageKey, renderLoadError } from './core.js';
+import { $, esc, escAttr, state, toast, toastError, api, openModal, closeModal, copyText, projectStorageKey, renderLoadError, openFlow } from './core.js';
 import { getSystemProxyStatus, setSystemProxyEnabled } from './settings.js';
 import { projectState } from './project-state.js';
 import { setupBootAction, setupEnterAction } from './setup-model.js';
+import { CA_FLOWS_QUERY, caCheckView, caCurlLines, caOutcome, mergeCaOutcome, caOutcomeSummary } from './setup-ca-model.js';
+import { createCaWatcher } from './setup-ca-watch.js';
 
 const SETUP_KEY = 'interceptor.setupDone';
 let step = 0;
@@ -14,13 +16,23 @@ let setupLastScopeHost = '';
 let setupActionBusy = false;
 let setupSystemProxyEpoch = 0;
 let setupReadinessEpoch = 0;
-// The listener addresses the wizard shows. state.proxyAddr / state.controlAddr
-// hold hard-coded defaults until the Settings panel has loaded, and the wizard
-// opens before that, so read the real addresses from /api/settings instead.
+// The listener addresses and settings the wizard shows. state.proxyAddr /
+// state.controlAddr hold hard-coded defaults until the Settings panel has
+// loaded, and the wizard opens before that, so read from /api/settings instead.
 let setupAddrs = { proxy: '', control: '' };
+let setupSettings = null;
 let setupAddrsEpoch = 0;
+let setupCaWatcher = null;
+let setupCaOutcome = '';
+
+function stopCaWatcher() {
+  if (!setupCaWatcher) return;
+  setupCaWatcher.stop();
+  setupCaWatcher = null;
+}
+
 function setSetupNavigationBusy(busy) {
-  ['setupNext', 'setupBack', 'setupSkip'].forEach(id => {
+  ['setupNext', 'setupBack', 'setupSkip', 'setupCaSkip'].forEach(id => {
     const control = $('#'+id);
     if (!control) return;
     control.disabled = !!busy;
@@ -109,17 +121,116 @@ async function setupReadiness(){
   }
 }
 
+function isRemoteBrowser() {
+  const h = location.hostname;
+  return !!(h && !/^(localhost|127\.0\.0\.1|\[::1\]|::1)$/i.test(h));
+}
+
+function paintSetupCaCurl() {
+  const box = $('#setupCaCurlBox');
+  if (!box || step !== 1) return;
+  const lines = caCurlLines({ ...(setupSettings || { proxyAddr: setupAddrs.proxy }), os: osHint(), remote: isRemoteBrowser() });
+  if (!lines.ready) {
+    box.innerHTML = `<p class="hint u-m-0">Loading proxy address for curl proof…</p>`;
+    return;
+  }
+  const lead = lines.downloadFirst
+    ? 'Download the CA certificate above, then run this to test HTTPS:'
+    : 'Run this in a terminal to test HTTPS without changing your OS trust store:';
+  box.innerHTML = `<p class="hint u-m-0 u-mb-1">${esc(lead)}</p>
+    <div class="row u-gap-2">
+      <code id="setupCaCurlCmd" class="evidence u-flex-1 u-m-0 u-fs-xs u-prewrap u-break">${esc(lines.proof)}</code>
+      <button type="button" class="btn" id="setupCaCopyCurl" aria-label="Copy curl command" title="Copy curl command"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg></button>
+    </div>
+    ${lines.needsPassword ? '<p class="hint u-m-0 u-mt-1">Replace <code>PASSWORD</code> with your proxy password.</p>' : ''}`;
+  const copyBtn = $('#setupCaCopyCurl');
+  if (copyBtn) copyBtn.onclick = () => copyText(lines.proof, 'curl command copied');
+}
+
+function caStateIndicator(stateName) {
+  if (stateName === 'checking' || stateName === 'waiting') {
+    return { cls: 'u-fg', icon: '<span class="dot sse-dot reconnecting" aria-hidden="true"></span>' };
+  }
+  if (stateName === 'success' || stateName === 'already') {
+    return { cls: 'u-accent', icon: '<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-status-done"/></svg>' };
+  }
+  if (stateName === 'http-only' || stateName === 'error') {
+    return { cls: 'u-warn', icon: '<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-alert"/></svg>' };
+  }
+  return { cls: 'u-danger', icon: '<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-block"/></svg>' };
+}
+
+function renderCaCheckPanel(view) {
+  const panel = $('#setupCaCheckPanel');
+  if (!panel || step !== 1) return;
+  const next = $('#setupNext');
+  if (next && !setupActionBusy) next.disabled = !view.canContinue;
+  const skipBtn = $('#setupCaSkip');
+  if (skipBtn) skipBtn.hidden = view.state === 'success';
+
+  const ind = caStateIndicator(view.state);
+  const notesHtml = view.notes && view.notes.length
+    ? `<ul class="setup-steps u-fs-xs u-fg2 u-mt-2">${view.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>`
+    : '';
+  let actionBtn = '';
+  if (view.state === 'rejected') {
+    actionBtn = '<div class="u-mt-2"><button type="button" class="btn xs" id="setupCaShowRejected">Show rejected connections</button></div>';
+  } else if (view.state === 'success' && view.flow && view.flow.id) {
+    actionBtn = '<div class="u-mt-2"><button type="button" class="btn xs" id="setupCaOpenFlow">Open in History</button></div>';
+  }
+
+  panel.dataset.caState = view.state;
+  panel.innerHTML = `<div class="row u-gap-2 u-bold ${ind.cls}">${ind.icon}<span>${esc(view.title)}</span></div>
+    ${view.action ? `<p class="u-m-0 u-mt-2 u-fs-xs u-fg2">${esc(view.action)}</p>` : ''}
+    ${view.evidence ? `<div class="u-mt-2 u-fs-xs u-fg3 u-mono u-break">${esc(view.evidence)}</div>` : ''}
+    ${notesHtml}
+    ${actionBtn}`;
+
+  const showRej = $('#setupCaShowRejected');
+  if (showRej) {
+    showRej.onclick = () => {
+      requestCloseSetup();
+      document.querySelector('.tab[data-tab="proxy"]')?.click();
+      import('./proxy.js').then(m => {
+        m.setShowTlsFailed(true);
+        m.setFilter('tag', 'tls-failed');
+      });
+    };
+  }
+  const openBtn = $('#setupCaOpenFlow');
+  if (openBtn && view.flow && view.flow.id) {
+    const flowId = view.flow.id;
+    openBtn.onclick = () => {
+      requestCloseSetup();
+      if (openFlow(flowId, { source: 'setup' })) return;
+      document.querySelector('.tab[data-tab="proxy"]')?.click();
+      import('./proxy.js').then(m => m.selectFlow && m.selectFlow(flowId));
+    };
+  }
+}
+
+async function fetchCaFacts({ withReadiness }) {
+  const [flows, diagnosis, readiness] = await Promise.all([
+    api(CA_FLOWS_QUERY),
+    api('/api/tls-diagnosis'),
+    withReadiness ? api('/api/readiness').catch(() => null) : Promise.resolve(null),
+  ]);
+  return { flows, diagnosis, readiness };
+}
+
 function paintSetupAddrs() {
   const proxy = $('#setupProxyAddr'), control = $('#setupControlAddr'), copy = $('#setupCopyAddr');
   if (proxy) proxy.textContent = setupAddrs.proxy || '…';
   if (control) control.textContent = setupAddrs.control || location.host || '…';
   if (copy) copy.disabled = !setupAddrs.proxy;
+  paintSetupCaCurl();
 }
 async function loadSetupAddrs() {
   const epoch = ++setupAddrsEpoch;
   try {
     const s = await api('/api/settings');
     if (epoch !== setupAddrsEpoch) return;
+    setupSettings = s;
     setupAddrs = { proxy: s.proxyAddr || '', control: s.controlAddr || '' };
   } catch (e) { return; }
   paintSetupAddrs();
@@ -127,6 +238,7 @@ async function loadSetupAddrs() {
 
 function renderStep() {
   if (setupActionBusy) return;
+  stopCaWatcher();
   ++setupSystemProxyEpoch;
   $('#setupStep').textContent = (step + 1) + ' / ' + (LAST + 1);
   $('#setupBack').style.display = step > 0 ? '' : 'none';
@@ -240,12 +352,39 @@ function renderStep() {
       <a class="btn accent u-no-underline u-inline-block u-mb-4" href="/api/ca.crt" download><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-download"/></svg> Download CA certificate</a>
       <details class="ca-how"${os ? ' open' : ''}><summary>${os === 'mac' ? 'macOS' : os === 'win' ? 'Windows' : os === 'linux' ? 'Linux' : 'Trust it'} — how to</summary><ol class="setup-steps u-fg2">${trust}</ol></details>
       ${cmdBox}
-      <label class="icpt-chk u-flex u-gap-2 u-mt-3 u-cursor u-fg2"><input type="checkbox" id="setupTrusted"> I've installed &amp; trusted the CA</label>
+      <div id="setupCaCheckPanel" class="panel-card u-mt-3" role="status" aria-live="polite" aria-atomic="true"></div>
+      <div id="setupCaCurlBox" class="u-mt-3"></div>
+      <div class="u-mt-3"><button type="button" class="btn" id="setupCaSkip">Continue without verifying</button></div>
       <p class="hint u-m-0 u-mt-2">This is a one-time manual step — Interseptor never modifies your OS trust store itself.</p>
       <p class="hint panel-card u-m-0 u-mt-3"><b>Mobile apps:</b> installing the CA is not enough for most Android/iOS apps. SSL <b>pinning</b> must be bypassed on the device (Frida, patched APK) — Interseptor only detects when pinning blocks traffic (red <b>PIN</b> rows).</p>`;
     next.disabled = true;
-    $('#setupTrusted').onchange = e => { next.disabled = !e.target.checked; };
     if (cmd) $('#setupCopyCmd').onclick = () => copyText(cmd, 'trust command copied');
+    paintSetupCaCurl();
+    if (!setupSettings) loadSetupAddrs();
+    const panel = $('#setupCaCheckPanel');
+    setupCaWatcher = createCaWatcher({
+      fetchFacts: fetchCaFacts,
+      render: renderCaCheckPanel,
+      isActive: () => step === 1 && !!panel?.isConnected && $('#setupModal')?.style.display !== 'none',
+      isVisible: () => document.visibilityState !== 'hidden',
+      onVisible: (cb) => {
+        document.addEventListener('visibilitychange', cb);
+        return () => document.removeEventListener('visibilitychange', cb);
+      },
+      onProven: () => {
+        setupCaOutcome = mergeCaOutcome(setupCaOutcome, 'proven');
+        projectState.refresh({ reason: 'setup.ca' });
+      },
+    });
+    $('#setupCaSkip').onclick = () => {
+      if (setupActionBusy) return;
+      const view = setupCaWatcher ? setupCaWatcher.current() : caCheckView({});
+      setupCaOutcome = mergeCaOutcome(setupCaOutcome, caOutcome(view, 'skip'));
+      stopCaWatcher();
+      step++;
+      renderStep();
+    };
+    setupCaWatcher.start();
   } else if (step === 2) {
     b.innerHTML = `<p class="u-m-0 u-mb-2">Add the host you're testing so history and the intercept gate focus on it.</p>
       <p class="hint u-m-0 u-mb-3">e.g. <code>*.example.com</code>, <code>api.example.com</code>, or regex <code>.*example\\.com</code>. You can skip this and add it later from Settings → Scope.</p>
@@ -304,7 +443,13 @@ function renderStep() {
       <p class="hint u-m-0 u-mt-1">Recommended once a target is set, so background traffic isn't stored. Change it later in Settings.</p>`;
     $('#setupTargetSave').onclick = () => saveSetupTarget();
   } else {
-    b.innerHTML = `<p class="u-m-0 u-mb-3">Configuration steps are saved. Send HTTPS traffic through the proxy to verify CA trust and interception before testing.</p>
+    const summary = caOutcomeSummary(setupCaOutcome);
+    const caLead = summary.verified
+      ? `<p class="u-m-0 u-mb-3 u-accent"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-status-done"/></svg> ${esc(summary.text)}</p>`
+      : summary.text
+        ? `<p class="u-m-0 u-mb-3 u-warn"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-alert"/></svg> ${esc(summary.text)} <button type="button" class="btn xs u-ml-2" id="setupBackToCa">Verify CA now</button></p>`
+        : `<p class="u-m-0 u-mb-3">Review proxy, TLS, and traffic readiness below before testing.</p>`;
+    b.innerHTML = `${caLead}
       <ul class="u-m-0 u-mb-4 u-fg2 u-list-pad">
         <li><b>Repeater</b> / <b>Intruder</b> to replay & fuzz requests</li>
         <li><b>Playbooks</b> for the tests that apply, <b>Findings</b> to curate vulns</li>
@@ -312,6 +457,8 @@ function renderStep() {
       </ul>
 
       <div id="setupReadiness" class="evidence u-mt-3" role="status" aria-live="polite" aria-atomic="true"></div>`;
+    const backToCa = $('#setupBackToCa');
+    if (backToCa) backToCa.onclick = () => { if (!setupActionBusy) { step = 1; renderStep(); } };
     setupReadiness();
   }
 }
@@ -363,6 +510,8 @@ async function saveSetupTarget() {
 // CA trust); anything else starts at the first.
 export function openSetup(opts) {
   if (setupActionBusy) return;
+  stopCaWatcher();
+  setupCaOutcome = '';
   step = opts && Number.isInteger(opts.step) && opts.step >= 0 && opts.step <= LAST ? opts.step : 0;
   openModal($('#setupModal'), { onEscape: requestCloseSetup, onDismiss: requestCloseSetup });
   renderStep();
@@ -373,21 +522,29 @@ function requestCloseSetup() {
     toast('wait for the current setup action to finish');
     return;
   }
+  stopCaWatcher();
   closeModal($('#setupModal'));
 }
 
 function finish() {
+  stopCaWatcher();
   try { localStorage.setItem(setupDoneKey(), '1'); } catch (e) {}
   closeModal($('#setupModal'));
-  toast('setup choices saved — verify readiness before testing');
+  const summary = caOutcomeSummary(setupCaOutcome);
+  toast(summary.text && !summary.verified ? 'setup closed — HTTPS interception not verified yet' : 'setup complete');
 }
 
 $('#setupNext').onclick = () => {
   if (setupActionBusy) return;
+  if (step === 1) {
+    const view = setupCaWatcher ? setupCaWatcher.current() : caCheckView({});
+    setupCaOutcome = mergeCaOutcome(setupCaOutcome, caOutcome(view, 'next'));
+  }
+  stopCaWatcher();
   if (step < LAST) { step++; renderStep(); }
   else finish();
 };
-$('#setupBack').onclick = () => { if (setupActionBusy) return; if (step > 0) { step--; renderStep(); } };
+$('#setupBack').onclick = () => { if (setupActionBusy) return; stopCaWatcher(); if (step > 0) { step--; renderStep(); } };
 $('#setupSkip').onclick = () => { if (setupActionBusy) return; try { localStorage.setItem(setupDoneKey(), '1'); } catch (e) {} requestCloseSetup(); };
 $('#setupBody').addEventListener('keydown', e => {
   if (e.key !== 'Enter' || e.target.tagName !== 'INPUT' || e.target.type === 'checkbox') return;
