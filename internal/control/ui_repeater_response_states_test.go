@@ -25,7 +25,7 @@ func TestUIRepeaterResponseStates(t *testing.T) {
 		repeaterRenderJS(t, source, "function repStatusLine(f)") +
 		repeaterRenderJS(t, source, "function repSyncResView(t)") +
 		repeaterRenderJS(t, source, "export async function renderRepResponse()") + `
-const withBaseHref=b=>b;
+const withRenderPolicy=b=>b;
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;'),escAttr=esc;
 const highlightHTTP=s=>s,prettify=s=>s,contentTypeFromRaw=()=>'',highlightBodyText=String;
 const RENDER_CAP=2*1024*1024,fmtSize=n=>n+' B',fmtDur=ms=>ms+' ms',statusText=s=>({200:'OK',502:'Bad Gateway'}[s]||'');

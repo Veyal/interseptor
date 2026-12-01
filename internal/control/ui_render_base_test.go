@@ -6,23 +6,28 @@ import (
 	"testing"
 )
 
-// TestUIRenderHTMLResponseBase runs the real renderHTMLResponse with the real
-// withBaseHref: the sandbox stays empty and the base is injected only for an
-// absolute http(s) flow URL.
-func TestUIRenderHTMLResponseBase(t *testing.T) {
+// TestUIRenderHTMLResponsePolicy runs the real renderHTMLResponse with the real
+// withRenderPolicy: the frame stays sandboxed and its srcdoc document opens with
+// the policy that blocks every load, whatever base URL the caller passes.
+func TestUIRenderHTMLResponsePolicy(t *testing.T) {
 	core := readUIAsset(t, "js/core.js")
-	base := strings.TrimPrefix(readUIAsset(t, "js/render-base.js"), "")
+	base := strings.TrimPrefix(readUIAsset(t, "js/render-base.js"), "\ufeff")
 	base = strings.ReplaceAll(base, "export function", "function")
+	base = strings.ReplaceAll(base, "export const", "const")
 	script := base + repeaterRenderJS(t, core, "export function renderHTMLResponse(raw,baseURL)") + `
 const escAttr=s=>String(s).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const raw='HTTP/1.1 200 OK\r\n\r\n<html><head></head><body><img src="/logo.png"></body></html>';
 const out=renderHTMLResponse(raw,'https://example.com/app/');
 if(!out.includes('sandbox=""')||out.includes('allow-')||!out.includes('referrerpolicy="no-referrer"'))throw Error('sandbox weakened: '+out);
-if(!out.includes('&lt;head&gt;&lt;base href=&quot;https://example.com/app/&quot;&gt;'))throw Error('base missing: '+out);
-for(const bad of [undefined,'','javascript:alert(1)','/x'])if(renderHTMLResponse(raw,bad).includes('base href'))throw Error('base injected for '+bad);
+if(!out.includes('srcdoc="&lt;meta http-equiv=&quot;Content-Security-Policy&quot;'))throw Error('policy is not the first thing in srcdoc: '+out);
+if(!out.includes('title="Rendered HTML (remote assets are not loaded)"'))throw Error('title does not say remote assets are not loaded: '+out);
+for(const bad of [undefined,'','https://example.com/app/','http://example.com/x','javascript:alert(1)','/x']){
+  const got=renderHTMLResponse(raw,bad);
+  if(got.includes('base href'))throw Error('base injected for '+bad+': '+got);
+}
 `
 	if out, err := exec.Command("node", "--input-type=module", "-e", script).CombinedOutput(); err != nil {
-		t.Fatalf("renderHTMLResponse base: %v\n%s", err, out)
+		t.Fatalf("renderHTMLResponse policy: %v\n%s", err, out)
 	}
 }
 

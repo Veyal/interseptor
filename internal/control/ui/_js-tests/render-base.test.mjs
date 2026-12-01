@@ -1,38 +1,40 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { withBaseHref } from '../js/render-base.js';
+import { RENDER_CSP, withRenderPolicy } from '../js/render-base.js';
 
-const U = 'https://example.com/a/b.html?x=1';
+const META = `<meta http-equiv="Content-Security-Policy" content="${RENDER_CSP}">`;
+const FULL = '<!doctype html><html><head><title>t</title></head><body><img src="/logo.png"></body></html>';
+const BODIES = [FULL, '<p>fragment</p>', '', null];
 
-test('injects base right after <head>', () => {
-  assert.equal(withBaseHref('<html><head><title>t</title></head><body>x</body></html>', U),
-    '<html><head><base href="https://example.com/a/b.html?x=1"><title>t</title></head><body>x</body></html>');
+test('the policy tag is the very first thing in the document', () => {
+  // A <meta> policy that follows other content is ignored by the browser, so
+  // the position is the whole point: the frame must start with ours.
+  for (const body of BODIES) {
+    const out = withRenderPolicy(body);
+    assert.ok(out.startsWith(META), `missing leading policy for ${JSON.stringify(body)}: ${out}`);
+  }
 });
-test('without head, goes after <html> or doctype, else is prepended', () => {
-  assert.equal(withBaseHref('<!DOCTYPE html><html lang="en"><body>x', U).includes('<html lang="en"><base href='), true);
-  assert.equal(withBaseHref('<!DOCTYPE html><p>x', U), '<!DOCTYPE html><base href="https://example.com/a/b.html?x=1"><p>x');
-  assert.equal(withBaseHref('<p>x</p>', U), '<base href="https://example.com/a/b.html?x=1"><p>x</p>');
+
+test('the captured body follows unchanged, byte for byte', () => {
+  for (const body of BODIES) {
+    assert.equal(withRenderPolicy(body).slice(META.length), body ?? '');
+  }
 });
-test('page absolute base is kept', () => {
-  const page = '<head><base href="https://cdn.example.net/"></head>';
-  assert.equal(withBaseHref(page, U), page);
+
+test('no base tag is added, whatever the body', () => {
+  for (const body of BODIES) {
+    assert.ok(!/<base\b/i.test(withRenderPolicy(body)), `base added for ${JSON.stringify(body)}`);
+  }
 });
-test('page relative base is resolved against the flow URL and placed first', () => {
-  const out = withBaseHref('<head><base href="/static/"><link rel=stylesheet href=a.css></head>', U);
-  assert.ok(out.startsWith('<head><base href="https://example.com/static/"><base href="/static/">'));
+
+test('the policy blocks every load and allows inline style only', () => {
+  assert.equal(RENDER_CSP, "default-src 'none'; img-src data:; style-src 'unsafe-inline'; form-action 'none'");
 });
-test('base inside a comment is ignored', () => {
-  const out = withBaseHref('<head><!-- <base href="https://evil.test/"> --></head>', U);
-  assert.ok(out.startsWith('<head><base href="https://example.com/a/b.html?x=1">'));
-});
-test('invalid or non-http baseURL leaves body untouched', () => {
-  for (const bad of ['', null, undefined, 'javascript:alert(1)', 'data:text/html,x', 'file:///etc/passwd', '/relative', 'not a url', 'ftp://example.com/'])
-    assert.equal(withBaseHref('<p>x</p>', bad), '<p>x</p>', String(bad));
-});
-test('URL with quotes is attribute-escaped', () => {
-  const out = withBaseHref('<head></head>', "https://example.com/a'b\"c?q=<x>&y=1");
-  const m = /<base href="([^"]*)">/.exec(out);
-  assert.ok(m, out);
-  assert.ok(!/["<>']/.test(m[1]), m[1]);
-  assert.ok(m[1].includes('&amp;y=1'));
+
+test('a captured page cannot put its own policy or base in front of ours', () => {
+  const hostile = '<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src *">'
+    + '<base href="https://evil.example/"></head><body>x</body></html>';
+  const out = withRenderPolicy(hostile);
+  assert.equal(out, META + hostile);
+  assert.equal(out.indexOf(META), 0);
 });
