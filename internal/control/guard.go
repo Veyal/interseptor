@@ -59,6 +59,17 @@ func (h *Hub) securityGuard(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
+		// Browsers omit Origin on a plain GET subresource (an <img> or <script>
+		// tag), so the Origin checks below never see a cross-site read. Fetch
+		// Metadata does. This runs before both the pre-auth session endpoints
+		// (so another site cannot forge a logout/login POST) and the trust
+		// branches (so a valid key, loopback socket or allowlisted IP all still
+		// refuse another site). Paths outside /api/ stay reachable: /login, the
+		// UI and replay links are opened from other sites on purpose.
+		if strings.HasPrefix(r.URL.Path, "/api/") && crossSiteFetch(r) && !fetchMetadataExempt(r) {
+			httpErr(w, http.StatusForbidden, "cross-site request rejected")
+			return
+		}
 		// Pre-auth surface: the login page and the session endpoints must be
 		// reachable before a remote browser has a session. They mint/clear the
 		// cookie themselves and are rate-limited; they perform no privileged action.
@@ -79,17 +90,6 @@ func (h *Hub) securityGuard(next http.Handler) http.Handler {
 			loopbackConn = false
 		}
 		loopbackHost := isLoopbackHost(r.Host)
-
-		// Browsers omit Origin on a plain GET subresource (an <img> or <script>
-		// tag), so the Origin checks below never see a cross-site read. Fetch
-		// Metadata does. This runs before the trust branches so a valid key, a
-		// loopback socket or an allowlisted IP all still refuse a page from
-		// another origin. Paths outside /api/ stay reachable: the UI and replay
-		// links are opened from other sites on purpose.
-		if strings.HasPrefix(r.URL.Path, "/api/") && crossSiteFetch(r) && !fetchMetadataExempt(r) {
-			httpErr(w, http.StatusForbidden, "cross-site request rejected")
-			return
-		}
 
 		switch {
 		case keyOK:

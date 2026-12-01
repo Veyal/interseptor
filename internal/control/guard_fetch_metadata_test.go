@@ -144,6 +144,34 @@ func TestSecurityGuardCrossSiteFetchAppliesToKeyAuth(t *testing.T) {
 	}
 }
 
+func TestSecurityGuardRejectsCrossSiteSessionEndpoints(t *testing.T) {
+	h, _, _ := newHub(t)
+	do := func(method, target, site string) (int, string) {
+		req := httptest.NewRequest(method, target, nil)
+		if site != "" {
+			req.Header.Set("Sec-Fetch-Site", site)
+		}
+		rec := httptest.NewRecorder()
+		h.Handler().ServeHTTP(rec, req)
+		return rec.Code, rec.Body.String()
+	}
+
+	for _, path := range []string{"/api/session/logout", "/api/session/auth"} {
+		for _, site := range []string{"cross-site", "same-site"} {
+			code, body := do(http.MethodPost, "http://127.0.0.1:9966"+path, site)
+			if code != http.StatusForbidden || !strings.Contains(body, crossSiteRejected) {
+				t.Fatalf("POST %s (%s): status=%d body=%q, want 403 %q", path, site, code, body, crossSiteRejected)
+			}
+		}
+	}
+	if code, body := do(http.MethodPost, "http://127.0.0.1:9966/api/session/logout", "same-origin"); code == http.StatusForbidden || strings.Contains(body, crossSiteRejected) {
+		t.Fatalf("POST /api/session/logout (same-origin): status=%d body=%q, must pass guard", code, body)
+	}
+	if code, body := do(http.MethodGet, "http://127.0.0.1:9966/login", "cross-site"); code == http.StatusForbidden || strings.Contains(body, crossSiteRejected) {
+		t.Fatalf("GET /login (cross-site): status=%d body=%q, must pass guard", code, body)
+	}
+}
+
 func TestCrossSiteFetch(t *testing.T) {
 	cases := map[string]bool{
 		"":             false, // no header: non-browser client or old browser
