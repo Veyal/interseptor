@@ -16,6 +16,7 @@ test('defaultRepeaterOptions returns expected clean baseline', () => {
     verifyTls: false,
     serverName: '',
     timeoutMs: 0,
+    rawHeaders: false,
   });
 });
 
@@ -38,6 +39,7 @@ test('normalizeRepeaterOptions clamps bounds, trims strings, and rejects invalid
     verifyTls: false,
     serverName: 'api.internal.example',
     timeoutMs: 0,
+    rawHeaders: false,
   });
   assert.equal(normalizeRepeaterOptions({ maxRedirects: 0 }).maxRedirects, 1);
   assert.equal(normalizeRepeaterOptions({ maxRedirects: '7' }).maxRedirects, 7);
@@ -58,6 +60,7 @@ test('repeaterOptionBadges returns compact non-default pills', () => {
     timeoutMs: 10000,
   });
   assert.deepEqual(badges.map((b) => b.label), ['@admin', 'H2', '30x·5', 'TLS', 'SNI', '10s']);
+  assert.deepEqual(repeaterOptionBadges({ rawHeaders: true }).map((b) => b.label), ['typed']);
   assert.deepEqual(
     repeaterOptionBadges({ followRedirects: true, maxRedirects: 10, timeoutMs: 1500 }).map((b) => b.label),
     ['30x', '1500ms'],
@@ -89,6 +92,11 @@ test('repeaterSendOptionsPayload preserves byte-identical defaults and merges on
     serverName: 'override.example',
     timeoutMs: 12000,
   });
+
+  // Headers as typed is an explicit opt-in per tab: it is absent from a bare send
+  // and travels as rawHeaders=true when the switch is on.
+  assert.equal(repeaterSendOptionsPayload({ rawHeaders: 'yes' }, base).rawHeaders, undefined);
+  assert.equal(repeaterSendOptionsPayload({ rawHeaders: true }, base).rawHeaders, true);
 
   // Follow redirects with default maxRedirects=10 does not need extra maxRedirects noise.
   const redirDefault = repeaterSendOptionsPayload({ followRedirects: true, maxRedirects: 10 }, base);

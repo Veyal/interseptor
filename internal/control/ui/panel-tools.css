@@ -98,3 +98,16 @@ html:not(.desktop-app) .intr-row .ext{flex:0 1000 auto;min-width:0;overflow:hidd
   .rep-actions>.btn{flex:0 0 auto;padding:0 5px}
   .rep-diff-head .btn{flex:1 1 40%}
 }
+
+/* ---- Repeater: headers-as-typed notice ---- */
+/* Sits with the header editor and lists what a normal send changes about the
+   typed request (js/repeater-wire-notice.js). Colours and type come from the
+   shared scale; the notice is dismissible per tab. */
+.rep-wire-notice{flex:none;display:flex;align-items:flex-start;gap:var(--sp-2);padding:var(--sp-2) var(--sp-3);border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--bg2);font-size:var(--fs-sm)}
+.rep-wire-notice[hidden]{display:none}
+.rep-wire-notice-body{flex:1;min-width:0}
+.rep-wire-notice-title{margin:0;color:var(--fg2);font-weight:600}
+.rep-wire-notice-list{margin:2px 0 0;padding-left:18px;color:var(--fg3);font-size:var(--fs-xs);line-height:1.55}
+.rep-wire-notice-actions{flex:none;display:flex;align-items:center;gap:var(--sp-1)}
+.rep-wire-notice-x{min-width:24px;padding:0 6px}
+.rep-options-popover .rep-option-note{margin:0;font-size:var(--fs-xs);line-height:1.5;color:var(--fg3)}
