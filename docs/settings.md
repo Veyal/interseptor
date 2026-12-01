@@ -15,6 +15,15 @@ Most desktop setups use the local proxy at `127.0.0.1:8080` and control UI at `1
 Read the active listener summary before changing a port. A remote or mobile client needs the correct
 network access; changing the address alone is not sufficient.
 
+Binding the proxy to `0.0.0.0`, a LAN address, or a bare port such as `:8080` with **Proxy authentication**
+off makes it an open relay: anyone who can reach that port can send requests through this machine,
+including to services on its own localhost. Interseptor says so rather than stopping you — phone testing
+over a LAN is a supported setup — with a **Proxy: open to the network** chip on **Proxy & network**, a note
+under the listener list, a row in the connection popover, the advisory `proxy_exposure` check in
+`GET /api/readiness` (it never blocks a report), and one warning line in the log. Close it by turning on
+**Proxy authentication** with a username and password, or by binding the listener to `127.0.0.1`. The
+control UI and API are not exposed the same way: a non-loopback request without a valid API key is refused.
+
 See [Proxy, TLS, and networking](proxy-and-tls.md) or [Mobile testing](mobile-testing.md) for
 the connection-specific details.
 
