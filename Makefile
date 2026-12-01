@@ -27,8 +27,7 @@ vet:
 
 check: fmt-check vet test race build
 
-# gofmt on Go files changed on this branch (see scripts/gofmt_check.sh);
-# GOFMT_ALL=1 make fmt-check checks every file.
+# gofmt on every tracked Go file (see scripts/gofmt_check.sh).
 fmt-check:
 	scripts/gofmt_check.sh
 
