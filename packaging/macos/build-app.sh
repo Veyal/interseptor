@@ -114,6 +114,16 @@ sed -e "s|__VERSION__|$SHORT_VERSION|g" -e "s|__BUNDLE_ID__|$BUNDLE_ID|g" \
 	"$REPO_ROOT/packaging/macos/Info.plist" > "$APP_DIR/Contents/Info.plist"
 printf 'APPL????' > "$APP_DIR/Contents/PkgInfo"
 
+# --- license files ------------------------------------------------------------
+# The bundled binaries statically link MIT, BSD and Apache-2.0 Go modules, so
+# their notices have to travel with the app: a published DMG is a binary
+# distribution and ships no LICENSE next to it. THIRD_PARTY_NOTICES.md is
+# generated and committed; `cp` fails the build if either file went missing.
+echo "==> Copying license files into the bundle"
+for doc in LICENSE THIRD_PARTY_NOTICES.md; do
+	cp "$REPO_ROOT/$doc" "$APP_DIR/Contents/Resources/$doc"
+done
+
 # Icon sources, in precedence order: a hand-built .iconset, or a single square
 # PNG (1024x1024 recommended) that we expand into one.
 ICONSET="$REPO_ROOT/packaging/macos/AppIcon.iconset"

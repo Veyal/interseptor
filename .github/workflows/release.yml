@@ -98,7 +98,7 @@ jobs:
               *.zip) members="$(unzip -Z1 "$archive")" ;;
               *) echo "unsupported archive: $archive" >&2; return 1 ;;
             esac
-            for wanted in "$binary" README.md LICENSE; do
+            for wanted in "$binary" README.md LICENSE THIRD_PARTY_NOTICES.md; do
               found=0
               while IFS= read -r member; do
                 if [[ "$member" == "$wanted" || "$member" == */"$wanted" ]]; then
