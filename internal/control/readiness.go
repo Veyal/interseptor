@@ -62,11 +62,11 @@ func (h *authzAPI) buildReadiness() readinessReport {
 				"re-enter the password in Settings → Proxy authentication")
 		}
 	}
-	// Advisory, not a blocker: a listener beyond loopback with no proxy
-	// credential lets anyone who can reach it relay through this machine, but
+	// Advisory, not a blocker: a listener beyond loopback with proxy
+	// authentication off lets anyone who can reach it relay through this machine, but
 	// phone testing on a LAN is a legitimate setup, so Ready stays untouched.
 	// Appended directly to Checks because add() would also fill Blockers.
-	rep.Checks = append(rep.Checks, assessProxyExposure(h.currentProxyAddrs(), proxyAuthEffective(authOn == "1", authPassword)).readinessRow())
+	rep.Checks = append(rep.Checks, assessProxyExposure(h.currentProxyAddrs(), authOn == "1").readinessRow())
 
 	includes := 0
 	if rules, err := h.st.ListScopeRules(); err == nil {

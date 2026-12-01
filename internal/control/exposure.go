@@ -28,17 +28,14 @@ const (
 	proxyExposureOpenTail = " without authentication: anyone who can reach it can send requests through this machine, including to services on its localhost"
 )
 
-// proxyAuthEffective reports whether the listener actually authenticates
-// clients: the switch is on AND a password is saved. Auth on without a password
-// (a restored backup never carries it) answers 407 to everyone, so it is not a
-// working credential either — proxy_auth reports that state on its own.
-func proxyAuthEffective(enabled bool, password string) bool {
-	return enabled && password != ""
-}
-
-// assessProxyExposure decides whether any listener in force is reachable from
-// the network without a proxy credential.
-func assessProxyExposure(addrs []string, authEffective bool) proxyExposure {
+// assessProxyExposure decides whether any listener in force relays for clients
+// on the network without asking for a credential.
+//
+// authOn is the proxy-authentication switch alone. With the switch on and no
+// password saved (a restored backup never carries it) the listener answers 407
+// to every client (proxy.BasicAuth fails closed), so nothing is relayed and the
+// verdict is closed; the proxy_auth check reports that state.
+func assessProxyExposure(addrs []string, authOn bool) proxyExposure {
 	var listeners, open []string
 	for _, addr := range addrs {
 		addr = strings.TrimSpace(addr)
@@ -53,7 +50,7 @@ func assessProxyExposure(addrs []string, authEffective bool) proxyExposure {
 	if len(listeners) == 0 {
 		return proxyExposure{Detail: "proxy is not listening"}
 	}
-	if authEffective {
+	if authOn {
 		return proxyExposure{Detail: "proxy listens on " + strings.Join(listeners, ", ") + " with authentication"}
 	}
 	if len(open) == 0 {
@@ -126,10 +123,9 @@ func (h *Hub) LogProxyExposure() {
 	}
 }
 
-// proxyExposureLine reads the live state — listeners from the rebinder, the
-// credential from the store — so a caller cannot pass a stale snapshot.
+// proxyExposureLine reads the live state (listeners from the rebinder, the
+// authentication switch from the store), so a caller cannot pass a stale snapshot.
 func (h *Hub) proxyExposureLine() string {
 	enabled, _, _ := h.st.GetSetting(proxyAuthEnabledKey)
-	password, _, _ := h.st.GetSetting(proxyAuthPasswordKey)
-	return proxyExposureLogLine(assessProxyExposure(h.currentProxyAddrs(), proxyAuthEffective(enabled == "1", password)))
+	return proxyExposureLogLine(assessProxyExposure(h.currentProxyAddrs(), enabled == "1"))
 }

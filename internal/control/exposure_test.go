@@ -17,15 +17,15 @@ import (
 // The decision table. Every listener set is described by the addresses in force
 // (as persisted/served by /api/settings) and whether proxy authentication is
 // actually on. The expected Open/Addrs pairs are the security contract: a
-// loopback-only listener, or any listener behind a saved proxy credential, never
-// counts as open; a wildcard, bare-port, LAN IP or hostname bind always does.
+// loopback-only listener, or any listener with proxy authentication switched
+// on, never counts as open; a wildcard, bare-port, LAN IP or hostname bind always does.
 func TestAssessProxyExposureDecisionTable(t *testing.T) {
 	cases := []struct {
-		name          string
-		addrs         []string
-		authEffective bool
-		wantOpen      bool
-		wantAddrs     []string
+		name      string
+		addrs     []string
+		authOn    bool
+		wantOpen  bool
+		wantAddrs []string
 	}{
 		{name: "ipv4 loopback", addrs: []string{"127.0.0.1:8080"}},
 		{name: "ipv6 loopback", addrs: []string{"[::1]:8080"}},
@@ -45,15 +45,15 @@ func TestAssessProxyExposureDecisionTable(t *testing.T) {
 			wantAddrs: []string{"0.0.0.0:8080"},
 		},
 		{name: "several open listeners are all named", addrs: []string{"0.0.0.0:8080", "192.168.1.10:9090"}, wantOpen: true, wantAddrs: []string{"0.0.0.0:8080", "192.168.1.10:9090"}},
-		{name: "auth on and saved closes a wildcard bind", addrs: []string{"0.0.0.0:8080"}, authEffective: true},
-		{name: "auth on and saved closes a lan bind", addrs: []string{"192.168.1.10:8080"}, authEffective: true},
+		{name: "auth on closes a wildcard bind", addrs: []string{"0.0.0.0:8080"}, authOn: true},
+		{name: "auth on closes a lan bind", addrs: []string{"192.168.1.10:8080"}, authOn: true},
 		{name: "no listener", addrs: nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got := assessProxyExposure(tc.addrs, tc.authEffective)
+			got := assessProxyExposure(tc.addrs, tc.authOn)
 			if got.Open != tc.wantOpen {
-				t.Fatalf("Open(%v, auth=%v) = %v, want %v (detail %q)", tc.addrs, tc.authEffective, got.Open, tc.wantOpen, got.Detail)
+				t.Fatalf("Open(%v, auth=%v) = %v, want %v (detail %q)", tc.addrs, tc.authOn, got.Open, tc.wantOpen, got.Detail)
 			}
 			if !slices.Equal(got.Addrs, tc.wantAddrs) {
 				t.Fatalf("Addrs(%v) = %v, want %v", tc.addrs, got.Addrs, tc.wantAddrs)
@@ -96,18 +96,17 @@ func TestProxyExposureTexts(t *testing.T) {
 	}
 }
 
-// Effective authentication needs the switch AND a saved password: a restored
-// backup keeps the switch on and drops the password, and the listener then
-// answers 407 to everyone.
-func TestProxyAuthEffectiveNeedsAPassword(t *testing.T) {
-	if proxyAuthEffective(false, "pw") {
-		t.Error("auth off with a stored password must not count as authenticated")
+// The exposure verdict follows the authentication switch, not the saved
+// password. With the switch on and no password (a restored backup never carries
+// it) the listener answers 407 to every client (proxy.BasicAuth fails closed),
+// so nobody can relay through it: saying "anyone can send requests through this
+// machine" would be false. That state is reported by the proxy_auth check.
+func TestProxyExposureFollowsTheAuthSwitch(t *testing.T) {
+	if x := assessProxyExposure([]string{"0.0.0.0:8080"}, true); x.Open {
+		t.Errorf("auth switched on must close the verdict, got %+v", x)
 	}
-	if proxyAuthEffective(true, "") {
-		t.Error("auth on without a password must not count as authenticated")
-	}
-	if !proxyAuthEffective(true, "pw") {
-		t.Error("auth on with a saved password must count as authenticated")
+	if x := assessProxyExposure([]string{"0.0.0.0:8080"}, false); !x.Open {
+		t.Errorf("auth switched off on a wildcard bind must be open, got %+v", x)
 	}
 }
 
@@ -157,8 +156,8 @@ func TestHubProxyExposureLineFollowsLiveState(t *testing.T) {
 	if err := st.SetSetting(proxyAuthEnabledKey, "1"); err != nil {
 		t.Fatal(err)
 	}
-	if got := h.proxyExposureLine(); got == "" {
-		t.Fatal("auth on without a password is not effective auth; the line must stay")
+	if got := h.proxyExposureLine(); got != "" {
+		t.Fatalf("auth on without a password challenges every client, so nothing is relayed; still warns: %q", got)
 	}
 	if err := st.SetSetting(proxyAuthPasswordKey, "pw"); err != nil {
 		t.Fatal(err)
@@ -281,10 +280,19 @@ func TestReadinessProxyExposureIsAdvisory(t *testing.T) {
 		t.Fatalf("proxy_exposure must not be a blocker: %v", open.Blockers)
 	}
 
-	// Proxy authentication with a saved password protects every listener, so the
-	// same wildcard bind is no longer a finding.
+	// Proxy authentication protects every listener, so the same wildcard bind is
+	// no longer a finding. Before the password is saved the listener refuses
+	// every client: proxy_auth reports that, and proxy_exposure must not claim
+	// that anyone can relay.
 	if err := h.st.SetSetting(proxyAuthEnabledKey, "1"); err != nil {
 		t.Fatal(err)
+	}
+	noPassword := readinessFor(t, ts.URL)
+	if c := readinessCheckByID(t, noPassword, "proxy_exposure"); !c.OK || len(c.Addrs) != 0 {
+		t.Fatalf("auth on without a password: proxy_exposure = %+v, want ok (the listener answers 407 to everyone)", c)
+	}
+	if c := readinessCheckByID(t, noPassword, "proxy_auth"); c.OK {
+		t.Fatalf("auth on without a password: proxy_auth = %+v, want failed", c)
 	}
 	if err := h.st.SetSetting(proxyAuthPasswordKey, "pw"); err != nil {
 		t.Fatal(err)
