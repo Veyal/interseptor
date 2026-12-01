@@ -59,6 +59,39 @@ func (s *Server) recordTLSFailure(host string, port int, clientAddr string, r *h
 	}
 }
 
+// nonTLSConnectError explains a tunnel whose client spoke something other than
+// TLS (plain HTTP, SSH). Nothing rejected a certificate, so it must not be read
+// as an SSL-pinning signal.
+const nonTLSConnectError = "connect: the client sent a non-TLS protocol inside the tunnel; interception needs TLS (this is not a certificate problem)"
+
+// nonTLSTag marks a non-TLS CONNECT in History and in tag filters.
+const nonTLSTag = "non-tls-connect"
+
+// recordNonTLSConnect persists a CONNECT whose payload was not TLS at all.
+// Unlike a rejected certificate this says nothing about pinning, so the flow
+// carries no FlagTLSFailed and the host is not auto-bypassed: later real HTTPS
+// to it must still be intercepted.
+func (s *Server) recordNonTLSConnect(host string, port int, clientAddr string, r *http.Request, started time.Time, suppression suppressionSnapshot) {
+	flow := suppression.newFlow(&store.Flow{
+		TS:          started,
+		Method:      "CONNECT",
+		Scheme:      "https",
+		Host:        host,
+		Port:        port,
+		Path:        "(tls handshake)",
+		HTTPVersion: "HTTP/1.1",
+		ClientAddr:  clientAddr,
+		Status:      0,
+		Error:       nonTLSConnectError,
+		DurationMs:  time.Since(started).Milliseconds(),
+		ReqHeaders:  headerWithHost(r),
+	})
+	s.record(flow)
+	if flow.ID != 0 {
+		s.st.AddFlowTagsNonBlocking(flow.ID, []string{nonTLSTag})
+	}
+}
+
 // pinningEnablerRecorded reports whether the project's interception setup
 // lists a pinning-bypass enabler covering host. A handshake failure there is a
 // capture gap (pinning blocked despite the enabler), so it is annotated rather

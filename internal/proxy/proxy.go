@@ -593,6 +593,15 @@ func (s *Server) handleConnect(w http.ResponseWriter, r *http.Request) {
 			// without recording a TLS failure or auto-bypassing the host.
 			return
 		}
+		// A client that speaks something other than TLS inside the tunnel (plain
+		// HTTP, SSH) gets a bad-record-header error, not a certificate rejection.
+		// Treating that as pinning would auto-bypass a host that never pinned
+		// anything, losing interception of its later, real HTTPS traffic.
+		var recordErr tls.RecordHeaderError
+		if errors.As(err, &recordErr) {
+			s.recordNonTLSConnect(logicalHost, port, clientConn.RemoteAddr().String(), r, connectStarted, suppression)
+			return
+		}
 		s.recordTLSFailure(logicalHost, port, clientConn.RemoteAddr().String(), r, connectStarted, err, suppression)
 		// The client rejected our leaf (pinning or untrusted CA). If auto-bypass is
 		// on, add this host so the app's next attempt tunnels through and works.
