@@ -2,7 +2,6 @@ package control
 
 import (
 	"net/http"
-	"strconv"
 	"strings"
 
 	"github.com/Veyal/interseptor/internal/bind"
@@ -51,28 +50,15 @@ func (h *iosAPI) iosSSHMeta() map[string]any {
 }
 
 func (h *iosAPI) getIOSSSHStatus(w http.ResponseWriter, r *http.Request) {
-	rep := h.iosSSHMeta()
-	host := strings.TrimSpace(r.URL.Query().Get("host"))
-	if host != "" {
-		port := 22
-		if rawPort := r.URL.Query().Get("port"); rawPort != "" {
-			parsed, err := strconv.Atoi(rawPort)
-			if err != nil || parsed < 1 || parsed > 65535 {
-				httpErr(w, http.StatusBadRequest, "port must be between 1 and 65535")
-				return
-			}
-			port = parsed
-		}
-		rep["host"] = host
-		rep["port"] = port
-		rep["reachable"] = h.iosTCPReachable(host, port)
-		if !rep["reachable"].(bool) {
-			rep["message"] = "TCP port not reachable — ensure OpenSSH is running and the device is on the same network"
-		} else {
-			rep["message"] = "TCP port open — POST credentials to /api/ios/ssh/status for full SSH authentication check"
-		}
+	// A GET is a safe method: any page can issue one from an <img> or <script>
+	// tag, with no Origin and no preflight. A socket opened to a host the caller
+	// names would therefore be a cross-site port scanner, so the probe lives on
+	// POST, where an explicit JSON body states the intent.
+	if strings.TrimSpace(r.URL.Query().Get("host")) != "" {
+		httpErr(w, http.StatusBadRequest, `the TCP check moved to POST /api/ios/ssh/status with a JSON body {"host","port"}`)
+		return
 	}
-	writeJSON(w, http.StatusOK, rep)
+	writeJSON(w, http.StatusOK, h.iosSSHMeta())
 }
 
 func (h *iosAPI) postIOSSSHStatus(w http.ResponseWriter, r *http.Request) {
