@@ -1344,8 +1344,8 @@ Generated from the route catalog served by `GET /api/reference`. Paths are relat
 | POST | `/api/ios/setup` | One-click iOS setup: simctl CA + profile (simulator) or profile URL (device). |
 | POST | `/api/ios/ssh/install-ca` | Jailbroken iOS: open mobileconfig profile on device via SSH. |
 | POST | `/api/ios/ssh/setup` | Jailbroken iOS setup via SSH: open mobileconfig (CA + proxy) on device. |
-| GET | `/api/ios/ssh/status` | Jailbroken iOS SSH readiness (TCP check via ?host=&port=) |
-| POST | `/api/ios/ssh/status` | Jailbroken iOS SSH auth check. |
+| GET | `/api/ios/ssh/status` | Jailbroken iOS SSH readiness metadata (no network probe) |
+| POST | `/api/ios/ssh/status` | Jailbroken iOS SSH reachability and auth check. |
 | GET | `/api/ios/status` | iOS simulators + USB devices, simctl/idevice availability, profile path |
 | DELETE | `/api/items/{uid}` | Delete an item (a folder deletes its descendants) |
 | GET | `/api/items/{uid}` | One item. |
