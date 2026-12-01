@@ -45,6 +45,9 @@ func (h *toolsAPI) repeaterRawSend(in repeaterSendJSON) ([]sender.RawHeader, str
 	if name := strings.TrimSpace(in.Identity); name != "" {
 		return nil, fmt.Sprintf("headers as typed cannot be combined with an identity (%q): an identity rewrites the Authorization/Cookie headers, which would change the bytes you typed; set Identity back to Default, or send with rawHeaders off", name)
 	}
+	if strings.EqualFold(in.BodyMode, "decoded") {
+		return nil, "headers as typed cannot run with a decoded codec body (bodyMode=decoded): a codec can sign headers and rewrite the body, which changes what was typed; switch Body to Raw, or send with rawHeaders off"
+	}
 	if in.HTTP2 {
 		return nil, "headers as typed cannot be sent over HTTP/2: the mode writes an HTTP/1.1 request by hand, so a negotiated h2 connection would carry something else; turn off HTTP/2 (http2), or send with rawHeaders off"
 	}

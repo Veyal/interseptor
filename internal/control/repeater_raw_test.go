@@ -8,6 +8,8 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -300,4 +302,33 @@ func TestRepeaterSendHeadersAsTypedKeepsGuards(t *testing.T) {
 			t.Fatalf("AI out-of-scope verbatim send = %d %s", code, body)
 		}
 	})
+}
+
+func TestRepeaterSendHeadersAsTypedRefusesDecodedBodyMode(t *testing.T) {
+	o := newRawRepeaterOrigin(t)
+	h, _, _ := newHub(t)
+	h.ProjectDir = t.TempDir()
+	if err := os.MkdirAll(h.CodecsDir(), 0o700); err != nil {
+		t.Fatalf("mkdir codecs: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(h.CodecsDir(), "signed.star"), []byte(signingCodec), 0o600); err != nil {
+		t.Fatalf("write codec: %v", err)
+	}
+
+	code, body := postRepeaterJSON(t, h, map[string]any{
+		"method":     "POST",
+		"url":        "http://" + o.addr + "/pay",
+		"headers":    "Content-Type: application/json",
+		"body":       `{"qty":2}`,
+		"bodyMode":   "decoded",
+		"codecId":    "signed",
+		"rawHeaders": true,
+	})
+	if code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400: %s", code, body)
+	}
+	if !strings.Contains(body, "decoded") || !strings.Contains(body, "rawHeaders") {
+		t.Fatalf("refusal %q must name decoded mode and rawHeaders", body)
+	}
+	o.expectNoRequest(t)
 }
