@@ -70,6 +70,14 @@ async function refreshReadiness() {
   renderHealth();
 }
 
+// refreshSectionHealth re-reads the report outside the throttle: a listener
+// rebind or a proxy-auth save just changed the answer, so the chip must not wait
+// for the next project update to say so.
+export async function refreshSectionHealth({ force = false } = {}) {
+  if (force) lastFetch = 0;
+  await refreshReadiness();
+}
+
 projectState.subscribe(() => { renderHealth(); refreshReadiness(); });
 document.addEventListener(TAB_CHANGE_EVENT, (e) => { if (e.detail && e.detail.tab === 'settings') refreshReadiness(); });
 renderHealth();

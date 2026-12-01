@@ -110,6 +110,43 @@ test('section health shows text and degrades per segment', () => {
   assert.equal(sectionHealth('scope', { brief: { ok: true }, scope: { enabled: false, inCount: 0 } }).text, 'Scope: no include rule');
 });
 
+test('proxy chip warns when the listener is open to the network', () => {
+  const readiness = (exposure) => ({ checks: [
+    { id: 'proxy', ok: true, detail: '0.0.0.0:8080' },
+    { id: 'proxy_exposure', ...exposure },
+  ] });
+  const open = sectionHealth('proxy', { readiness: readiness({
+    ok: false,
+    detail: 'proxy listens on 0.0.0.0:8080 without authentication: anyone who can reach it can send requests through this machine, including to services on its localhost',
+    fix: 'turn on proxy authentication in Settings → Proxy authentication, or bind the listener to 127.0.0.1',
+    addrs: ['0.0.0.0:8080'],
+  }) });
+  assert.equal(open.state, 'warn');
+  assert.equal(open.text, 'Proxy: open to the network');
+  assert.match(open.detail, /anyone who can reach it/);
+  assert.match(open.detail, /bind the listener to 127\.0\.0\.1/);
+
+  // Authentication closed the same bind: the chip is back to plain listening and
+  // reads the proxy row's own detail, not the exposure row's.
+  assert.deepEqual(sectionHealth('proxy', { readiness: readiness({ ok: true, detail: 'proxy listens on 0.0.0.0:8080 with authentication' }) }),
+    { state: 'ok', text: 'Proxy: listening', detail: '0.0.0.0:8080' });
+
+  // The missing-password state keeps priority over the exposure wording.
+  const missing = { checks: [
+    { id: 'proxy', ok: true, detail: '0.0.0.0:8080' },
+    { id: 'proxy_auth', ok: false, detail: 'proxy authentication is on but has no password', fix: 're-enter the password' },
+    { id: 'proxy_exposure', ok: false, detail: 'proxy listens on 0.0.0.0:8080 without authentication', fix: 'turn on proxy authentication' },
+  ] };
+  assert.equal(sectionHealth('proxy', { readiness: missing }).text, 'Proxy: auth password missing');
+
+  // Not listening is still the stronger statement.
+  const down = { checks: [
+    { id: 'proxy', ok: false, detail: '' },
+    { id: 'proxy_exposure', ok: false, detail: 'proxy listens on 0.0.0.0:8080 without authentication' },
+  ] };
+  assert.equal(sectionHealth('proxy', { readiness: down }).text, 'Proxy: not listening');
+});
+
 test('typed confirm needs the phrase', () => {
   assert.equal(typedConfirmMatches('delete'), true);
   assert.equal(typedConfirmMatches('  DELETE '), true);

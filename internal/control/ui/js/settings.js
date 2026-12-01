@@ -17,7 +17,8 @@ import { createSplitPane } from './split.js';
 import { matchSections, searchSummary, highlightRanges, systemProxyView, upstreamSummaryText, projectImportSummary, restoreNoticeText, upstreamPasswordDropWarning } from './settings-model.js';
 import { confirmTyped } from './settings-confirm.js';
 import './settings-appearance.js';
-import './settings-health.js';
+import { refreshSectionHealth } from './settings-health.js';
+import { refreshProxyExposure } from './proxy-exposure.js';
 
 /* ---- JWT expiry countdown ---- */
 let sessExpTimer = null;
@@ -723,6 +724,11 @@ export async function loadSettings(){const epoch=++settingsLoadEpoch;const setti
   renderProxyListeners(s.proxyAddrs||[s.proxyAddr]);
   if($('#setAddr'))$('#setAddr').value=s.proxyAddr;
   $('#proxyAddr').textContent=s.proxyAddr;
+  // Applied settings changed what the proxy exposes (or what it says about it):
+  // re-read the readiness report so the open-to-the-network warning appears or
+  // clears without a reload, and do not wait out the health chip's throttle.
+  void refreshProxyExposure();
+  void refreshSectionHealth({force:true});
   if(deviceProxyEndpoint)renderDeviceProxyUI(deviceProxyEndpoint);
   $('#controlAddr').textContent=state.controlAddr;
   const c=parseListenAddr(state.controlAddr);
