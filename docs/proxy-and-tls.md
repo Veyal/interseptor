@@ -283,6 +283,22 @@ forwarding path, not a drop-in. If you need ClientHello mimicry today, chain Int
 upstream proxy that performs it (see [Upstream proxies](#upstream-proxies)). The full assessment is in
 [issue #108](https://github.com/Veyal/interseptor/issues/108).
 
+## What the proxy changes
+
+Forwarding is not byte-transparent. These differences are normal, and they matter when a target or a
+test depends on the exact bytes.
+
+- Request headers are re-serialized. On an HTTP/1.1 connection to the origin they arrive in canonical
+  case (`Accept-Encoding`, not `accept-encoding`) and in sorted order, and Go's HTTP client adds
+  `Accept-Encoding: gzip` when the client sent none. Do not use the proxy to reproduce header order
+  or header case.
+- On intercepted HTTPS, request headers are limited to 1 MiB, and a larger head is answered with
+  `431 Request Header Fields Too Large` instead of being forwarded.
+- The `Alt-Svc` response header is removed before the response reaches the client, because it
+  advertises HTTP/3, which the proxy does not intercept. History keeps the original header.
+- A client that speaks something other than TLS inside a `CONNECT` tunnel is recorded with the tag
+  `non-tls-connect` instead of being reported as certificate pinning.
+
 ## Safe network checklist
 
 - Bind only the interfaces needed for the engagement. With proxy authentication off, a non-loopback
