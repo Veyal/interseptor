@@ -284,3 +284,94 @@ func Test_ftsDrivenListQuery_does_not_alias_caller_NotTerms_backing_array(t *tes
 		t.Fatalf("ftsDrivenListQuery mutated caller NotTerms backing slice: %q", full)
 	}
 }
+
+func Test_SplitSearchTerms_splits_positive_tokens_and_preserves_quotes(t *testing.T) {
+	pos, excl := SplitSearchTerms(`api.example.localhost invoices "exact phrase" -noise -"skip me"`)
+	if !slices.Equal(pos, []string{"api.example.localhost", "invoices", "exact phrase"}) {
+		t.Fatalf("positive = %q, want 3 tokens", pos)
+	}
+	if !slices.Equal(excl, []string{"noise", "skip me"}) {
+		t.Fatalf("exclude = %q, want [noise skip me]", excl)
+	}
+}
+
+func Test_FlowSearch_ANDs_multiple_positive_terms_across_surfaces(t *testing.T) {
+	s := openExtensionStore(t)
+	urlMatch, err := s.InsertFlow(&Flow{TS: time.UnixMilli(1), Method: "GET", Scheme: "https", Host: "api.example.localhost", Path: "/api/invoices", Status: 200})
+	if err != nil {
+		t.Fatal(err)
+	}
+	crossSurface, err := s.InsertFlow(&Flow{TS: time.UnixMilli(2), Method: "GET", Scheme: "https", Host: "api.example.localhost", Path: "/api/orders", Status: 200, ResBodyHash: writeAnywhereTestBody(t, s, `{"kind":"invoices"}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	hostOnly, err := s.InsertFlow(&Flow{TS: time.UnixMilli(3), Method: "GET", Scheme: "https", Host: "api.example.localhost", Path: "/api/users", Status: 200, ResBodyHash: writeAnywhereTestBody(t, s, `{"kind":"users"}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pathOnly, err := s.InsertFlow(&Flow{TS: time.UnixMilli(4), Method: "GET", Scheme: "https", Host: "cdn.example.localhost", Path: "/api/invoices", Status: 200})
+	if err != nil {
+		t.Fatal(err)
+	}
+	excludedNoise, err := s.InsertFlow(&Flow{TS: time.UnixMilli(5), Method: "GET", Scheme: "https", Host: "api.example.localhost", Path: "/api/invoices-noise", Status: 200})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Anywhere search: multi-word ANDs across URL/headers/metadata + bodies.
+	ids, _, err := anywhereSearchIDs(s, FlowFilter{Search: "api.example.localhost invoices -noise"}, 8000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(ids)
+	want := []int64{urlMatch, crossSurface}
+	if !slices.Equal(ids, want) {
+		t.Fatalf("anywhere multi-word ids = %v, want %v (hostOnly=%d pathOnly=%d excluded=%d)", ids, want, hostOnly, pathOnly, excludedNoise)
+	}
+
+	// Quoted multi-word phrase stays a single literal phrase.
+	phraseID, err := s.InsertFlow(&Flow{TS: time.UnixMilli(6), Method: "GET", Scheme: "https", Host: "api.example.localhost", Path: "/p", Status: 200, ResBodyHash: writeAnywhereTestBody(t, s, "exact phrase here")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	phraseIDs, _, err := anywhereSearchIDs(s, FlowFilter{Search: `"exact phrase"`}, 8000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(phraseIDs, []int64{phraseID}) {
+		t.Fatalf("quoted phrase ids = %v, want [%d]", phraseIDs, phraseID)
+	}
+
+	// FTS list search: requires all positive tokens.
+	ftsRows, err := s.QueryFlowsListFilter(FlowFilter{Limit: 20, Search: "api.example.localhost invoices -noise"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ftsRows) != 1 || ftsRows[0].ID != urlMatch {
+		t.Fatalf("FTS multi-word rows = %+v, want [%d]", ftsRows, urlMatch)
+	}
+
+	// Body-only search: requires all positive body tokens across request/response bodies.
+	bodyBoth, err := s.InsertFlow(&Flow{
+		TS: time.UnixMilli(7), Method: "POST", Scheme: "https", Host: "api.example.localhost", Path: "/b", Status: 200,
+		ReqBodyHash: writeAnywhereTestBody(t, s, "alpha-marker"),
+		ResBodyHash: writeAnywhereTestBody(t, s, "beta-marker"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bodyOneOnly, err := s.InsertFlow(&Flow{
+		TS: time.UnixMilli(8), Method: "POST", Scheme: "https", Host: "api.example.localhost", Path: "/b2", Status: 200,
+		ResBodyHash: writeAnywhereTestBody(t, s, "alpha-marker"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bodyIDs, _, _, err := s.FlowIDsBodySearch(FlowFilter{Search: "alpha-marker beta-marker"}, 8000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(bodyIDs, []int64{bodyBoth}) {
+		t.Fatalf("body multi-word ids = %v, want [%d] (oneOnly=%d)", bodyIDs, bodyBoth, bodyOneOnly)
+	}
+}

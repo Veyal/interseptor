@@ -4,7 +4,7 @@
 // stream, theme, the version badge, and the boot sequence that kicks everything
 // off. Lazy modules use their shared readiness-aware loaders below.
 import { $, $$, esc, state, api, toast, toastError, MODAL_IDS, openModal, closeModal, icon, copyText, hasOpenModal, projectStorageKey, refreshUiSelect, getHook, clearSharedReads, revealActiveTab } from './core.js';
-import { selectFlow, revealFlowRow, focusInFlowList, renderChips, renderRows, loadFlows, loadScope, loadViews, scheduleReload, renderWSFrames, scheduleWSFrames, clearAllFilters, walkFlowNav, toggleSelectAllShown, toggleSelectCurrentFlow, handleFlowNew, handleFlowUpdate, openCompare, copyCurl, openInspectFind, toggleLiveFreeze } from './proxy.js';
+import { selectFlow, revealFlowRow, renderChips, renderRows, loadFlows, loadScope, loadViews, scheduleReload, renderWSFrames, scheduleWSFrames, clearAllFilters, walkFlowNav, toggleSelectAllShown, toggleSelectCurrentFlow, handleFlowNew, handleFlowUpdate, openCompare, copyCurl, openInspectFind, toggleLiveFreeze } from './proxy.js';
 import { renderIntercept, toggleIntercept, toggleResponseIntercept, loadRules, interceptStateGeneration, interceptFilterGeneration, mergeInterceptFilterSince, replaceInterceptState, applyInterceptDelta } from './intercept.js';
 import { repInit, intrInit, repSend, openNewRepeaterTab, sendToRepeater, sendToIntruder, intrStart, scheduleIntr, releaseWorkstationReady, uiStateSyncPending, retryUIStateSync, workspaceStorageWarningMessage } from './tools.js';
 import { openDecoder } from './decoder.js';
@@ -262,10 +262,9 @@ document.addEventListener('keydown',e=>{
   if(isCommandPaletteOpen())return;
   const down=e.key==='ArrowDown'||e.key==='j';
   e.preventDefault();
-  const carryFocus=focusInFlowList();
   const id=walkFlowNav(down,e);
   if(id==null)return;
-  revealFlowRow(id,{focus:carryFocus});
+  revealFlowRow(id,{focus:true});
 });
 
 /* ---- capture liveness (top bar) ---- */

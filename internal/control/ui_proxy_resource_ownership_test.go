@@ -196,12 +196,16 @@ func TestUIAuthzModalOwnsLoadsEditsAndActions(t *testing.T) {
 
 func TestUIClearAllResetsEveryVisibleHistoryFilter(t *testing.T) {
 	requireUIContracts(t, "js/proxy.js",
-		"state.inScopeOnly=false;state.hideTlsFailed=false",
-		"localStorage.setItem(HIDE_TLS_KEY,'0')",
+		"state.inScopeOnly=false;state.hideBrowserNoise=false",
 		"syncSourceFilters();syncHideTlsFilter()",
 		"syncControls();renderChips();renderTagBar();loadFlows()",
 	)
-	if !strings.Contains(executableJS(readUIAsset(t, "js/proxy.js")), "state.notesOnly||state.inScopeOnly||!state.showManual||!state.showAI") {
+	proxy := executableJS(readUIAsset(t, "js/proxy.js"))
+	clearFn := sliceBetween(t, proxy, "export function clearAllFilters()", "export function anyFilter()")
+	if strings.Contains(clearFn, "state.hideTlsFailed=false") {
+		t.Fatal("clearAllFilters must keep hideTlsFailed sticky across Clear all")
+	}
+	if !strings.Contains(proxy, "state.notesOnly||state.inScopeOnly||!state.showManual||!state.showAI") {
 		t.Fatal("history filter detection must include the scope-only filter")
 	}
 }

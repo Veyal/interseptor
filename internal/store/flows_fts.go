@@ -148,7 +148,7 @@ func ftsMatchQuery(term string) string {
 		p = strings.ReplaceAll(p, `"`, `""`)
 		bits = append(bits, fmt.Sprintf(`"%s"*`, p))
 	}
-	return strings.Join(bits, " OR ")
+	return strings.Join(bits, " AND ")
 }
 
 // flowSearchAsID returns a flow id when term is an id lookup (#123, id:123, or plain
