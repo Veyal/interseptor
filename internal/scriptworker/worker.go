@@ -84,7 +84,7 @@ func Serve(r io.Reader, w io.Writer, cfg WorkerConfig) error {
 	}()
 
 	if run.MemLimit > 0 {
-		stop := watchMemory(ctx, run.MemLimit, cfg.PollInterval, func() {
+		stop := WatchMemory(ctx, run.MemLimit, cfg.PollInterval, func() {
 			b, _ := json.Marshal(errWire{Kind: KindMemory, Message: "script exceeded the memory limit"})
 			ep.write(FrameError, b)
 			if cfg.OnMemoryBreach != nil {
@@ -239,7 +239,11 @@ func memInUse() uint64 {
 	return t - rel
 }
 
-func watchMemory(ctx context.Context, limit uint64, every time.Duration, onBreach func()) (stop func()) {
+// WatchMemory polls this process's own memory use and calls onBreach once when
+// it has grown past limit bytes. It is accurate only in a process that does
+// nothing but run the script (a worker child): the reading is process-wide.
+// every <= 0 polls each 10ms. Exported for internal/searchworker.
+func WatchMemory(ctx context.Context, limit uint64, every time.Duration, onBreach func()) (stop func()) {
 	if every <= 0 {
 		every = 10 * time.Millisecond
 	}
