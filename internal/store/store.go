@@ -439,17 +439,28 @@ func storeDSN(dbPath string) string {
 
 // Open creates (or opens) the database and body store under dir.
 func Open(dir string) (*Store, error) {
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	// Project data is a capture of traffic to systems under test: session
+	// tokens, credentials and cookies end up in it. Keep the directory, the
+	// bodies and the database owner-only from the first byte, and close an
+	// install an older build created 0755/0644.
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
+	tightenMode(dir, 0o700)
 	if err := migrateDBFilename(dir); err != nil {
 		return nil, err
 	}
 	bodiesDir := filepath.Join(dir, "bodies")
-	if err := os.MkdirAll(bodiesDir, 0o755); err != nil {
+	if err := os.MkdirAll(bodiesDir, 0o700); err != nil {
 		return nil, err
 	}
-	db, err := sql.Open("sqlite", storeDSN(filepath.Join(dir, currentDBName)))
+	tightenMode(bodiesDir, 0o700)
+	dbPath := filepath.Join(dir, currentDBName)
+	if err := createPrivateFile(dbPath); err != nil {
+		return nil, err
+	}
+	tightenDBFiles(dbPath)
+	db, err := sql.Open("sqlite", storeDSN(dbPath))
 	if err != nil {
 		return nil, err
 	}

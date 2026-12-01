@@ -81,6 +81,17 @@ func resolveLauncherAddr(addr string) string {
 	return addr
 }
 
+// ensureLauncherDataDirs creates the launcher's own directory tree private:
+// per-project logs can quote captured requests, and the directory also holds
+// the dashboard token and the instance registry.
+func ensureLauncherDataDirs(globalDir string) (logsDir string, err error) {
+	logsDir = filepath.Join(globalDir, "logs")
+	if err := os.MkdirAll(logsDir, 0o700); err != nil {
+		return "", err
+	}
+	return logsDir, nil
+}
+
 // runLauncher runs a small dashboard process that starts/stops per-project
 // Interseptor instances (each its own OS process, its own control+proxy
 // ports, sharing only the global CA and Starlark checks) and tracks them in
@@ -104,8 +115,8 @@ func runLauncher(args []string) error {
 		return fmt.Errorf("migrate data dir: %w", err)
 	}
 	globalDir := filepath.Join(home, newDataDirName)
-	logsDir := filepath.Join(globalDir, "logs")
-	if err := os.MkdirAll(logsDir, 0o755); err != nil {
+	logsDir, err := ensureLauncherDataDirs(globalDir)
+	if err != nil {
 		return err
 	}
 
@@ -212,7 +223,7 @@ func loadOrCreateLauncherToken(globalDir string) (string, error) {
 	}
 	tok := hex.EncodeToString(buf)
 
-	if err := os.MkdirAll(globalDir, 0o755); err != nil {
+	if err := os.MkdirAll(globalDir, 0o700); err != nil {
 		return "", err
 	}
 	path := filepath.Join(globalDir, "launcher.token")

@@ -97,7 +97,7 @@ func writeLastProject(globalDir, name string) {
 	if name == "" {
 		return
 	}
-	_ = os.MkdirAll(globalDir, 0o755)
+	_ = os.MkdirAll(globalDir, 0o700)
 	// Publish through a same-directory temp file: a plain WriteFile truncates
 	// first, and an instance starting in that window would read an empty name and
 	// silently open "default". 0600 because the value can now be a client folder.
@@ -157,7 +157,7 @@ func selectProject(globalDir, flagOrEnv, homeDir string) (name, dir string, err 
 	}
 
 	name, dir = resolveProjectDir(projectsDir, v, homeDir)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", "", err
 	}
 	return name, dir, nil
