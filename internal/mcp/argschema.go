@@ -67,6 +67,82 @@ var argAliases = map[string][]string{
 	"b":      {"id2", "flowB"},
 }
 
+// unknownArgs returns the sorted argument keys a tool does not declare: not a
+// schema property, not a documented alias of one, and not a key every call may
+// carry. validateArgs accepts these on purpose, but a typo such as flow_id for
+// flowId otherwise falls back to a default and the call looks like it worked.
+func unknownArgs(name string, schema map[string]any, args map[string]any) []string {
+	props, _ := schema["properties"].(map[string]any)
+	known := make(map[string]bool, len(props)+2)
+	for key := range props {
+		known[key] = true
+		for _, alias := range argAliases[key] {
+			known[alias] = true
+		}
+	}
+	known["intent"] = true          // global: the caller's stated why, shown in Activity
+	known["expectedProject"] = true // global: the optional project pin
+	if name == "export_report" {
+		// Handled deliberately: the tool names the retired option instead of
+		// silently ignoring it.
+		known["includeIssues"] = true
+	}
+	out := make([]string, 0, len(args))
+	for key, value := range args {
+		if value == nil || known[key] {
+			continue
+		}
+		out = append(out, key)
+	}
+	slices.Sort(out)
+	return out
+}
+
+// nearestArg names the schema key an unknown argument most likely meant: equal
+// once case, underscores and hyphens are ignored, so flow_id finds flowId and
+// finding-id finds findingId. It returns "" when nothing is close.
+func nearestArg(unknown string, schema map[string]any) string {
+	props, _ := schema["properties"].(map[string]any)
+	target := normalizeArgName(unknown)
+	keys := make([]string, 0, len(props))
+	for key := range props {
+		keys = append(keys, key)
+	}
+	// Sorted so two keys that normalize alike resolve the same way every run.
+	slices.Sort(keys)
+	for _, key := range keys {
+		if normalizeArgName(key) == target {
+			return key
+		}
+	}
+	return ""
+}
+
+func normalizeArgName(s string) string {
+	s = strings.ReplaceAll(strings.ToLower(s), "_", "")
+	return strings.ReplaceAll(s, "-", "")
+}
+
+// unknownArgsNote is the single note runTool adds when a call carries arguments
+// the tool cannot read. The call still runs: an extra key must not break an
+// existing prompt, but a typo that silently defaults is worth one sentence.
+func unknownArgsNote(name string, schema map[string]any, args map[string]any) string {
+	unknown := unknownArgs(name, schema, args)
+	if len(unknown) == 0 {
+		return ""
+	}
+	parts := make([]string, 0, len(unknown))
+	for _, key := range unknown {
+		if near := nearestArg(key, schema); near != "" {
+			parts = append(parts, fmt.Sprintf("%s (did you mean %q?)", key, near))
+			continue
+		}
+		parts = append(parts, key)
+	}
+	return "\n\nNOTE: argument(s) not in this tool's input schema: " + strings.Join(parts, ", ") +
+		". They were probably ignored. Check the parameter names with tools/list."
+}
+
 func aliasValue(args map[string]any, key string) (any, bool) {
 	for _, alt := range argAliases[key] {
 		if v, ok := args[alt]; ok && v != nil {
