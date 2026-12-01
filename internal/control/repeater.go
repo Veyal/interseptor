@@ -180,7 +180,7 @@ func (h *toolsAPI) repeaterSend(w http.ResponseWriter, r *http.Request) {
 		Headers:   hdr,
 		Body:      []byte(body),
 		Flags:     store.FlagRepeater | aiSourceFlag(r),
-		NoSession: idName != "",
+		NoSession: idName != "" || in.RawHeaders,
 		Options:   h.guardedOptions(repeaterOptions(in, raw)),
 		Context:   ctx,
 	})

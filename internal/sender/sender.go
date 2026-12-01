@@ -631,7 +631,7 @@ func (s *Sender) sendOne(r Request) (*store.Flow, error) {
 		method = http.MethodGet
 	}
 	port := strutil.AtoiOr(u.Port(), defaultPort(u.Scheme))
-	scopeOK := !r.NoSession && s.sessionAllowed(u.Hostname(), u.Scheme, port, u.Path)
+	scopeOK := !r.NoSession && !rawWire(r.Options) && s.sessionAllowed(u.Hostname(), u.Scheme, port, u.Path)
 
 	// Token macro: fetch a fresh value (e.g. CSRF) and inject it. Placeholder mode
 	// rewrites the outgoing headers/body before the request is built; header mode is

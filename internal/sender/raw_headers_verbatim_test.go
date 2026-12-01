@@ -5,8 +5,11 @@ import (
 	"bytes"
 	"io"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"sort"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -547,4 +550,72 @@ func firstLine(head string) string {
 		return head[:i]
 	}
 	return head
+}
+
+// Verbatim sends must not execute login or token macros, rewrite body
+// placeholders, or inject/record macro headers.
+func TestWireRepeaterVerbatimSkipsMacros(t *testing.T) {
+	for _, mode := range []string{"placeholder", "header"} {
+		t.Run(mode, func(t *testing.T) {
+			var macroCalls, loginCalls atomic.Int32
+			macroSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/macro":
+					macroCalls.Add(1)
+					_, _ = w.Write([]byte("t=fresh_tok"))
+				case "/login":
+					loginCalls.Add(1)
+					w.WriteHeader(http.StatusOK)
+				default:
+					w.WriteHeader(http.StatusNotFound)
+				}
+			}))
+			defer macroSrv.Close()
+
+			o := newRawWireOrigin(t)
+			snd := newOptSender(t)
+			snd.SetSessionScope(func(string, string, int, string) bool { return true })
+			snd.SetMacro(Macro{
+				Enabled:    true,
+				Target:     macroSrv.URL,
+				Request:    "GET /macro HTTP/1.1\r\nHost: x\r\n\r\n",
+				Extract:    `t=(\w+)`,
+				InjectMode: mode,
+				InjectName: map[string]string{"placeholder": "§CSRF§", "header": "X-Macro-Token"}[mode],
+			})
+			if err := snd.SetLoginMacro(LoginMacro{
+				Enabled:     true,
+				RefreshSecs: 60,
+				Target:      macroSrv.URL,
+				Request:     "GET /login HTTP/1.1\r\nHost: x\r\n\r\n",
+			}); err != nil {
+				t.Fatal(err)
+			}
+
+			flow, err := snd.Send(Request{
+				Method: "POST",
+				URL:    "http://" + o.addr + "/submit",
+				Body:   []byte("token=§CSRF§"),
+				Options: &SendOptions{
+					RawHeaders: []RawHeader{{Name: "X-Typed", Value: "1"}},
+				},
+			})
+			if err != nil {
+				t.Fatalf("send: %v", err)
+			}
+			c := o.wait(t)
+			if macroCalls.Load() != 0 {
+				t.Fatalf("token macro called %d times, want 0", macroCalls.Load())
+			}
+			if loginCalls.Load() != 0 {
+				t.Fatalf("login macro called %d times, want 0", loginCalls.Load())
+			}
+			if c.body != "token=§CSRF§" {
+				t.Fatalf("wire body = %q, want untouched placeholder", c.body)
+			}
+			if strings.Contains(c.head, "X-Macro-Token") || len(flow.ReqHeaders["X-Macro-Token"]) != 0 {
+				t.Fatalf("macro header leaked into wire=%q or flow.ReqHeaders=%v", c.head, flow.ReqHeaders)
+			}
+		})
+	}
 }
