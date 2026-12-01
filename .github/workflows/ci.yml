@@ -33,6 +33,11 @@ jobs:
       - name: gofmt (whole tree)
         run: scripts/gofmt_check.sh
       - run: go vet ./...
+      # The SA group is staticcheck's bug checks. Unused code (U1000),
+      # deprecated API (SA1019) and style are left out until their backlog
+      # is cleared; add them here when it is.
+      - name: staticcheck (bug checks)
+        run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 -checks 'SA*,-SA1019' ./...
       - name: UI audit manifest digest is current
         run: go run ./tools/auditdigest
       - run: go test ./...

@@ -1,4 +1,4 @@
-.PHONY: build test race vet check fmt-check ui-smoke audit-digest notices vulncheck run clean macos-app
+.PHONY: build test race vet lint check fmt-check ui-smoke audit-digest notices vulncheck run clean macos-app
 
 # Mirrors the "Green before commit" gate in CONTRIBUTING.md:
 #   gofmt + go test ./... + go test -race ./... + go vet ./... + CGO_ENABLED=0 build
@@ -25,7 +25,12 @@ race:
 vet:
 	go vet ./...
 
-check: fmt-check vet test race build
+# staticcheck's bug checks (the SA group). Unused code, deprecated API and
+# style are not gated yet.
+lint:
+	go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 -checks 'SA*,-SA1019' ./...
+
+check: fmt-check vet lint test race build
 
 # gofmt on every tracked Go file (see scripts/gofmt_check.sh).
 fmt-check:
