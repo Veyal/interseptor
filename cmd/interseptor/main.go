@@ -282,7 +282,7 @@ func run() error {
 	hub.ProjectName = projectName
 	hub.ProjectDir = dir
 	hub.StartupNotice = sel.notice
-	_ = os.MkdirAll(filepath.Join(dir, "codecs"), 0o755)
+	ensureProjectCodecsDir(dir)
 	hub.GlobalDir = globalDir
 	if err := hub.ConfigureAbilities(globalDir, dir); err != nil {
 		log.Printf("abilities init: %v", err)
@@ -900,4 +900,10 @@ func selfPorts(addrs ...string) []int {
 		}
 	}
 	return ports
+}
+
+// ensureProjectCodecsDir creates the per-project Starlark codecs directory
+// readable only by the owner.
+func ensureProjectCodecsDir(dir string) {
+	_ = os.MkdirAll(filepath.Join(dir, "codecs"), 0o700)
 }

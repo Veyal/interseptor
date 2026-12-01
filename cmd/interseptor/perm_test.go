@@ -107,3 +107,16 @@ func TestCopyFileCreatesPrivateParentDir(t *testing.T) {
 		t.Errorf("copied parent dir mode = %o, want 700", got)
 	}
 }
+
+// TestEnsureProjectCodecsDirCreatesPrivateDir: custom Starlark codecs live
+// per-project alongside captured flows and must be owner-only.
+func TestEnsureProjectCodecsDirCreatesPrivateDir(t *testing.T) {
+	desktopUmask(t)
+	projectDir := t.TempDir()
+
+	ensureProjectCodecsDir(projectDir)
+
+	if got := permOf(t, filepath.Join(projectDir, "codecs")); got != 0o700 {
+		t.Errorf("codecs dir mode = %o, want 700", got)
+	}
+}
