@@ -406,15 +406,17 @@ func renderFindingBlocks(b *strings.Builder, blocks []store.FindingBlock, detail
 			st.retestHeading = true
 			b.WriteString("**Retest evidence:**\n\n")
 		}
+		var metaLine string
 		if meta := blockEvidenceMeta(bl); meta != "" {
 			label := "Evidence"
 			if bl.Type == "text" {
 				label = "Step"
 			}
 			// A proof sentence usually ends in its own period; do not double it.
-			b.WriteString("_" + label + ": " + strings.TrimRight(meta, ". ") + "._\n\n")
+			metaLine = "_" + label + ": " + strings.TrimRight(meta, ". ") + "._\n\n"
 		}
 		if bl.Type == "text" && bl.MD != "" {
+			b.WriteString(metaLine)
 			hasDetailBlock = hasDetailBlock || bl.MD == detail
 			hasEvidenceBlock = hasEvidenceBlock || bl.MD == evidence
 			b.WriteString(sanitizeBody(bl.MD) + "\n\n")
@@ -425,9 +427,14 @@ func renderFindingBlocks(b *strings.Builder, blocks []store.FindingBlock, detail
 					line += " — " + sanitizeBodyInline(bl.Note)
 				}
 				b.WriteString(line + "\n\n")
+				b.WriteString(metaLine)
 				continue
 			}
-			line := fmt.Sprintf("> `%s %s%s`", orVal(bl.Method, "?"), code(bl.Host), code(bl.Path))
+			prefix := ""
+			if bl.FlowID > 0 {
+				prefix = fmt.Sprintf("Flow #%d · ", bl.FlowID)
+			}
+			line := fmt.Sprintf("> %s`%s %s%s`", prefix, orVal(bl.Method, "?"), code(bl.Host), code(bl.Path))
 			if bl.Status > 0 {
 				line += fmt.Sprintf(" → **%d**", bl.Status)
 			}
@@ -435,6 +442,7 @@ func renderFindingBlocks(b *strings.Builder, blocks []store.FindingBlock, detail
 				line += " — " + sanitizeBodyInline(bl.Note)
 			}
 			b.WriteString(line + "\n\n")
+			b.WriteString(metaLine)
 			if st.printed[bl.FlowID] {
 				// The same exchange cited again (e.g. as both action and result):
 				// keep this citation's proof, point back at the printed exchange.
@@ -446,6 +454,7 @@ func renderFindingBlocks(b *strings.Builder, blocks []store.FindingBlock, detail
 			}
 			renderFlowRaw(b, bl.ReqRaw, bl.ResRaw)
 		} else if bl.Type == "image" {
+			b.WriteString(metaLine)
 			cap := bl.Caption
 			if cap == "" {
 				cap = "screenshot"

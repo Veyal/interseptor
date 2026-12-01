@@ -346,7 +346,7 @@ func buildMetaBand(items []string) string {
 		case "CVSS":
 			rows = append(rows, `<div class="m-row"><span class="m-k">CVSS vector</span><code class="m-vec">`+value+`</code></div>`)
 		case "Status":
-			badges = append(badges, `<span class="m-badge status st-`+slugify(value)+`"><span class="m-k">Status</span><span class="m-v">`+value+`</span></span>`)
+			badges = append(badges, `<span class="m-badge status st-`+slugify(value)+`"><span class="m-k">Status</span><span class="m-v">`+humanStatusLabel(value)+`</span></span>`)
 		case "Confidence", "CWE", "Environment", "Impact verification", "Autopilot confidence",
 			"action evidence", "result evidence", "control evidence":
 			badges = append(badges, metaBadge(label, value))
@@ -497,6 +497,20 @@ func sevLabel(slug string) string {
 		return "Low"
 	default:
 		return "Info"
+	}
+}
+
+// humanStatusLabel turns internal snake_case finding statuses into readable HTML labels.
+func humanStatusLabel(s string) string {
+	switch strings.TrimSpace(s) {
+	case "needs_verification":
+		return "Needs verification"
+	case "wont_fix":
+		return "Won't fix"
+	case "false_positive":
+		return "False positive"
+	default:
+		return s
 	}
 }
 

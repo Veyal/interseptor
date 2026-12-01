@@ -129,3 +129,37 @@ func TestPrintCSSUsesA4WithPageNumbers(t *testing.T) {
 		}
 	}
 }
+
+func TestFlowEvidenceCaptionAppearsAfterOwnFlowHeader(t *testing.T) {
+	f := store.Finding{
+		ID:       1,
+		Severity: "High",
+		Status:   "verified",
+		Title:    "IDOR on orders",
+		Blocks: []store.FindingBlock{
+			{
+				Type: "flow", FlowID: 138, Method: "GET", Host: "api.example.com", Path: "/orders/5001", Status: 200,
+				ReqRaw: "GET /orders/5001 HTTP/1.1\r\nHost: api.example.com\r\n\r\n",
+				ResRaw: "HTTP/1.1 200 OK\r\n\r\n{\"id\":5001}",
+			},
+			{
+				Type: "flow", FlowID: 125, Role: "result", Source: "captured_flow", Proof: "Leaked order 5002.",
+				Method: "GET", Host: "api.example.com", Path: "/orders/5002", Status: 200,
+				ReqRaw: "GET /orders/5002 HTTP/1.1\r\nHost: api.example.com\r\n\r\n",
+				ResRaw: "HTTP/1.1 200 OK\r\n\r\n{\"id\":5002}",
+			},
+		},
+	}
+	out := Project([]store.Finding{f})
+	firstRes := strings.Index(out, "{\"id\":5001}")
+	hdr125 := strings.Index(out, "Flow #125")
+	ev125 := strings.Index(out, "_Evidence: role=result")
+	req125 := strings.Index(out, "GET /orders/5002 HTTP/1.1")
+	if firstRes < 0 || hdr125 < 0 || ev125 < 0 || req125 < 0 {
+		t.Fatalf("missing expected segments in report:\n%s", out)
+	}
+	if !(firstRes < hdr125 && hdr125 < ev125 && ev125 < req125) {
+		t.Fatalf("expected Flow #125 header (%d) before _Evidence (%d) and raw request (%d), after flow #138 (%d):\n%s",
+			hdr125, ev125, req125, firstRes, out)
+	}
+}
