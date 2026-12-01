@@ -209,6 +209,7 @@ func TestConcurrentAutoBypassDoesNotLoseHosts(t *testing.T) {
 	srv.OnBypassAdded = func(list []string) {
 		// Re-entering the update mutex proves callbacks run outside it.
 		srv.bypassMu.Lock()
+		//lint:ignore SA2001 the lock is taken only to prove the callback runs outside it
 		srv.bypassMu.Unlock()
 		addedMu.Lock()
 		added = append(added, append([]string(nil), list...))

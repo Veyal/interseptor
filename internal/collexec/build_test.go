@@ -351,15 +351,15 @@ func TestChainFromItemsAndLoad(t *testing.T) {
 }
 
 func TestStepMisuse(t *testing.T) {
-	if _, err := (&Pipeline{}).Step(nil, StepInput{}); err == nil {
+	if _, err := (&Pipeline{}).Step(context.Background(), StepInput{}); err == nil {
 		t.Fatal("expected error")
 	}
 	e := newEnv(t)
-	if _, err := e.pipe.Step(nil, StepInput{}); err == nil {
+	if _, err := e.pipe.Step(context.Background(), StepInput{}); err == nil {
 		t.Fatal("expected error for no item")
 	}
 	bare := &Pipeline{Sender: e.snd}
-	if _, err := bare.Step(nil, StepInput{Chain: chainOf(store.Item{})}); err == nil {
+	if _, err := bare.Step(context.Background(), StepInput{Chain: chainOf(store.Item{})}); err == nil {
 		t.Fatal("expected not-initialised error")
 	}
 }

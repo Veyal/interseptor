@@ -38,9 +38,6 @@ func TestIPAllowlistCRUDAndMatch(t *testing.T) {
 	if err := s.DeleteIPAllowlist(e.ID); err != nil {
 		t.Fatal(err)
 	}
-	if s.AllowlistMatch("100.65.105.2") && !s.AllowlistMatch("100.100.1.1") {
-		// 100.65 still in /10
-	}
 	if !s.AllowlistMatch("100.65.105.2") {
 		t.Fatal("still in tailscale cidr")
 	}

@@ -5,6 +5,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"compress/gzip"
+	"context"
 	"os"
 	"path/filepath"
 	"sync/atomic"
@@ -386,7 +387,7 @@ func TestScaffoldAndExportDeterminism(t *testing.T) {
 	if _, err := dstMgr.TrustAndEnable("header-helper", true); err != nil {
 		t.Fatal(err)
 	}
-	res, err := dstMgr.RunAction(nil, "header-helper", "inspect", map[string]any{"target": "https://example.com"})
+	res, err := dstMgr.RunAction(context.Background(), "header-helper", "inspect", map[string]any{"target": "https://example.com"})
 	if err != nil {
 		t.Fatalf("RunAction on scaffolded ability: %v", err)
 	}

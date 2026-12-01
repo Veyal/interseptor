@@ -59,14 +59,14 @@ func TestRunCookiesFollowPersistPolicy(t *testing.T) {
 			}
 			// Same live backend: discard must also have reverted the in-memory jar.
 			x.add("me", "GET", "/me", nil)
-			rep, _ = New(b, x.st).Run(context.Background(), Options{CollectionUID: x.coll.UID, EnvUID: x.env.UID, ItemUIDs: []string{x.lastItem(t, "me")}})
+			_, _ = New(b, x.st).Run(context.Background(), Options{CollectionUID: x.coll.UID, EnvUID: x.env.UID, ItemUIDs: []string{x.lastItem(t, "me")}})
 			gotCookie := meOK.Load() == 1
 			if gotCookie != wantStored {
 				t.Fatalf("mode %s: /me authenticated = %v", mode, gotCookie)
 			}
 			// A new backend (restart) hydrates from the store.
 			meOK.Store(0)
-			rep, _ = New(x.freshBackend(), x.st).Run(context.Background(), Options{CollectionUID: x.coll.UID, EnvUID: x.env.UID, ItemUIDs: []string{x.lastItem(t, "me")}})
+			_, _ = New(x.freshBackend(), x.st).Run(context.Background(), Options{CollectionUID: x.coll.UID, EnvUID: x.env.UID, ItemUIDs: []string{x.lastItem(t, "me")}})
 			if (meOK.Load() == 1) != wantStored {
 				t.Fatalf("mode %s after restart: /me authenticated = %v", mode, meOK.Load() == 1)
 			}

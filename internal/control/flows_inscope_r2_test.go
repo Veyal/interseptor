@@ -199,7 +199,9 @@ func TestHasInScopeTrafficMemoFollowsChanges(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !h.hasInScopeTraffic() || !h.hasInScopeTraffic() {
+	// Asked twice on purpose: the first call scans, the second answers from the memo.
+	scanned, memoised := h.hasInScopeTraffic(), h.hasInScopeTraffic()
+	if !scanned || !memoised {
 		t.Fatal("new in-scope flow not seen")
 	}
 	// Deleting the remembered flow must not leave a stale "yes".
