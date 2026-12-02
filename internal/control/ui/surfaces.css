@@ -102,7 +102,7 @@
 .set-sec .settings-section-heading { animation: none; }
 .uisw.on .uisw-led { animation: none; }
 .col-picker{min-width:0;max-width:calc(100vw - 16px);overflow:auto;overscroll-behavior:contain}
-.field textarea{background:var(--bg3);border:1px solid var(--line);border-radius:var(--r-md);padding:9px 11px;font-size:var(--fs-sm);line-height:var(--lh-normal);min-width:0}
+.field textarea{background:var(--bg3);border:1px solid var(--control-line);border-radius:var(--r-md);padding:9px 11px;font-size:var(--fs-sm);line-height:var(--lh-normal);min-width:0}
 
 .ui-select-menu-fixed {
   max-width: min(420px, calc(100vw - 16px));
@@ -231,18 +231,19 @@ details[open]>:not(summary){animation:surface-enter var(--motion-fast) var(--mot
 .cmdk-shell .modal-shell-head{display:flex;align-items:center;justify-content:space-between}
 .cmdk-close{margin-left:auto;flex:none}
 .cmdk-input{width:100%;box-sizing:border-box;padding:var(--sp-3) var(--sp-4);border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--fg);font-size:var(--fs-xl)}
-.cmdk-input:focus-visible{outline-offset:-3px}
+.cmdk-input:focus-visible{outline:none;box-shadow:inset 0 -2px 0 var(--focus-ring)}
+:root[data-theme="hc"] .cmdk-input:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--focus-ring)}
 .cmdk-list{max-height:52vh;overflow:auto;overscroll-behavior:contain;padding:var(--sp-1)}
 .cmdk-row{display:flex;justify-content:space-between;gap:var(--sp-3);padding:var(--sp-2) var(--sp-3);border-radius:var(--r-lg);cursor:pointer}
 .cmdk-row[aria-selected="true"]{background:var(--accentSolid);color:var(--onAccent)}
 .cmdk-foot{display:flex;flex-wrap:wrap;gap:var(--sp-3);padding:var(--sp-2) var(--sp-3);border-top:1px solid var(--line);color:var(--fg3);font-size:var(--fs-xs)}
 .cmdk-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cmdk-sub{opacity:.55;font-size:var(--fs-xs);flex:none}
+.cmdk-sub{opacity:1;color:var(--fg3);font-size:var(--fs-xs);flex:none}
 .cmdk-empty{padding:var(--sp-4);text-align:center;color:var(--fg3);font-size:var(--fs-sm)}
 .cmdk-hint{padding:var(--sp-1) var(--sp-4) 0;color:var(--fg3);font-size:var(--fs-xs);min-height:var(--sp-4)}
 .cmdk-hint:empty{display:none}
 .cmdk-group{padding:var(--sp-2) var(--sp-3) var(--sp-1);color:var(--fg3);font-size:var(--fs-xs);font-weight:700;letter-spacing:.7px;text-transform:uppercase}
-.cmdk-row[aria-selected="true"] .cmdk-sub{opacity:.9}
+.cmdk-row[aria-selected="true"] .cmdk-sub{color:inherit;opacity:.92}
 .cmdk-foot kbd,.chord-hint kbd{padding:0 var(--sp-1);border:1px solid var(--kbd-border);border-radius:var(--r-sm);background:var(--kbd-bg);color:var(--kbd-fg);font-family:var(--ui);font-size:var(--fs-xs)}
 .cmdk-modes{margin-left:auto}
 .cmdk-modes kbd{margin:0 2px 0 var(--sp-2)}

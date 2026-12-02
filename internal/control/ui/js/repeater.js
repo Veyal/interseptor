@@ -202,7 +202,7 @@ export function wireRepeaterExtras(deps) {
      Copy as PNG, Intruder, + Finding and Copy cURL leave the row and become
      menu rows; their elements stay in the DOM (#repFolded) with their ids and
      handlers, so every existing click path and contract test still resolves. */
-  const attach = button(doc, { id: 'repAttach', icon: 'attach', text: 'Attach as evidence', cls: 'btn xs btn-primary' });
+  const attach = button(doc, { id: 'repAttach', icon: 'attach', text: 'Attach as evidence', cls: 'btn xs' });
   const proof = button(doc, { id: 'repProof', icon: 'status-done', text: 'Save as proof' });
   const diff = button(doc, { id: 'repDiffBtn', icon: 'diff', text: 'Diff vs previous' });
   const copy = button(doc, { id: 'repCopyAs', icon: 'copy', text: 'Copy as', label: 'Copy the sent request in another format' });

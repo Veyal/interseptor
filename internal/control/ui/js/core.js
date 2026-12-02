@@ -2981,7 +2981,10 @@ export function renderMD(src){
     const items=list.trim().split(/\r?\n/).map(l=>{
       const t=l.match(/^[-*] \[([ xX])\] (.*)$/);
       const done=t&&t[1]!==' ';
-      return '<li class="md-task'+(done?' done':'')+'"><input type="checkbox" disabled'+(done?' checked':'')+'> '+((t&&t[2])||l)+'</li>';
+      const body=(t&&t[2])||l;
+      const clean=body.replace(/<[^>]+>/g,'').replace(/\*\*([^*]+)\*\*/g,'$1').replace(/`([^`]+)`/g,'$1').trim();
+      const aria=attr(clean?'Task: '+clean:'Task item');
+      return '<li class="md-task'+(done?' done':'')+'"><input type="checkbox" disabled aria-label="'+aria+'"'+(done?' checked':'')+'> '+body+'</li>';
     });
     return '\n<ul class="md-tasks">'+items.join('')+'</ul>';
   });
