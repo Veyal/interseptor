@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [2.28.0] - 2026-12-02
+
+> Minor release: introduce the daily pentester speed pack, inline quick-decode,
+> verbatim Repeater header sends, live HTTPS CA trust verification, Redesigned
+> Settings workspace, security hardening across cross-site guards, Render CSP,
+> private permissions, header caps, exposure warnings, and worker-isolated
+> search scripts, plus MCP annotations/notices and end-to-end UI/UX polish.
+
 ### Added
 
 - **Daily pentester speed pack.** Findings editing is enabled by default with an inline agent-only lock; Proxy History supports persistent six-color flow highlights with bulk actions, filters, SSE updates, MCP, and Ability hooks; Repeater exposes per-tab identity/replay options, arbitrary pinned-response diffs, and guarded GET↔POST conversion.
