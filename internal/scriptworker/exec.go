@@ -201,7 +201,7 @@ loop:
 			kill("canceled", "script canceled")
 			break loop
 		case <-tick.C:
-			if rss := processRSS(cmd.Process.Pid); rss > maxRSS {
+			if rss := ProcessRSS(cmd.Process.Pid); rss > maxRSS {
 				kill(KindMemory, fmt.Sprintf("script worker exceeded the memory limit (%d MiB) and was killed", maxRSS>>20))
 				break loop
 			}

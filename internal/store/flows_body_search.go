@@ -26,9 +26,9 @@ const maxFlowBodyScanFlows = 8000
 // when the window follows the id order (0 otherwise): rows past it were not
 // searched, so the caller pages on from there (FlowFilter.ScanBoundID).
 func (s *Store) FlowIDsBodySearch(f FlowFilter, maxScan int) (ids []int64, note string, bound int64, err error) {
-	positive, excluded := SplitNegativeSearch(f.Search)
-	term := strings.ToLower(strings.TrimSpace(positive))
-	if term == "" {
+	rawPos, excluded := SplitSearchTerms(f.Search)
+	terms := normalizePositiveSearchTerms(rawPos)
+	if len(terms) == 0 {
 		// Body scope matches bodies only: an exclusion with no term to include has
 		// no candidates, and an id is not a body match. An anywhere search over
 		// exclusions alone is handled by AnywhereSearchFilter instead.
@@ -39,8 +39,8 @@ func (s *Store) FlowIDsBodySearch(f FlowFilter, maxScan int) (ids []int64, note 
 	// Body scope excludes on body text only (the scan below), not on stored
 	// fields, and carries no text predicate of its own.
 	base.NotTerms = nil
-	base.AnyText, base.AnyTextIDs = "", nil
-	ids, capped, bound, err := s.flowIDsBodyScan(base, term, excluded, maxScan, false)
+	base.AnyText, base.AnyTextIDs, base.AnyTextTerms, base.AnyTextTermIDs = "", nil, nil, nil
+	_, ids, capped, bound, err := s.flowIDsBodyScanTerms(base, terms, excluded, maxScan, false)
 	if err != nil || !capped {
 		return ids, "", 0, err
 	}
@@ -53,40 +53,61 @@ func (s *Store) FlowIDsBodySearch(f FlowFilter, maxScan int) (ids []int64, note 
 // are read only for flows those fields do not already match, newest first (or from
 // the page cursor when sorted by id), up to maxScan flows. "-term" tokens in the
 // search become exclusions of those same stored fields, so a term list can be
-// narrowed ("-.jpg -analytics") without reading any body. The returned filter has
-// Search cleared and carries AnyText/AnyTextIDs and NotTerms; note is non-empty
-// when the body scan reached its bound. When that window follows the id order,
-// ScanBoundID stops the page at the last scanned flow, so an older metadata match
-// cannot be listed ahead of body matches that were never read; the next page
-// continues from there.
+// narrowed ("-.jpg -analytics") without reading any body. Multiple positive tokens
+// are ANDed across both stored fields and bodies. The returned filter has Search
+// cleared and carries AnyText/AnyTextIDs (or AnyTextTerms/AnyTextTermIDs) and
+// NotTerms; note is non-empty when the body scan reached its bound.
 func (s *Store) AnywhereSearchFilter(f FlowFilter, maxScan int) (FlowFilter, string, error) {
-	positive, excluded := SplitNegativeSearch(f.Search)
+	rawPos, excluded := SplitSearchTerms(f.Search)
 	out := f
 	out.Search = ""
 	out.NotTerms = append(append([]string(nil), f.NotTerms...), excluded...)
-	term := strings.ToLower(strings.TrimSpace(positive))
-	if term == "" {
+	terms := normalizePositiveSearchTerms(rawPos)
+	if len(terms) == 0 {
 		// Exclusion-only searches still filter every stored surface in SQL; there
 		// is nothing to look for in a body.
 		return out, "", nil
 	}
-	// An id lookup (#123, id:123) is exact, not a text search: keep the term so
-	// the list query resolves it as an id. Its exclusions still apply.
-	if _, ok := flowSearchAsID(positive, ""); ok {
-		out.Search = positive
+	// An id lookup (#123, id:123, or "ID: 2") is exact, not a text search: keep
+	// the term so the list query resolves it as an id. Its exclusions still apply.
+	joinedPositive := strings.Join(rawPos, " ")
+	if _, ok := flowSearchAsID(joinedPositive, ""); ok {
+		out.Search = joinedPositive
 		return out, "", nil
 	}
-	ids, capped, bound, err := s.flowIDsBodyScan(out, term, nil, maxScan, true)
+	termIDs, _, capped, bound, err := s.flowIDsBodyScanTerms(out, terms, nil, maxScan, true)
 	if err != nil {
 		return out, "", err
 	}
-	out.AnyText = term
-	out.AnyTextIDs = ids
+	if len(terms) == 1 {
+		out.AnyText = terms[0]
+		out.AnyTextIDs = termIDs[0]
+	} else {
+		out.AnyTextTerms = terms
+		out.AnyTextTermIDs = termIDs
+	}
 	if !capped {
 		return out, "", nil
 	}
 	out.ScanBoundID = bound
 	return out, fmt.Sprintf("Bodies were searched in %s %d filtered flows; URLs, headers, notes and tags were searched in all of History.", bodyScanWindowLabel(f), maxScanOrDefault(maxScan)), nil
+}
+
+func normalizePositiveSearchTerms(raw []string) []string {
+	out := make([]string, 0, len(raw))
+	seen := make(map[string]struct{}, len(raw))
+	for _, s := range raw {
+		t := strings.ToLower(strings.TrimSpace(s))
+		if t == "" {
+			continue
+		}
+		if _, dup := seen[t]; dup {
+			continue
+		}
+		seen[t] = struct{}{}
+		out = append(out, t)
+	}
+	return out
 }
 
 func maxScanOrDefault(maxScan int) int {
@@ -114,25 +135,33 @@ func bodyScanFollowsCursor(f FlowFilter) bool {
 	return key == "id"
 }
 
-// flowIDsBodyScan reads the bodies of at most maxScan filtered flows and returns the
-// ids whose request or response body contains term (already lower-cased) and none of
-// the excluded terms. With skipText, rows the AnyText SQL predicate already matches
-// are not re-read for the positive term, but they are still read when exclusions
-// apply because only the body can drop them; the Go metadata check catches matches
-// SQLite's ASCII-only lower() cannot fold.
-func (s *Store) flowIDsBodyScan(f FlowFilter, term string, excluded []string, maxScan int, skipText bool) ([]int64, bool, int64, error) {
-	if term == "" {
-		return nil, false, 0, nil
+// flowIDsBodyScanTerms reads the bodies of at most maxScan filtered flows. When
+// skipText is false (body scope), it returns flow ids whose bodies contain every
+// term in terms and none of excluded. When skipText is true (anywhere scope), it
+// skips flows already matching every term in SQL metadata and returns, per term,
+// the flow ids matched via bodies or Unicode metadata folding.
+func (s *Store) flowIDsBodyScanTerms(f FlowFilter, terms, excluded []string, maxScan int, skipText bool) (termIDs [][]int64, bodyAllIDs []int64, capped bool, bound int64, err error) {
+	if len(terms) == 0 {
+		return nil, nil, false, 0, nil
 	}
+	termIDs = make([][]int64, len(terms))
 	maxScan = maxScanOrDefault(maxScan)
 	base := f
-	base.AnyText, base.AnyTextIDs, base.ScanBoundID = "", nil, 0
+	base.AnyText, base.AnyTextIDs, base.AnyTextTerms, base.AnyTextTermIDs, base.ScanBoundID = "", nil, nil, nil, 0
 	where, filterArgs := buildFlowFilterWhere(base)
 	args := append([]any(nil), filterArgs...)
 	if skipText {
-		pred, predArgs := anyTextPredicate(term, nil)
-		where = append(where, "NOT "+pred)
-		args = append(args, predArgs...)
+		sqlAll := make([]string, 0, len(terms))
+		for _, term := range terms {
+			pred, predArgs := anyTextPredicate(term, nil)
+			sqlAll = append(sqlAll, pred)
+			args = append(args, predArgs...)
+		}
+		if len(sqlAll) == 1 {
+			where = append(where, "NOT "+sqlAll[0])
+		} else {
+			where = append(where, "NOT ("+strings.Join(sqlAll, " AND ")+")")
+		}
 	}
 	order := " ORDER BY id DESC"
 	if bodyScanFollowsCursor(f) {
@@ -146,8 +175,18 @@ func (s *Store) flowIDsBodyScan(f FlowFilter, term string, excluded []string, ma
 	// ASCII under Go's strings.ToLower, so pure-ASCII queries without 'i' or 'k'
 	// are already answered exhaustively by SQLite's ASCII lower() above and need
 	// neither the 8 metadata columns nor Go-side lowercasing.
-	termHigh := hasHighByteString(term)
-	needMetaCheck := skipText && (termHigh || strings.ContainsAny(term, "ik"))
+	anyTermHigh := false
+	needMetaCheck := false
+	if skipText {
+		for _, term := range terms {
+			if hasHighByteString(term) {
+				anyTermHigh = true
+				needMetaCheck = true
+			} else if strings.ContainsAny(term, "ik") {
+				needMetaCheck = true
+			}
+		}
+	}
 	selectCols := `id, req_headers, res_headers, req_body_hash, res_body_hash`
 	if needMetaCheck {
 		selectCols = `id, scheme, host, path, method, mime, client_addr, error, note,
@@ -162,17 +201,16 @@ func (s *Store) flowIDsBodyScan(f FlowFilter, term string, excluded []string, ma
 
 	rows, err := s.db.Query(q, args...)
 	if err != nil {
-		return nil, false, 0, err
+		return nil, nil, false, 0, err
 	}
 	defer rows.Close()
 
 	type bodyRef struct{ hash, enc string }
 	type candidate struct {
-		id      int64
-		refs    [2]bodyRef
-		textHit bool // matched a stored field, so the body only matters for exclusions
+		id       int64
+		refs     [2]bodyRef
+		textHits []bool
 	}
-	var ids []int64
 	var candidates []candidate
 	unique := map[bodyRef]int{} // body -> index into keys
 	var keys []bodyRef
@@ -188,13 +226,19 @@ func (s *Store) flowIDsBodyScan(f FlowFilter, term string, excluded []string, ma
 			err = rows.Scan(&id, &reqHeaders, &resHeaders, &reqH, &resH)
 		}
 		if err != nil {
-			return nil, false, 0, err
+			return nil, nil, false, 0, err
 		}
 		lastID = id
 		c := candidate{id: id}
-		if needMetaCheck && (termHigh || anyStringHasHighByte(scheme.String, host.String, path.String, method.String, mime.String, clientAddr.String, flowErr.String, note.String, reqHeaders.String, resHeaders.String)) {
-			if anyFieldContains(term, scheme.String+"://"+host.String+path.String, method.String, mime.String, clientAddr.String, flowErr.String, note.String, reqHeaders.String, resHeaders.String) {
-				c.textHit = true
+		if needMetaCheck && (anyTermHigh || anyStringHasHighByte(scheme.String, host.String, path.String, method.String, mime.String, clientAddr.String, flowErr.String, note.String, reqHeaders.String, resHeaders.String)) {
+			url := scheme.String + "://" + host.String + path.String
+			for k, term := range terms {
+				if anyFieldContains(term, url, method.String, mime.String, clientAddr.String, flowErr.String, note.String, reqHeaders.String, resHeaders.String) {
+					if c.textHits == nil {
+						c.textHits = make([]bool, len(terms))
+					}
+					c.textHits[k] = true
+				}
 			}
 		}
 		for i, side := range [2][2]string{{reqH.String, reqHeaders.String}, {resH.String, resHeaders.String}} {
@@ -208,26 +252,35 @@ func (s *Store) flowIDsBodyScan(f FlowFilter, term string, excluded []string, ma
 				keys = append(keys, ref)
 			}
 		}
-		if c.refs[0].hash == "" && c.refs[1].hash == "" {
-			if c.textHit {
-				ids = append(ids, id)
+		allMetaHit := c.textHits != nil
+		if allMetaHit {
+			for _, hit := range c.textHits {
+				if !hit {
+					allMetaHit = false
+					break
+				}
 			}
-			continue
 		}
-		if c.textHit && len(excluded) == 0 {
-			ids = append(ids, id)
+		if (c.refs[0].hash == "" && c.refs[1].hash == "") || (allMetaHit && len(excluded) == 0) {
+			if c.textHits != nil {
+				for k, hit := range c.textHits {
+					if hit {
+						termIDs[k] = append(termIDs[k], id)
+					}
+				}
+			}
 			continue
 		}
 		candidates = append(candidates, c)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, false, 0, err
+		return nil, nil, false, 0, err
 	}
 	rows.Close()
 
-	needles := make([]string, 1+len(excluded))
-	needles[0] = term
-	copy(needles[1:], excluded)
+	needles := make([]string, len(terms)+len(excluded))
+	copy(needles, terms)
+	copy(needles[len(terms):], excluded)
 	stride := len(needles)
 	hits := make([]bool, len(keys)*stride)
 	matcher := prepareBodyMatcher(needles)
@@ -260,27 +313,52 @@ func (s *Store) flowIDsBodyScan(f FlowFilter, term string, excluded []string, ma
 	wg.Wait()
 
 	for _, c := range candidates {
-		matched, dropped := c.textHit, false
+		dropped := false
 		for _, ref := range c.refs {
 			if ref.hash == "" {
 				continue
 			}
 			baseIdx := unique[ref] * stride
-			matched = matched || hits[baseIdx]
-			for j := 1; j < stride; j++ {
-				dropped = dropped || hits[baseIdx+j]
+			for j := len(terms); j < stride; j++ {
+				if hits[baseIdx+j] {
+					dropped = true
+					break
+				}
+			}
+			if dropped {
+				break
 			}
 		}
-		if matched && !dropped {
-			ids = append(ids, c.id)
+		if dropped {
+			continue
+		}
+		matchedAll := true
+		for k := range terms {
+			hit := c.textHits != nil && c.textHits[k]
+			if !hit {
+				for _, ref := range c.refs {
+					if ref.hash != "" && hits[unique[ref]*stride+k] {
+						hit = true
+						break
+					}
+				}
+			}
+			if hit && skipText {
+				termIDs[k] = append(termIDs[k], c.id)
+			}
+			if !hit {
+				matchedAll = false
+			}
+		}
+		if !skipText && matchedAll {
+			bodyAllIDs = append(bodyAllIDs, c.id)
 		}
 	}
-	capped := scanned == maxScan
-	var bound int64
+	capped = scanned == maxScan
 	if capped && bodyScanFollowsCursor(f) {
 		bound = lastID
 	}
-	return ids, capped, bound, nil
+	return termIDs, bodyAllIDs, capped, bound, nil
 }
 
 // bodySearchWorkers bounds concurrent body-file reads during one History search.

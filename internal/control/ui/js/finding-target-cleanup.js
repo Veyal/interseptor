@@ -13,7 +13,7 @@ export function bindTargetCleanup(root, collect, apply) {
     try {
       const preview = await api('/api/finding-targets/preview', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ targets: original }) });
       if (owner !== epoch || !panel.isConnected) return;
-      const next = structuredClone(preview.targets);
+      const next = JSON.parse(JSON.stringify(preview.targets || []));
       panel.innerHTML = `<h4>Review target cleanup</h4><p class="hint">${preview.removed} duplicate${preview.removed === 1 ? '' : 's'} combined. Evidence links stay attached. Path templates need your selection.</p><ol>${next.map((t, i) => { const suggestion = preview.suggestions.find(s => s.index === i); return `<li><strong>${esc(t.url)}</strong><small>${esc([...(t.methods || []), t.role, t.variant].filter(Boolean).join(' · '))} · ${(t.flow_ids || []).length} flow links · ${(t.image_hashes || []).length} images</small>${suggestion ? `<button type="button" class="btn xs" data-template="${i}" aria-pressed="false" data-url="${escAttr(suggestion.template)}">Use ${esc(suggestion.template)}</button>` : ''}</li>`; }).join('')}</ol><div class="find-target-actions"><button type="button" class="btn accent" data-apply>Apply cleaned targets</button><button type="button" class="btn" data-cancel>Cancel</button></div>`;
       panel.querySelectorAll('[data-template]').forEach(toggle => { toggle.onclick = () => { const selected = toggle.getAttribute('aria-pressed') !== 'true'; toggle.setAttribute('aria-pressed', String(selected)); const i = Number(toggle.dataset.template); next[i].url = selected ? toggle.dataset.url : preview.targets[i].url; }; });
       panel.querySelector('[data-cancel]').onclick = () => { epoch++; panel.remove(); };

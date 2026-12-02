@@ -6,19 +6,12 @@ import (
 	"unicode"
 )
 
-// SplitNegativeSearch separates the excluded terms of a History search from the
-// terms that must match. A token starting with unquoted "-" excludes matching
-// flows; the other tokens are the positive query, rejoined with one space so
-// callers can keep treating it as a single search string. Double quotes group a
-// term that contains spaces or a leading literal dash ("-admin"), while a "-"
-// before an opening quote (-"image/png") excludes that phrase.
-//
-// Excluded terms are lower-cased and de-duplicated because every store-side
-// match is case-insensitive and runs against lower-cased fields. A lone "-" is
-// kept as text: it carries no term to exclude; empty exclusions such as -"   "
-// and whitespace-only quoted tokens are ignored.
-func SplitNegativeSearch(input string) (positive string, exclude []string) {
-	var keep []string
+// SplitSearchTerms separates positive search tokens from excluded "-term" tokens
+// while preserving each positive token (including quoted phrases) separately so
+// callers can AND multiple words across surfaces. Double quotes group a term that
+// contains spaces or a leading literal dash ("-admin"), while a "-" before an
+// opening quote (-"image/png") excludes that phrase.
+func SplitSearchTerms(input string) (positive []string, exclude []string) {
 	for _, tok := range searchTokens(input) {
 		term, isExcl := excludedToken(tok)
 		if isExcl {
@@ -30,8 +23,16 @@ func SplitNegativeSearch(input string) (positive string, exclude []string) {
 		if strings.TrimSpace(tok.text) == "" {
 			continue
 		}
-		keep = append(keep, tok.text)
+		positive = append(positive, tok.text)
 	}
+	return positive, exclude
+}
+
+// SplitNegativeSearch separates the excluded terms of a History search from the
+// terms that must match, rejoining positive tokens with one space for callers
+// that treat the positive part as a single string.
+func SplitNegativeSearch(input string) (positive string, exclude []string) {
+	keep, exclude := SplitSearchTerms(input)
 	return strings.Join(keep, " "), exclude
 }
 

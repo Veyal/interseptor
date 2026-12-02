@@ -17,6 +17,9 @@ type readinessCheck struct {
 	OK     bool   `json:"ok"`
 	Detail string `json:"detail"`
 	Fix    string `json:"fix,omitempty"`
+	// Addrs names the listeners a check is about (today only proxy_exposure uses
+	// it), so the UI can say which address is reachable instead of guessing.
+	Addrs []string `json:"addrs,omitempty"`
 }
 
 // readinessReport is the structured pre-flight result for MCP and UI.
@@ -51,12 +54,19 @@ func (h *authzAPI) buildReadiness() readinessReport {
 	add("proxy", proxyAddr != "", proxyDetail, "start Interseptor or check bind address in Settings")
 	// Auth on without a password (a restored backup never carries it) fails
 	// closed: every client gets 407 until the password is entered again.
-	if on, _, _ := h.st.GetSetting(proxyAuthEnabledKey); on == "1" {
-		if pw, _, _ := h.st.GetSetting(proxyAuthPasswordKey); pw == "" {
+	authOn, _, _ := h.st.GetSetting(proxyAuthEnabledKey)
+	authPassword, _, _ := h.st.GetSetting(proxyAuthPasswordKey)
+	if authOn == "1" {
+		if authPassword == "" {
 			add("proxy_auth", false, "proxy authentication is on but has no password (not included in the backup): every client gets 407",
 				"re-enter the password in Settings → Proxy authentication")
 		}
 	}
+	// Advisory, not a blocker: a listener beyond loopback with proxy
+	// authentication off lets anyone who can reach it relay through this machine, but
+	// phone testing on a LAN is a legitimate setup, so Ready stays untouched.
+	// Appended directly to Checks because add() would also fill Blockers.
+	rep.Checks = append(rep.Checks, assessProxyExposure(h.currentProxyAddrs(), authOn == "1").readinessRow())
 
 	includes := 0
 	if rules, err := h.st.ListScopeRules(); err == nil {

@@ -661,18 +661,36 @@ function removeHeldRow(side,id){
   setListboxSelection($$('#heldList .icpt-item'),heldSelectionPredicate);
   syncInterceptBanner();
 }
+async function confirmReleaseBeforeDisable(enabled,queue,side,kindLabel){
+  if(!enabled)return 0;
+  const held=(queue||[]).filter(item=>!dropMarks.has(heldKey(side,item.id))).length;
+  if(!held)return 0;
+  const noun=held===1?kindLabel:kindLabel+'s';
+  const ok=await uiConfirm(`Turn off ${kindLabel} interception?`,`${held} held ${noun} will be forwarded immediately.`,'Forward all & turn off','btn danger');
+  return ok?held:-1;
+}
 export async function toggleResponseIntercept(){
   // Turning response interception off releases every held response: a drop
   // still in its Undo window is committed first so it never reaches the client.
-  try{if(state.intercept.responseEnabled)await commitPendingDrops('resp');
-    await applyInterceptMutation(()=>api('/api/intercept/response/toggle',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({enabled:!state.intercept.responseEnabled})}));}catch(e){toast(e.message);}
+  try{
+    const held=await confirmReleaseBeforeDisable(state.intercept.responseEnabled,state.intercept.responseQueue,'resp','response');
+    if(held<0)return;
+    if(state.intercept.responseEnabled)await commitPendingDrops('resp');
+    await applyInterceptMutation(()=>api('/api/intercept/response/toggle',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({enabled:!state.intercept.responseEnabled})}));
+    if(held>0)toast(`Response interception off — forwarded ${held} held response${held===1?'':'s'}`);
+  }catch(e){toast(e.message);}
 }
 $('#respInterceptToggle').onclick=toggleResponseIntercept;
 export async function toggleIntercept(){
   // Turning intercept off forwards everything held: commit the pending drops
   // first so a request the operator dropped is never sent upstream.
-  try{if(state.intercept.enabled)await commitPendingDrops('req');
-    await applyInterceptMutation(()=>api('/api/intercept/toggle',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({enabled:!state.intercept.enabled})}));}catch(e){toast(e.message);}
+  try{
+    const held=await confirmReleaseBeforeDisable(state.intercept.enabled,state.intercept.queue,'req','request');
+    if(held<0)return;
+    if(state.intercept.enabled)await commitPendingDrops('req');
+    await applyInterceptMutation(()=>api('/api/intercept/toggle',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({enabled:!state.intercept.enabled})}));
+    if(held>0)toast(`Request interception off — forwarded ${held} held request${held===1?'':'s'}`);
+  }catch(e){toast(e.message);}
 }
 $('#interceptToggle').onclick=toggleIntercept;
 // Arrow/Home/End over the hold queue. wireListbox binds traversal to the rows of

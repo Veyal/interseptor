@@ -135,3 +135,24 @@ func TestMCPDescriptorAdvertisesProfiles(t *testing.T) {
 		t.Errorf("profileNote does not explain how to select a profile: %q", note)
 	}
 }
+
+func TestMCPDescriptorIncludesAuthHeadersWhenKeysExist(t *testing.T) {
+	noKeys := mcpDescriptorForRequestWithAuth("127.0.0.1:9966", false)
+	httpNoKeys := noKeys["clientConfig"].(map[string]any)["mcpServers"].(map[string]any)["interseptor"].(map[string]any)
+	if _, ok := httpNoKeys["headers"]; ok {
+		t.Fatalf("unexpected headers without API keys: %#v", httpNoKeys)
+	}
+	stdioNoKeys := noKeys["stdioClientConfig"].(map[string]any)["mcpServers"].(map[string]any)["interseptor"].(map[string]any)["env"].(map[string]string)
+	_ = stdioNoKeys
+
+	withKeys := mcpDescriptorForRequestWithAuth("127.0.0.1:9966", true)
+	httpWithKeys := withKeys["clientConfig"].(map[string]any)["mcpServers"].(map[string]any)["interseptor"].(map[string]any)
+	hdrs, ok := httpWithKeys["headers"].(map[string]string)
+	if !ok || hdrs["Authorization"] != "Bearer <YOUR_API_KEY>" {
+		t.Fatalf("clientConfig headers = %#v, want Bearer placeholder", httpWithKeys["headers"])
+	}
+	envWithKeys := withKeys["stdioClientConfig"].(map[string]any)["mcpServers"].(map[string]any)["interseptor"].(map[string]any)["env"].(map[string]string)
+	if envWithKeys["INTERSEPTOR_MCP_API_KEY"] != "<YOUR_API_KEY>" {
+		t.Fatalf("stdioClientConfig env = %#v, want INTERSEPTOR_MCP_API_KEY placeholder", envWithKeys)
+	}
+}

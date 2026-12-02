@@ -275,6 +275,8 @@ func TestResolveLauncherAddr(t *testing.T) {
 		{"non-loopback allowed explicitly", "0.0.0.0:9965", "1", "0.0.0.0:9965"},
 		{"non-loopback blocked falls back to default", "0.0.0.0:9965", "0", defaultLauncherAddr},
 		{"non-loopback blocked (false)", "10.0.0.5:9965", "false", defaultLauncherAddr},
+		{"bare port blocked: it listens on all interfaces", ":9965", "0", defaultLauncherAddr},
+		{"bare port allowed by default (unset)", ":9965", "", ":9965"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

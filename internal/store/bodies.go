@@ -170,7 +170,7 @@ func (w *BodyWriter) commit(tmpName, sum string) error {
 	if info, err := os.Stat(dst); err == nil && info.Size() == w.n {
 		return nil // identical body already stored; the caller removes the temp
 	}
-	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
 		return err
 	}
 	if err := os.Rename(tmpName, dst); err != nil {

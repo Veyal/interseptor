@@ -2854,8 +2854,8 @@ export function clearFilter(key){
 }
 export function clearAllFilters(){
   state.filters={scheme:'',search:'',searchScope:'anywhere',method:'',status:'',host:'',tag:'',color:'',exclude:[]};
-  state.notesOnly=false;state.showManual=true;state.showAI=true;state.showCollection=true;state.inScopeOnly=false;state.hideTlsFailed=false;state.hideBrowserNoise=false;
-  try{localStorage.setItem(HIDE_TLS_KEY,'0');localStorage.setItem(HIDE_NOISE_KEY,'0');}catch(e){}
+  state.notesOnly=false;state.showManual=true;state.showAI=true;state.showCollection=true;state.inScopeOnly=false;state.hideBrowserNoise=false;
+  try{localStorage.setItem(HIDE_NOISE_KEY,'0');}catch(e){}
   syncSourceFilters();syncHideTlsFilter();syncHideNoiseFilter();
   {const nf=$('#notesFilter');if(nf){nf.classList.remove('on');nf.setAttribute('aria-pressed','false');}}
   syncScopeToggle(false);
@@ -2941,15 +2941,16 @@ export function renderChips(){
   const searchTerms=f.searchScope==='script'?{positive:String(f.search||'').trim(),exclude:[]}:splitSearchTerms(f.search);
   add('search',{body:'body',id:'id',script:'saved search'}[f.searchScope]||'search',searchTerms.positive);
   searchTerms.exclude.forEach((term,i)=>{items.push(`<span class="chip not"><span>excluding <b>${esc(term)}</b></span><button type="button" class="x" data-exterm="${i}" title="Remove exclusion" aria-label="Stop excluding ${escAttr(term)}">${icon('close')}</button></span>`);});
-  if(state.hideTlsFailed)items.push(`<span class="chip"><span>hiding <b>TLS</b> failures</span><button type="button" class="x" id="chipHideTlsClear" title="Show TLS failures" aria-label="Show TLS failures">${icon('close')}</button></span>`);
   (f.exclude||[]).forEach((e,i)=>{items.push(`<span class="chip not"><span>${esc(e.field)} ≠ <b>${esc(e.value)}</b></span><button type="button" class="x" data-ex="${i}" title="Remove exclusion" aria-label="Remove ${escAttr(e.field)} exclusion">${icon('close')}</button></span>`);});
   // Source, notes and scope toggles live elsewhere (toolbar chip, Filters popover),
   // so an active one also shows here as a removable chip: removal clicks the toggle.
   [[state.inScopeOnly,'#scopeToggle','in scope only'],[state.hideBrowserNoise,'#hideNoiseFilter','hiding browser noise'],[state.notesOnly,'#notesFilter','with notes'],[!state.showManual,'#manualFilter','hiding manual'],[!state.showAI,'#aiFilter','hiding external agent'],[!state.showCollection,'#histCollFilter','hiding collections']].forEach(([on,sel,label])=>{
     if(on)items.push(`<span class="chip"><span><b>${esc(label)}</b></span><button type="button" class="x" data-toggle="${sel}" title="Remove filter" aria-label="Remove ${escAttr(label)} filter">${icon('close')}</button></span>`);
   });
+  const clearableCount=items.length;
+  if(state.hideTlsFailed)items.push(`<span class="chip"><span>hiding <b>TLS</b> failures</span><button type="button" class="x" id="chipHideTlsClear" title="Show TLS failures" aria-label="Show TLS failures">${icon('close')}</button></span>`);
   const hasFilters=items.length>0;
-  if(hasFilters)items.push(`<button class="chip-clear" id="chipsClear" title="Remove all filters">Clear all ${icon('close')}</button>`);
+  if(clearableCount>0)items.push(`<button class="chip-clear" id="chipsClear" title="Remove all filters">Clear all ${icon('close')}</button>`);
   const nextHTML=items.join('');
   syncFiltersButton();
   if(box._chipsHTML===nextHTML)return;
@@ -4093,6 +4094,19 @@ function scopeIntoFilters() {
   // leaves it byte-identical (GET -> POST with no chips on screen) still moves the
   // count, so the selects are watched directly too.
   for (const id of ['fMethod', 'fStatus', 'fSearchScope']) $('#' + id)?.addEventListener('change', () => { if (phoneLayoutOn()) syncPhoneFiltersBtn(); });
+  const insp = $('#inspect');
+  $('#inspectMobileBar')?.querySelectorAll('[data-inspect-side]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const side = b.dataset.inspectSide === 'res' ? 'res' : 'req';
+      if (insp) insp.dataset.mobileSide = side;
+      $('#inspectMobileBar')?.querySelectorAll('[data-inspect-side]').forEach((x) => {
+        const on = x.dataset.inspectSide === side;
+        x.classList.toggle('on', on);
+        x.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    });
+  });
+  $('#inspectMobileClose')?.addEventListener('click', () => { closeInspector(); $('#rows')?.focus?.(); });
   ensurePhoneFiltersBtn();
   scopeIntoFilters();
   applyPhoneFilterLayout();

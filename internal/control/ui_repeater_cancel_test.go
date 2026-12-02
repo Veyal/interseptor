@@ -67,3 +67,56 @@ if(repCancelSend())throw Error('idle tab has nothing to cancel');
 		t.Fatalf("Repeater cancel behavior: %v\n%s", err, out)
 	}
 }
+
+func TestUIRepeaterSendMarksInvalidURLAndFocuses(t *testing.T) {
+	source := readUIAsset(t, "js/tools.js")
+	optionsModel := readUIAsset(t, "js/repeater-options-model.js")
+	script := repeaterRenderJS(t, optionsModel, "export function defaultRepeaterOptions()") +
+		repeaterRenderJS(t, optionsModel, "function clampInt(raw, fallback, min, max)") +
+		repeaterRenderJS(t, optionsModel, "export function normalizeRepeaterOptions(raw)") +
+		repeaterRenderJS(t, optionsModel, "export function repeaterSendOptionsPayload(raw, base = {})") +
+		repeaterRenderJS(t, source, "export async function repSend()") + `
+const urlNode = {
+  attrs: {},
+  setAttribute(k, v) { this.attrs[k] = String(v); },
+  removeAttribute(k) { delete this.attrs[k]; },
+  focus() { globalThis.document.activeElement = this; },
+};
+const stub = () => ({ value: '', textContent: '', innerHTML: '', style: {}, setAttribute(){}, removeAttribute(){}, focus(){} });
+const nodes = { '#repUrl': urlNode };
+globalThis.document = { activeElement: null };
+const $ = s => nodes[s] || (nodes[s] = stub());
+let active = { method: 'GET', url: '', headers: '', body: '', reqView: 'raw' };
+let toasts = [], calls = 0;
+const repCur = () => active, repSaveEditor = () => {}, repRefreshHL = () => {}, syncRepActions = () => {}, repSyncResView = () => {};
+const compactBody = s => s, repBodyForDisplay = s => s, setRepSendState = () => {}, statusColor = () => '', repStatusLine = () => '';
+const api = async () => { calls++; return { id: 1, status: 200 }; };
+const toast = (m, sev) => toasts.push({ m, sev });
+const repPersist = () => {}, renderRepResponse = async () => {}, repRecordHistory = async () => {}, resetRepSend = () => {}, refreshRepHistory = () => {}, friendlySendError = s => s;
+const animateOnce = async () => {}, MOTION = {}, repExtras = null;
+let repResponseEpoch = 0;
+
+await repSend();
+if (calls !== 0 || urlNode.attrs['aria-invalid'] !== 'true' || globalThis.document.activeElement !== urlNode) {
+  throw new Error('empty URL must mark aria-invalid, focus #repUrl, and avoid api call');
+}
+if (!toasts.length || toasts[0].sev !== 'error') {
+  throw new Error('expected error toast on empty URL: ' + JSON.stringify(toasts));
+}
+active.url = 'example.com/no-scheme';
+globalThis.document.activeElement = null;
+toasts = [];
+await repSend();
+if (calls !== 0 || urlNode.attrs['aria-invalid'] !== 'true' || globalThis.document.activeElement !== urlNode || toasts[0]?.sev !== 'error') {
+  throw new Error('scheme-less URL must mark aria-invalid, focus #repUrl, and toast error');
+}
+active.url = 'https://example.com/ok';
+await repSend();
+if ('aria-invalid' in urlNode.attrs) {
+  throw new Error('valid URL must clear aria-invalid before sending');
+}
+`
+	if out, err := exec.Command("node", "--input-type=module", "-e", script).CombinedOutput(); err != nil {
+		t.Fatalf("Repeater URL validation behavior: %v\n%s", err, out)
+	}
+}

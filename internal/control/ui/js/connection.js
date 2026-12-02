@@ -67,6 +67,27 @@ export function setConnectionStatus(status) {
   if (watcher) watcher.update(status);
 }
 
+// setProxyExposure shows the open-proxy state beside the listener address: the
+// warning icon plus the words "open to the network" (never colour alone), the
+// readiness detail as the title, and the same sentence in a visually hidden span
+// so a screen reader reads what the icon and hover text say.
+export function setProxyExposure(model) {
+  const row = $('proxyExposureRow'), detailText = $('proxyExposureRowDetail');
+  if (!row) return;
+  const open = !!(model && model.open);
+  row.hidden = !open;
+  const detail = open ? (model.detail || '') : '';
+  if (open) {
+    row.title = detail;
+  } else {
+    // The app's hint layer moves title into data-tooltip; clear both so a hidden
+    // row cannot keep announcing the state it no longer has.
+    row.removeAttribute('title');
+    row.removeAttribute('data-tooltip');
+  }
+  if (detailText) detailText.textContent = detail;
+}
+
 function setBanner(visible) {
   const b = $('offlineBanner');
   if (b) b.hidden = !visible;

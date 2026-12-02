@@ -182,6 +182,11 @@ export function sectionHealth(sec, ctx = {}) {
       // every client with 407: listening, but not healthy.
       const auth = CHECK(ctx, 'proxy_auth');
       if (c.ok && auth && !auth.ok) return { state: 'warn', text: 'Proxy: auth password missing', detail: [auth.detail, auth.fix].filter(Boolean).join('. ') };
+      // An unauthenticated listener beyond loopback relays for anyone who can
+      // reach the port. Advisory (not an error, and the missing-password case
+      // above keeps priority): phone testing on a LAN is a legitimate setup.
+      const exposure = CHECK(ctx, 'proxy_exposure');
+      if (c.ok && exposure && !exposure.ok) return { state: 'warn', text: 'Proxy: open to the network', detail: [exposure.detail, exposure.fix].filter(Boolean).join('. ') };
       return c.ok ? { state: 'ok', text: 'Proxy: listening', detail } : { state: 'warn', text: 'Proxy: not listening', detail };
     }
     if (sec === 'tls') return c.ok ? { state: 'ok', text: 'TLS: intercepting', detail } : { state: 'warn', text: 'TLS: CA not verified', detail };

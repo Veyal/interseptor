@@ -1,7 +1,7 @@
 import { configureProjectPicker, openProjectPicker, setProjectSwitchModalBusy, showProjectSwitchError } from './project-picker.js';
 import { syncStartupNotice } from './startup-notice.js';
 import { projectPathFlavorFor, projectPathKey as normalizeProjectPath } from './project-picker-model.js';
-import { $, registerProjectSwitchGuard, projectSwitchBlocker, $$, esc, escAttr, state, toast, toastError, api, fmtBytes, uiConfirm, uiPrompt, openModal, closeModal, copyText, setSeg, syncUiSelectStyles, renderLoadError, closeAllUiSelects, projectStorageKey, onHook } from './core.js';
+import { $, registerProjectSwitchGuard, projectSwitchBlocker, $$, esc, escAttr, state, toast, toastError, clearToasts, api, fmtBytes, uiConfirm, uiPrompt, openModal, closeModal, copyText, setSeg, syncUiSelectStyles, renderLoadError, closeAllUiSelects, projectStorageKey, onHook } from './core.js';
 registerProjectSwitchGuard(()=>hasUnsavedSettingsFields()?'Save your Settings changes before switching projects.':'');
 import { emit as busEmit, on as busOn, EVENTS } from './bus.js';
 import { bootReads } from './api-inflight.js';
@@ -17,7 +17,8 @@ import { createSplitPane } from './split.js';
 import { matchSections, searchSummary, highlightRanges, systemProxyView, upstreamSummaryText, projectImportSummary, restoreNoticeText, upstreamPasswordDropWarning } from './settings-model.js';
 import { confirmTyped } from './settings-confirm.js';
 import './settings-appearance.js';
-import './settings-health.js';
+import { refreshSectionHealth } from './settings-health.js';
+import { refreshProxyExposure } from './proxy-exposure.js';
 
 /* ---- JWT expiry countdown ---- */
 let sessExpTimer = null;
@@ -138,6 +139,7 @@ function invalidateSettingsLoads({reconcile=true}={}) {
 
 export async function saveSettingsPatch(patch,{invalidate=true,reconcile=true}={}) {
   const result=await api('/api/settings',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify(patch)});
+  clearToasts('error');
   if(invalidate)invalidateSettingsLoads({reconcile});
   return result;
 }
@@ -723,6 +725,11 @@ export async function loadSettings(){const epoch=++settingsLoadEpoch;const setti
   renderProxyListeners(s.proxyAddrs||[s.proxyAddr]);
   if($('#setAddr'))$('#setAddr').value=s.proxyAddr;
   $('#proxyAddr').textContent=s.proxyAddr;
+  // Applied settings changed what the proxy exposes (or what it says about it):
+  // re-read the readiness report so the open-to-the-network warning appears or
+  // clears without a reload, and do not wait out the health chip's throttle.
+  void refreshProxyExposure();
+  void refreshSectionHealth({force:true});
   if(deviceProxyEndpoint)renderDeviceProxyUI(deviceProxyEndpoint);
   $('#controlAddr').textContent=state.controlAddr;
   const c=parseListenAddr(state.controlAddr);
@@ -741,7 +748,8 @@ export async function loadSettings(){const epoch=++settingsLoadEpoch;const setti
   const findingsEditingOn=settingsMutationValue('findingsUIEditing',s.findingsUIEditing!==false,settingsRevision);
   state.findingsUIEditing=findingsEditingOn;
   if($('#findingsUIEditingToggle'))setFindingsUIEditing(findingsEditingOn);
-  if($('#proxyAuthToggle')?.dataset.settingsDirty!=='1')setProxyAuth(!!s.proxyAuthEnabled);
+  proxyAuthSavedEnabled=!!s.proxyAuthEnabled;
+  if($('#proxyAuthToggle')?.dataset.settingsDirty!=='1')setProxyAuth(!!s.proxyAuthEnabled,{saved:!!s.proxyAuthEnabled});
   if($('#proxyAuthUser')&&document.activeElement!==$('#proxyAuthUser')&&$('#proxyAuthUser').dataset.settingsDirty!=='1')$('#proxyAuthUser').value=s.proxyAuthUser||'';
   // Saved passwords are write-only: the server reports only that one exists.
   proxyAuthPasswordSaved=!!s.proxyAuthPasswordSet;
@@ -818,13 +826,28 @@ $('#suppressAndroidTelemetryToggle')&&($('#suppressAndroidTelemetryToggle').oncl
 });
 export function setFindingsUIEditing(on){state.findingsUIEditing=on;const b=$('#findingsUIEditingToggle');if(!b)return;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');b.textContent=on?'Findings editing is on':'Findings editing is off';}
 export function setInvisibleProxy(on){const b=$('#invisibleProxyToggle');if(!b)return;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');b.textContent=on?'Invisible proxy is on':'Invisible proxy is off';}
-export function setProxyAuth(on){
+function markSettingsInvalid(el){
+  if(!el)return;
+  el.setAttribute('aria-invalid','true');
+  el.addEventListener('input',()=>el.removeAttribute('aria-invalid'),{once:true});
+  el.focus();
+}
+let proxyAuthSavedEnabled=false;
+export function setProxyAuth(on,{saved}={}){
+  if(saved!==undefined)proxyAuthSavedEnabled=!!saved;
+  const active=!!on;
+  const pending=active&&!proxyAuthSavedEnabled;
   const b=$('#proxyAuthToggle');
-  if(b){b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');b.textContent=on?'Proxy authentication is on':'Proxy authentication is off';}
+  if(b){
+    b.classList.toggle('on',active&&!pending);
+    b.classList.toggle('is-pending',pending);
+    b.setAttribute('aria-pressed',active?'true':'false');
+    b.textContent=pending?'Proxy authentication: pending (unsaved)':(active?'Proxy authentication is on':'Proxy authentication is off');
+  }
   const hidden=$('#proxyAuthEnabled');
-  if(hidden)hidden.value=on?'1':'0';
+  if(hidden)hidden.value=active?'1':'0';
   const fields=$('#proxyAuthFields');
-  if(fields)fields.hidden=!on;
+  if(fields)fields.hidden=!active;
 }
 $('#proxyAuthToggle')&&($('#proxyAuthToggle').onclick=()=>{
   setProxyAuth($('#proxyAuthToggle').getAttribute('aria-pressed')!=='true');
@@ -848,7 +871,7 @@ $('#saveProxyAuthBtn')&&($('#saveProxyAuthBtn').onclick=()=>runSettingsAction($(
   const enabled=$('#proxyAuthEnabled')?.value==='1';
   const user=($('#proxyAuthUser')?.value||'').trim();
   const password=$('#proxyAuthPassword')?.value||'';
-  if(enabled&&(!user||(!password&&!proxyAuthPasswordSaved))){toast('Proxy authentication needs a username and password','error');return;}
+  if(enabled&&(!user||(!password&&!proxyAuthPasswordSaved))){markSettingsInvalid(!user?$('#proxyAuthUser'):$('#proxyAuthPassword'));toast('Proxy authentication needs a username and password','error');return;}
   const userEl=$('#proxyAuthUser'),passEl=$('#proxyAuthPassword'),enabledEl=$('#proxyAuthEnabled');
   const generation=settingsEditGeneration(enabledEl);
   try{
@@ -856,6 +879,7 @@ $('#saveProxyAuthBtn')&&($('#saveProxyAuthBtn').onclick=()=>runSettingsAction($(
     if(password)patch.proxyAuthPassword=password; // blank keeps the saved password
     const acknowledged=await saveSettingsPatch(patch);
     proxyAuthPasswordSaved=!!acknowledged?.proxyAuthPasswordSet||!!password;
+    setProxyAuth(enabled,{saved:enabled});
     markSavedSecret(passEl,proxyAuthPasswordSaved);
     renderPasswordGaps(acknowledged);
     if(settingsEditOwned(enabledEl,generation)&&userEl?.value.trim()===user&&passEl?.value===password){
@@ -1640,7 +1664,7 @@ $('#projPickerBtn')?.addEventListener('click',e=>openProjectModal(e.currentTarge
 $('#saveAddrBtn').onclick=()=>runSettingsAction($('#saveAddrBtn'),async()=>{
   const list=$('#proxyListenersList'),generation=settingsEditGeneration(list);
   const addrs=collectProxyAddrs();
-  if(!addrs.length){toast('enter at least one listener','error');return;}
+  if(!addrs.length){markSettingsInvalid($('#proxyListenersList .proxy-port-input'));toast('enter at least one listener','error');return;}
   try{
     const s=await saveSettingsPatch({proxyAddrs:addrs});
     state.proxyAddr=s.proxyAddr;$('#proxyAddr').textContent=s.proxyAddr;
@@ -1655,7 +1679,7 @@ $('#saveControlAddrBtn').onclick=()=>runSettingsAction($('#saveControlAddrBtn'),
   const hostGeneration=settingsEditGeneration(host),portGeneration=settingsEditGeneration(port);
   const submittedHost=host?.value,submittedPort=port?.value;
   const controlAddr=syncControlAddrFields();
-  if(!controlAddr){toast('enter control host and port','error');return;}
+  if(!controlAddr){markSettingsInvalid($('#setControlPort'));toast('enter control host and port','error');return;}
   try{
     const s=await saveSettingsPatch({controlAddr},{reconcile:false});
     state.controlAddr=s.controlAddr;$('#controlAddr').textContent=s.controlAddr;

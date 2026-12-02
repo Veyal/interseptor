@@ -113,8 +113,10 @@ type FlowFilter struct {
 	// AnyText is a lower-cased anywhere-search term matched in SQL against the URL,
 	// method, MIME, client, error, note, header JSON and tags; AnyTextIDs (body hits
 	// from AnywhereSearchFilter) are OR'ed with it. Empty AnyText disables both.
-	AnyText    string
-	AnyTextIDs []int64
+	AnyText        string
+	AnyTextIDs     []int64
+	AnyTextTerms   []string
+	AnyTextTermIDs [][]int64
 
 	// NotTerms drops flows whose stored URL, method, MIME, client, error, note,
 	// headers or tags contain the term (lower-cased; multiples are ANDed). The

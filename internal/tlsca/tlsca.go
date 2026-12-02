@@ -154,9 +154,17 @@ func create(crtPath, keyPath string) (*CA, error) {
 	return &CA{cert: cert, key: key, certPEM: crtPEM, cache: map[string]*tls.Certificate{}}, nil
 }
 
+// syncFile flushes a file to stable storage. It is a package-level seam so a
+// test can observe that the flush happens before the rename publishes the name.
+var syncFile = func(f *os.File) error { return f.Sync() }
+
 // writeFileAtomic writes data to a temp file beside path and renames it into
 // place, so path is either absent or complete. The temp file is created 0600
 // and only then given perm, so key material is never readable by others.
+//
+// The data is flushed before the rename and the directory after it. Without the
+// first flush a power loss can leave the rename durable while the contents are
+// not, and an empty ca.key makes every later start fail on an unreadable key.
 func writeFileAtomic(path string, data []byte, perm os.FileMode) error {
 	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
 	if err != nil {
@@ -164,6 +172,9 @@ func writeFileAtomic(path string, data []byte, perm os.FileMode) error {
 	}
 	tmp := f.Name()
 	_, err = f.Write(data)
+	if err == nil {
+		err = syncFile(f)
+	}
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}
@@ -175,8 +186,23 @@ func writeFileAtomic(path string, data []byte, perm os.FileMode) error {
 	}
 	if err != nil {
 		_ = os.Remove(tmp)
+		return err
 	}
-	return err
+	syncDir(filepath.Dir(path))
+	return nil
+}
+
+// syncDir flushes the directory entry the rename above created. Best-effort:
+// several platforms (Windows among them) do not support fsync on a directory,
+// and a failed flush costs durability, not correctness — the data file itself
+// is already flushed.
+func syncDir(dir string) {
+	d, err := os.Open(dir)
+	if err != nil {
+		return
+	}
+	_ = d.Sync()
+	_ = d.Close()
 }
 
 // CertPEM returns the PEM-encoded CA certificate (for the user to trust).

@@ -8,7 +8,7 @@
 
 import { placeFloatingSurface } from './surface-position.js';
 import { formatHexDump, hexLineFor } from './hexdump.js';
-import { withBaseHref } from './render-base.js';
+import { withRenderPolicy } from './render-base.js';
 import { copyImage, copyFailureMessage, copyImageFileName, isCopyableImageURL, flowPreviewPngURL, activeFlowTheme } from './copy-image.js';
 import { selectionToFocus } from './flow-focus-model.js';
 import { SUBMENU_HOVER_MS, normalizeSections, menuRows, hasChildren, childSections, submenuPlacement, menuKeyAction, nextIndex, textFieldMenuModel, selectionMenuModel, CODEC_OPS, INSERT_SNIPPETS, PAYLOAD_MARKER, shortLabel } from './ctxmenu-model.js';
@@ -62,12 +62,18 @@ function evictToasts(c) {
   // Undo), and sweeping it as a stale notice would quietly withdraw the offer
   // before the window the user was told about had passed.
   keep('.toast-item:not(.error):not(.toast-keep)', 3);
-  keep('.toast-item.error', 5);
+  keep('.toast-item.error', 2);
 }
 function dismissToast(t) {
   t.classList.add('dying');
   t.classList.remove('show');
   setTimeout(() => t.remove(), 220);
+}
+export function clearToasts(sev) {
+  const c = $('#toast');
+  if (!c) return;
+  const sel = sev ? '.toast-item.' + sev : '.toast-item';
+  for (const t of c.querySelectorAll(sel)) dismissToast(t);
 }
 function armToastTimer(t, ms) {
   let left = ms, started = 0, timer = null;
@@ -1592,12 +1598,13 @@ export function contentTypeFromRaw(raw){
 }
 // Shared passive HTML preview for captured responses. Headers stay outside the
 // document, and the empty sandbox grants no script or same-origin permissions.
-// baseURL (the flow's absolute http(s) URL) becomes a <base href> so relative
-// CSS/images resolve against the captured origin, not the control UI.
+// The srcdoc document opens with a policy that blocks every load, so a captured
+// page cannot make the tester's browser fetch its assets (see render-base.js).
+// baseURL is unused now: the frame has no usable base URL, so relative URLs die.
 export function renderHTMLResponse(raw,baseURL){
   const separator=/\r?\n\r?\n/.exec(raw);
   const body=separator?raw.slice(separator.index+separator[0].length):'';
-  return `<iframe class="http-render-frame" sandbox="" title="Rendered HTML" referrerpolicy="no-referrer" srcdoc="${escAttr(withBaseHref(body,baseURL))}"></iframe>`;
+  return `<iframe class="http-render-frame" sandbox="" title="Rendered HTML (remote assets are not loaded)" referrerpolicy="no-referrer" srcdoc="${escAttr(withRenderPolicy(body))}"></iframe>`;
 }
 function highlightBody(body,pretty,mime){
   if(!pretty||body.length>PRETTY_MAX) return esc(body);
@@ -2974,7 +2981,10 @@ export function renderMD(src){
     const items=list.trim().split(/\r?\n/).map(l=>{
       const t=l.match(/^[-*] \[([ xX])\] (.*)$/);
       const done=t&&t[1]!==' ';
-      return '<li class="md-task'+(done?' done':'')+'"><input type="checkbox" disabled'+(done?' checked':'')+'> '+((t&&t[2])||l)+'</li>';
+      const body=(t&&t[2])||l;
+      const clean=body.replace(/<[^>]+>/g,'').replace(/\*\*([^*]+)\*\*/g,'$1').replace(/`([^`]+)`/g,'$1').trim();
+      const aria=attr(clean?'Task: '+clean:'Task item');
+      return '<li class="md-task'+(done?' done':'')+'"><input type="checkbox" disabled aria-label="'+aria+'"'+(done?' checked':'')+'> '+body+'</li>';
     });
     return '\n<ul class="md-tasks">'+items.join('')+'</ul>';
   });

@@ -631,7 +631,7 @@ func (s *Store) copyBodiesWithOps(peerBodiesDir string, ops bodyPublishOps) (int
 			return fmt.Errorf("invalid body archive layout %q", rel)
 		}
 		dst := s.bodyPath(name)
-		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
 			return err
 		}
 		tmp, actual, err := copyBodyToTemp(p, filepath.Dir(dst))

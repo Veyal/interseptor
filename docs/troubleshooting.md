@@ -16,7 +16,9 @@ test target before debugging a complex application.
 
 The client does not trust Interseptor's CA, is using a different trust store, has an incorrect clock,
 or pins the server certificate. Install and explicitly trust the CA in the client actually making the
-request. A browser working while one app fails strongly suggests app-specific trust or pinning.
+request; [Trust the CA on your system](proxy-and-tls.md#trust-the-ca-on-your-system) gives the
+command for each system and browser. A browser working while one app fails strongly suggests
+app-specific trust or pinning.
 
 TLS passthrough restores connectivity but removes HTTP visibility. Use it only when that tradeoff is
 intentional.

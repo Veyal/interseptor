@@ -59,7 +59,7 @@ export function renderProofReview(f, edit) {
 }
 
 export function bindFindingAssessment(root, f, { stage, save, refresh, openFlow }) {
-  let targets = structuredClone(f.targets || []), review = { ...(f.proofReview || {}) };
+  let targets = JSON.parse(JSON.stringify(f.targets || [])), review = { ...(f.proofReview || {}) };
   let targetWritePending = false;
   const persist = async (fields, targetsChanged = false) => {
     try { const result = await save(fields); if (result?.latest) await refresh({ targetsChanged }); return true; }
@@ -72,7 +72,7 @@ export function bindFindingAssessment(root, f, { stage, save, refresh, openFlow 
         t[el.dataset.targetField] = el.dataset.targetField === 'methods' ? el.value.split(',').map(x => x.trim()).filter(Boolean) : el.value;
       });
     });
-    return structuredClone(targets);
+    return JSON.parse(JSON.stringify(targets));
   };
   const mutateTargets = async change => {
     if (targetWritePending) return false;

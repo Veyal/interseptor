@@ -1,0 +1,68 @@
+name: Fuzz
+
+# The repository ships 14 fuzz targets and no workflow ran any of them, so a
+# regression only a fuzzer finds (a panic in a collection decoder, say) waited
+# for someone to run it by hand. Every target gets a minute a night; a target
+# that finds a crasher uploads the input so the failure can be reproduced.
+# Keep this matrix in sync with: grep -rn "^func Fuzz" --include=*_test.go .
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    name: fuzz ${{ matrix.pkg }} ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    strategy:
+      # One slow or crashing target must not cancel the other thirteen.
+      fail-fast: false
+      matrix:
+        include:
+          - pkg: internal/scriptworker
+            target: FuzzReadFrame
+          - pkg: internal/scriptworker
+            target: FuzzServe
+          - pkg: internal/varstore
+            target: FuzzResolve
+          - pkg: internal/collexport/native
+            target: FuzzDecode
+          - pkg: internal/collimport/httpfile
+            target: FuzzParse
+          - pkg: internal/collimport/insomnia
+            target: FuzzParse
+          - pkg: internal/collimport/postman
+            target: FuzzParse
+          - pkg: internal/collimport/bruno
+            target: FuzzParseBru
+          - pkg: internal/collimport/openapi
+            target: FuzzParse
+          - pkg: internal/collimport/curl
+            target: FuzzTokenize
+          - pkg: internal/collimport/curl
+            target: FuzzParse
+          - pkg: internal/collimport/graphql
+            target: FuzzParse
+          - pkg: internal/collimport/har
+            target: FuzzParseHAR
+          - pkg: tools/docscheck
+            target: FuzzHighlight
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+      - name: Fuzz ${{ matrix.target }}
+        run: go test -run '^$' -fuzz "^${{ matrix.target }}$" -fuzztime 60s ./${{ matrix.pkg }}
+      # The crasher lands in testdata/fuzz/<FuzzName>/; without it the failure
+      # log names a target but not the input that broke it.
+      - name: Upload crashers
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fuzz-crashers-${{ strategy.job-index }}-${{ matrix.target }}
+          path: ${{ matrix.pkg }}/testdata/fuzz
+          if-no-files-found: ignore

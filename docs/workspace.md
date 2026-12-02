@@ -56,6 +56,40 @@ Tab drafts are project-backed. The per-tab send list is browser-local: it surviv
 the tab closes, while the underlying flows remain in the project store. Exporting the project
 does not preserve that browser-local grouping. See [Project boundaries](projects-and-data.md#project-boundaries).
 
+### Sending headers as typed
+
+By default a Repeater send builds the request with Go's HTTP client, so the bytes you typed are not
+the bytes on the wire: header names are canonicalised and sorted, `User-Agent: Go-http-client/1.1`
+is added when you typed none, and `Content-Length` is recomputed from the body. A notice above the
+header editor lists what will change for the request in the editor; it disappears when the tab sends
+as typed, when nothing differs, or when dismissed.
+
+**Send headers as typed** (Repeater → Options, saved with the tab) writes your header lines over
+HTTP/1.1 in the order and case you typed, duplicates included. Turn it on per tab, or from the
+notice. In this mode:
+
+- The header block is sent as written. A typed `Host`, `Content-Length` or `Transfer-Encoding` is used
+  as typed even when it disagrees with the body, so a deliberately wrong length reaches the target and
+  the target may read the remaining body bytes as a second request.
+- Lines added for you: `Host`, `Content-Length` (when a body is typed and you supplied neither a length
+  nor a transfer coding) and `Connection: close`. The send response lists them under
+  `wire.addedHeaders`.
+- Values are trimmed of surrounding spaces and one header per line is required. The request line is
+  still built from the URL (the path is percent-encoded and a fragment is dropped), so this is neither
+  a free-form request line nor an HTTP/2 request.
+- Session headers, the CSRF token macro and the login macro are not applied: the request carries only
+  what you typed. When any of them is configured, the send response lists them under
+  `wire.automaticOff`.
+- A header value with a NUL byte, and a header name with a space, go out as typed where the normal mode
+  refuses them. A method containing a space or control character is refused by both modes, and a line
+  without a name and a colon is dropped by the normal mode but refused here.
+
+The mode is refused with a 4xx that names the reason and the way out, rather than silently sending
+something else, when **Prefer HTTP/2** is on, an HTTP(S) upstream proxy is configured (a SOCKS5
+upstream passes the bytes through), a saved **Identity** is selected, a header line cannot be read, or
+the method cannot be written. Every send response says which mode it used (`wire.headersAsTyped`).
+
+
 ## Session inspector
 
 Select one or more History rows, open the context menu, and choose **Inspect session timeline**.

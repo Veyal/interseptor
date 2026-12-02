@@ -34,13 +34,20 @@ type repeaterSendJSON struct {
 	ServerName      string `json:"serverName"`   // SNI / verification name override
 	HTTP2           bool   `json:"http2"`        // offer ALPN h2 (HTTPS only)
 	TimeoutMs       int    `json:"timeoutMs"`    // whole-exchange timeout; 0 -> defaultSendTimeout
+	// RawHeaders writes the typed header block to the wire as it stands (order,
+	// case, duplicates) over HTTP/1.1 instead of letting net/http canonicalise,
+	// sort and re-frame it. Off by default; the collection runner has the same
+	// setting. Refused (4xx, never a silent fallback) when HTTP/2 is asked for,
+	// an HTTP(S) upstream proxy is configured, or an identity is selected.
+	RawHeaders bool `json:"rawHeaders"`
 }
 
 // repeaterOptions builds the per-send options, or nil when every option is at
 // its default so the send takes the exact historical client path (byte for byte
-// the pre-existing Repeater behaviour).
-func repeaterOptions(in repeaterSendJSON) *sender.SendOptions {
-	if !in.FollowRedirects && !in.VerifyTLS && !in.HTTP2 && in.ServerName == "" && in.TimeoutMs <= 0 {
+// the pre-existing Repeater behaviour). raw carries the typed header block when
+// the caller asked for headers-as-typed.
+func repeaterOptions(in repeaterSendJSON, raw []sender.RawHeader) *sender.SendOptions {
+	if len(raw) == 0 && !in.RawHeaders && !in.FollowRedirects && !in.VerifyTLS && !in.HTTP2 && in.ServerName == "" && in.TimeoutMs <= 0 {
 		return nil
 	}
 	o := &sender.SendOptions{
@@ -49,6 +56,10 @@ func repeaterOptions(in repeaterSendJSON) *sender.SendOptions {
 		VerifyTLS:       in.VerifyTLS,
 		ServerName:      in.ServerName,
 		HTTP2:           in.HTTP2,
+		RawHeaders:      raw,
+		// The flag, not the header count, selects the wire path: a typed block
+		// with no header lines still must not be rewritten by net/http.
+		RawWire: in.RawHeaders,
 	}
 	if in.TimeoutMs > 0 {
 		o.Timeout = time.Duration(in.TimeoutMs) * time.Millisecond
@@ -96,10 +107,31 @@ func (h *toolsAPI) repeaterSend(w http.ResponseWriter, r *http.Request) {
 		writeAIScopeRefusal(w, msg, in.URL)
 		return
 	}
-	hdr, err := httplines.NormalizeJSON(in.Headers)
-	if err != nil {
-		httpErr(w, http.StatusBadRequest, err.Error())
-		return
+	// Headers-as-typed: validate everything the wire path cannot express before
+	// anything is dialled, so the mode answers 4xx instead of quietly sending a
+	// request the operator did not type.
+	var raw []sender.RawHeader
+	var target *url.URL
+	if in.RawHeaders {
+		refusal := ""
+		if raw, refusal = h.repeaterRawSend(in); refusal != "" {
+			httpErr(w, http.StatusBadRequest, refusal)
+			return
+		}
+		u, err := url.Parse(in.URL)
+		if err != nil || !u.IsAbs() || u.Host == "" {
+			httpErr(w, http.StatusBadRequest, fmt.Sprintf("invalid request URL %q", in.URL))
+			return
+		}
+		target = u
+	}
+	var hdr map[string][]string
+	if !in.RawHeaders {
+		var err error
+		if hdr, err = httplines.NormalizeJSON(in.Headers); err != nil {
+			httpErr(w, http.StatusBadRequest, err.Error())
+			return
+		}
 	}
 	idName := strings.TrimSpace(in.Identity)
 	if idName != "" {
@@ -115,7 +147,12 @@ func (h *toolsAPI) repeaterSend(w http.ResponseWriter, r *http.Request) {
 		}
 		hdr = applyIdentityHeaders(hdr, ident)
 	}
-	host, hdr := splitHostHeader(hdr)
+	// The verbatim mode keeps a typed Host line in the typed block, where it
+	// belongs; only the normal path lifts it out into the connection target.
+	host := ""
+	if !in.RawHeaders {
+		host, hdr = splitHostHeader(hdr)
+	}
 	body := in.Body
 	if strings.EqualFold(in.BodyMode, "decoded") {
 		if in.CodecID == "" {
@@ -143,15 +180,19 @@ func (h *toolsAPI) repeaterSend(w http.ResponseWriter, r *http.Request) {
 		Headers:   hdr,
 		Body:      []byte(body),
 		Flags:     store.FlagRepeater | aiSourceFlag(r),
-		NoSession: idName != "",
-		Options:   h.guardedOptions(repeaterOptions(in)),
+		NoSession: idName != "" || in.RawHeaders,
+		Options:   h.guardedOptions(repeaterOptions(in, raw)),
 		Context:   ctx,
 	})
 	if err != nil {
 		httpErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, h.flowDetail(flow))
+	out := repeaterSendResponse{flowDetailJSON: h.flowDetail(flow)}
+	if in.RawHeaders {
+		out.Wire = h.repeaterWireNotes(raw, target, []byte(body))
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 // repeaterParamsParse splits a URL's query string and an optional

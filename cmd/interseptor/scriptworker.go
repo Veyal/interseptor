@@ -4,16 +4,31 @@ import (
 	"os"
 
 	"github.com/Veyal/interseptor/internal/scriptworker"
+	"github.com/Veyal/interseptor/internal/searchworker"
 )
 
-// The script worker is a re-exec of this binary: `interseptor __scriptworker`.
-// It is handled in init so it never reaches flag parsing, project setup or any
-// listener: the process only speaks the framed protocol on stdin/stdout.
+// The workers are re-execs of this binary: `interseptor __scriptworker` for
+// collection scripts and `interseptor __searchworker` for saved-search
+// predicates. They are handled in init so they never reach flag parsing,
+// project setup or any listener: the process only speaks its protocol on
+// stdin/stdout.
 func init() {
-	if len(os.Args) > 1 && os.Args[1] == "__scriptworker" {
+	if len(os.Args) < 2 {
+		return
+	}
+	switch os.Args[1] {
+	case "__scriptworker":
 		os.Exit(runScriptWorker())
+	case "__searchworker":
+		os.Exit(searchworker.Main(os.Stdin, os.Stdout))
 	}
 }
+
+// newSearchScripts is how the server evaluates saved-search predicates: each
+// search in its own short-lived worker, stopped when it outgrows its memory
+// ceiling or its deadline. There is no in-process opt-out, because the
+// flow-search routes take scripts from callers that are not trusted.
+func newSearchScripts() *searchworker.Subprocess { return &searchworker.Subprocess{} }
 
 // envScriptsInProcess opts trusted collection scripts out of worker isolation
 // (faster, but a runaway script can use unbounded memory in this process).

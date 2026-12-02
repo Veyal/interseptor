@@ -35,8 +35,7 @@ func TestUIHistoryListboxKeyboardModel(t *testing.T) {
 	app := readUIAsset(t, "js/app.js")
 	requireUIContains(t, app,
 		"const isTypingTarget=isShortcutTypingTarget;",
-		"const carryFocus=focusInFlowList();",
-		"revealFlowRow(id,{focus:carryFocus});",
+		"revealFlowRow(id,{focus:true});",
 	)
 }
 

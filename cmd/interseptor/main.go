@@ -34,11 +34,15 @@ import (
 const defaultControlAddr = "127.0.0.1:9966"
 
 // isLoopbackBind reports whether an address (host or host:port) names the
-// loopback interface: 127.0.0.0/8, ::1, "localhost", or empty (all-interfaces
-// bare ":port" is intentionally NOT loopback).
+// loopback interface: 127.0.0.0/8, ::1 or "localhost". A bare ":port" is NOT
+// loopback: net.Listen binds every interface for it. A wholly empty address is
+// treated as loopback because every caller replaces it with a loopback default.
 func isLoopbackBind(addr string) bool {
 	host := addr
 	if h, _, err := net.SplitHostPort(addr); err == nil {
+		if h == "" {
+			return false
+		}
 		host = h
 	}
 	if host == "" || host == "localhost" {
@@ -271,12 +275,14 @@ func run() error {
 	hub := control.New(st, eng, ca, pm, sc)
 	defer hub.Close()
 	hub.ScriptRouter = newScriptRouter() // collection scripts run in the isolated worker
+	// Saved-search scripts come from callers that are not trusted: each runs in its own worker.
+	hub.SearchScripts = newSearchScripts()
 	hub.SetControlRebinder(cm)
 	hub.WireIntruderRunSink() // persist finished Intruder runs for evidence renders
 	hub.ProjectName = projectName
 	hub.ProjectDir = dir
 	hub.StartupNotice = sel.notice
-	_ = os.MkdirAll(filepath.Join(dir, "codecs"), 0o755)
+	ensureProjectCodecsDir(dir)
 	hub.GlobalDir = globalDir
 	if err := hub.ConfigureAbilities(globalDir, dir); err != nil {
 		log.Printf("abilities init: %v", err)
@@ -402,6 +408,9 @@ func run() error {
 	}
 	prx.SetSelfPorts(selfPorts(append([]string{cm.Addr()}, pm.Addrs()...)...))
 	hub.SetSelfAddr(cm.Addr())
+	// One line when the listeners just started open to the network without a proxy
+	// credential (rebinds and credential changes log from the settings commit).
+	hub.LogProxyExposure()
 	if socket := mcp.ActivitySocketPath("http://" + cm.Addr()); socket != "" {
 		if err := hub.StartActivitySocket(socket); err != nil {
 			log.Printf("activity socket unavailable: %v", err)
@@ -891,4 +900,10 @@ func selfPorts(addrs ...string) []int {
 		}
 	}
 	return ports
+}
+
+// ensureProjectCodecsDir creates the per-project Starlark codecs directory
+// readable only by the owner.
+func ensureProjectCodecsDir(dir string) {
+	_ = os.MkdirAll(filepath.Join(dir, "codecs"), 0o700)
 }

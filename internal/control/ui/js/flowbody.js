@@ -77,7 +77,7 @@ export function flowUrl(d) {
   if (!d || !d.host) return '';
   const def = (d.scheme === 'https' && d.port === 443) || (d.scheme === 'http' && d.port === 80);
   // A captured IPv6 host is net/url's unbracketed Hostname() ("::1"); rebuild
-  // the authority with brackets or the Render view's <base href> is invalid.
+  // the authority with brackets or the URL shown and copied is invalid.
   const raw = String(d.host);
   // More than one colon means an IPv6 literal, not host:port.
   const host = raw.includes(':') && !raw.startsWith('[') && raw.split(':').length > 2 ? '[' + raw + ']' : raw;

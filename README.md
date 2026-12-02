@@ -16,7 +16,9 @@ at it, watch it flow, break things (yours, or things you're allowed to break).
 **Built for human-led, agent-assisted testing.** You drive a fast web UI; external AI assistants and
 agents drive the exact same engine through a real **MCP server** and a **REST/SSE API**. Interseptor
 provides deterministic capture, replay, mutation, scope, evidence, and finding tools. The external
-agent owns reasoning and sequencing. Nothing phones home.
+agent owns reasoning and sequencing. No analytics and no telemetry. The only host it contacts on its
+own is GitHub, once at start, to check for a newer release; set `INTERSEPTOR_NO_UPDATE_CHECK=1` to turn
+that off.
 
 > ⚖️ **Responsible use.** Interseptor is for testing systems you **own or are explicitly authorized
 > to test**. Pointing it at traffic that isn't yours, or systems you don't have permission to test, is

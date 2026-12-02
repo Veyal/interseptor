@@ -422,6 +422,62 @@ func (s *Sender) dialContext(ctx context.Context, network, addr string) (net.Con
 	return s.dialVia(s.upstream.Load(), ctx, network, addr)
 }
 
+// RawWireUpstreamRefusal reports the configured chained proxy when it cannot
+// carry a hand-written request, and "" otherwise. A SOCKS5 upstream passes the
+// bytes through untouched; an HTTP(S) proxy has to re-serialise the request to
+// forward it, which would defeat the verbatim path. Callers answer 4xx with the
+// returned proxy instead of sending something the operator did not type.
+func (s *Sender) RawWireUpstreamRefusal() string {
+	up := s.upstream.Load()
+	if up == nil || senderSOCKSUpstream(up) {
+		return ""
+	}
+	return up.String()
+}
+
+// SessionFeatures names the request-rewriting features a normal send to host
+// would apply, in a stable order: session headers configured for that host, the
+// CSRF token macro, and the login macro. A send that owns its wire bytes
+// (SendOptions.RawHeaders) turns all of them off, so the control plane can
+// report which of them were configured and therefore skipped.
+func (s *Sender) SessionFeatures(host string) []string {
+	var out []string
+	if s.sessionHeaderCount(host) > 0 {
+		out = append(out, "sessionHeaders")
+	}
+	s.macroMu.RLock()
+	macroOn := s.macro.Enabled
+	s.macroMu.RUnlock()
+	if macroOn {
+		out = append(out, "tokenMacro")
+	}
+	if m, _ := s.login.get(); m.Enabled {
+		out = append(out, "loginMacro")
+	}
+	return out
+}
+
+// sessionHeaderCount reports how many headers the enabled session would force
+// onto a send to host (per-host overrides replace the global list).
+func (s *Sender) sessionHeaderCount(host string) int {
+	s.sess.mu.RLock()
+	defer s.sess.mu.RUnlock()
+	if !s.sess.enabled {
+		return 0
+	}
+	hdrs := s.sess.headers
+	if hh, ok := s.sess.hostHeaders[strings.ToLower(host)]; ok && len(hh) > 0 {
+		hdrs = hh
+	}
+	n := 0
+	for _, h := range hdrs {
+		if h.Key != "" {
+			n++
+		}
+	}
+	return n
+}
+
 // SetOwnListenerCheck installs fn, which reports whether a resolved ip:port is
 // one of the tool's own listeners. Direct dials to such an address are refused,
 // so a target name resolving to loopback (or a redirect to it) cannot reach the
@@ -575,7 +631,7 @@ func (s *Sender) sendOne(r Request) (*store.Flow, error) {
 		method = http.MethodGet
 	}
 	port := strutil.AtoiOr(u.Port(), defaultPort(u.Scheme))
-	scopeOK := !r.NoSession && s.sessionAllowed(u.Hostname(), u.Scheme, port, u.Path)
+	scopeOK := !r.NoSession && !rawWire(r.Options) && s.sessionAllowed(u.Hostname(), u.Scheme, port, u.Path)
 
 	// Token macro: fetch a fresh value (e.g. CSRF) and inject it. Placeholder mode
 	// rewrites the outgoing headers/body before the request is built; header mode is
@@ -620,7 +676,7 @@ func (s *Sender) sendOne(r Request) (*store.Flow, error) {
 	if host != "" {
 		req.Host = host
 	}
-	if r.Options != nil && len(r.Options.RawHeaders) > 0 {
+	if rawWire(r.Options) {
 		req.Header = http.Header{}
 		for _, h := range r.Options.RawHeaders {
 			if http.CanonicalHeaderKey(h.Name) == "Host" {

@@ -483,11 +483,18 @@ func (s *Server) toolList() []map[string]any {
 		if s.profile != ProfileFull {
 			desc = condenseDescription(desc)
 		}
-		out = append(out, map[string]any{
+		entry := map[string]any{
 			"name":        name,
 			"description": desc,
 			"inputSchema": t.schema,
-		})
+		}
+		// Annotations let a client gate a risky call before it happens; a
+		// registered tool without a class is caught by the registry test, not
+		// advertised as if it were safe.
+		if ann := annotationsFor(name); ann != nil {
+			entry["annotations"] = ann
+		}
+		out = append(out, entry)
 	}
 	return out
 }
@@ -530,10 +537,14 @@ func (s *Server) runTool(name string, args map[string]any) (text string, err err
 	if args == nil {
 		args = map[string]any{}
 	}
+	// An argument the schema does not declare is dropped by the tool, so a
+	// typo (flow_id for flowId) would run with a default and look successful.
+	// The call still runs; the note is the only difference.
+	note := unknownArgsNote(name, t.schema, args)
 	// A pinned project that no longer matches means the operator switched under
 	// the caller, which for a destructive tool is exactly the silent mistake.
 	if err := s.requireExpectedProject(name, args); err != nil {
-		return "", err
+		return "", fmt.Errorf("%w%s", err, note)
 	}
 	start := time.Now()
 	// Validate against the advertised schema before the tool runs, and turn a
@@ -548,9 +559,13 @@ func (s *Server) runTool(name string, args map[string]any) (text string, err err
 		}
 	}
 	if err == nil && text != "" {
+		text += note
 		// Name the project on every result: an agent that reads only the response
 		// must never have to guess which engagement it just changed.
 		text += s.projectFooter()
+	}
+	if err != nil && note != "" {
+		err = fmt.Errorf("%w%s", err, note)
 	}
 	if s.report != nil {
 		a := Activity{Tool: name, Summary: activitySummary(name, args), OK: err == nil && !activityFailed(name, text), Ms: time.Since(start).Milliseconds(), Intent: activityMask(argStr(args, "intent"))}

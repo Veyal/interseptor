@@ -9,9 +9,11 @@ import (
 	"strings"
 )
 
-// processRSS returns the resident set size of pid in bytes, or 0 when it
-// cannot be read (process gone, unsupported platform).
-func processRSS(pid int) uint64 {
+// ProcessRSS returns the resident set size of pid in bytes, or 0 when it
+// cannot be read (process gone, unsupported platform). It always returns 0 on
+// Windows, so a supervisor there must not rely on it alone. Exported for the
+// other worker supervisor, internal/searchworker.
+func ProcessRSS(pid int) uint64 {
 	if runtime.GOOS == "linux" {
 		b, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/statm")
 		if err != nil {

@@ -10,6 +10,7 @@ export function defaultRepeaterOptions() {
     verifyTls: false,
     serverName: '',
     timeoutMs: 0,
+    rawHeaders: false,
   };
 }
 
@@ -34,6 +35,7 @@ export function normalizeRepeaterOptions(raw) {
     verifyTls: raw.verifyTls === true,
     serverName: typeof raw.serverName === 'string' ? raw.serverName.trim().slice(0, 253) : '',
     timeoutMs: clampInt(raw.timeoutMs, def.timeoutMs, 0, 600000),
+    rawHeaders: raw.rawHeaders === true,
   };
 }
 
@@ -64,6 +66,9 @@ export function repeaterOptionBadges(raw) {
   if (o.timeoutMs > 0) {
     out.push({ key: 'timeoutMs', label: formatTimeoutBadge(o.timeoutMs), title: `Request timeout: ${o.timeoutMs} ms` });
   }
+  if (o.rawHeaders) {
+    out.push({ key: 'rawHeaders', label: 'typed', title: 'Headers are sent exactly as typed (HTTP/1.1)' });
+  }
   return out;
 }
 
@@ -91,5 +96,6 @@ export function repeaterSendOptionsPayload(raw, base = {}) {
   if (o.verifyTls) out.verifyTls = true;
   if (o.serverName) out.serverName = o.serverName;
   if (o.timeoutMs > 0) out.timeoutMs = o.timeoutMs;
+  if (o.rawHeaders) out.rawHeaders = true;
   return out;
 }

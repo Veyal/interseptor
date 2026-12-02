@@ -68,3 +68,13 @@ func TestProjectHTMLFalsePositiveCardKeepsItsSeverity(t *testing.T) {
 		t.Fatalf("card should carry the Low severity, got %q", card)
 	}
 }
+
+func TestProjectHTMLHumanisesSnakeCaseStatusBadges(t *testing.T) {
+	html := ProjectHTML([]store.Finding{{ID: 1, Severity: "High", Status: "needs_verification", Title: "Check access"}})
+	if !strings.Contains(html, `st-needs-verification`) {
+		t.Fatalf("expected status CSS class st-needs-verification:\n%s", html)
+	}
+	if !strings.Contains(html, `<span class="m-v">Needs verification</span>`) {
+		t.Fatalf("expected humanised status label in badge:\n%s", html)
+	}
+}

@@ -18,6 +18,8 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
@@ -31,7 +33,6 @@ import (
 	"github.com/Veyal/interseptor/internal/capture"
 	"github.com/Veyal/interseptor/internal/intercept"
 	"github.com/Veyal/interseptor/internal/intruder"
-	"github.com/Veyal/interseptor/internal/ios"
 	"github.com/Veyal/interseptor/internal/mcp"
 	"github.com/Veyal/interseptor/internal/oob"
 	"github.com/Veyal/interseptor/internal/proc"
@@ -121,9 +122,14 @@ type Hub struct {
 	// The zero value runs everything in-process (tests); cmd wires the
 	// worker. Set before serving.
 	ScriptRouter scriptworker.Router
-	collAPI      *collectionsAPI
-	abilitiesMu  sync.Mutex
-	abilities    *abilities.Manager
+	// SearchScripts evaluates saved-search predicates. cmd wires the
+	// out-of-process worker: the routes take scripts from callers that are not
+	// trusted, and in-process nothing bounds a predicate's memory. The zero
+	// value evaluates in-process (tests). Set before serving.
+	SearchScripts SearchScriptRunner
+	collAPI       *collectionsAPI
+	abilitiesMu   sync.Mutex
+	abilities     *abilities.Manager
 
 	// selfAddr is this control plane's own host:port (e.g. 127.0.0.1:9966). Set by
 	// cmd; request-generating tools refuse to target it.
@@ -153,7 +159,6 @@ type Hub struct {
 	mcpSrv           *mcp.Server // lazily built streamable-HTTP MCP front end (POST /mcp)
 	beforeScanCommit func()      // test seam fired in the scan's commit window; nil in production, set before serving
 	mcpKeysSeen      atomic.Bool // last-known durable auth mode — mcpAuthorized fails closed on a store error once true
-	iosTCPReachable  func(string, int) bool
 
 	tun             tunnelManager // Cloudflare quick-tunnel manager (remote sharing)
 	tunnelHost      atomic.Value  // string: running tunnel's public hostname (trusted forwarder)
@@ -197,6 +202,10 @@ type Hub struct {
 	maintenanceWG     sync.WaitGroup
 	gcBodiesFn        func() (int64, int64, error)
 	suppressedFn      func(time.Duration) proxy.SuppressedReport
+
+	// exposureLog holds the last open-proxy warning so it is logged once per
+	// exposure state (see LogProxyExposure).
+	exposureLog exposureLog
 }
 
 // New builds a Hub. eng, ca, and rebind may be nil. If eng is non-nil, the
@@ -215,7 +224,6 @@ func New(st *store.Store, eng *intercept.Engine, ca *tlsca.CA, rebind Rebinder, 
 		mux:                  http.NewServeMux(),
 		clients:              map[chan string]struct{}{},
 		streamStop:           make(chan struct{}),
-		iosTCPReachable:      ios.TCPReachable,
 		setSetting:           st.SetSetting,
 		setSettings:          st.SetSettings,
 		sysProxyEnable:       sysproxy.Enable,
@@ -455,6 +463,7 @@ type settingsJSON struct {
 	UpstreamProxyPasswordMissing bool   `json:"upstreamProxyPasswordMissing"`
 	DeviceProxy                  string `json:"deviceProxy,omitempty"`
 	DeviceProxyMode              string `json:"deviceProxyMode,omitempty"`
+	CACertPath                   string `json:"caCertPath"`
 }
 
 // tlsBypassSettingKey stores the newline-separated host patterns that bypass MITM.
@@ -969,7 +978,7 @@ func (h *flowAPI) listFlows(w http.ResponseWriter, r *http.Request) {
 	searchScope := f.SearchScope
 	searchNote, emptySearch, err := h.applyFlowSearch(r, &f)
 	if err != nil {
-		httpErr(w, http.StatusBadRequest, err.Error())
+		writeFlowSearchError(w, err)
 		return
 	}
 	if emptySearch {
@@ -1824,6 +1833,21 @@ func ResolveCaptureScopeOnly(stored string, ok bool, hasIncludes bool) bool {
 	return hasIncludes
 }
 
+// verifiedCACertPath returns <GlobalDir>/ca/ca.crt only when the file on disk
+// exists and byte-equals the active CA certificate. An unverified or mismatched
+// path would make `curl --cacert` fail and look like broken interception.
+func (h *Hub) verifiedCACertPath() string {
+	if h.GlobalDir == "" || h.ca == nil {
+		return ""
+	}
+	p := filepath.Join(h.GlobalDir, "ca", "ca.crt")
+	diskPEM, err := os.ReadFile(p)
+	if err != nil || !bytes.Equal(diskPEM, h.ca.CertPEM()) {
+		return ""
+	}
+	return p
+}
+
 func (h *settingsAPI) getSettings(w http.ResponseWriter, r *http.Request) {
 	up, _, _ := h.st.GetSetting("upstream.proxy")
 	upCA, _, _ := h.st.GetSetting("upstream.proxyCA")
@@ -1859,6 +1883,7 @@ func (h *settingsAPI) getSettings(w http.ResponseWriter, r *http.Request) {
 		ProxyAuthEnabled: proxyAuthEnabled == "1", ProxyAuthUser: proxyAuthUser, ProxyAuthPasswordSet: passwordSet,
 		ProxyAuthPasswordMissing:     proxyAuthEnabled == "1" && proxyAuthPassword == "",
 		UpstreamProxyPasswordMissing: upPasswordRemoved == "1" && up != "" && !upPasswordSet,
+		CACertPath:                   h.verifiedCACertPath(),
 	})
 }
 
@@ -2231,6 +2256,9 @@ func (h *settingsAPI) commitSettingsUpdate(u *settingsUpdate) error {
 	}
 	if len(u.values) > 0 {
 		h.broadcast(map[string]any{"type": "settings.update"})
+		// A listener rebind or a proxy-auth change moves the exposure state;
+		// say so once, and say nothing while the state stays the same.
+		h.LogProxyExposure()
 	}
 	return nil
 }

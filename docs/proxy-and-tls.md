@@ -99,6 +99,81 @@ signed by its local CA, decrypts the request, forwards it to the origin, and rec
 Installing the CA authorizes Interseptor to impersonate HTTPS sites on that client. Remove it after
 the engagement when it is no longer required.
 
+### Trust the CA on your system
+
+Download the certificate from **Settings → TLS / CA**, or from `http://127.0.0.1:9966/api/ca.crt`.
+The saved file is `interseptor-ca.crt` and the certificate's name is `Interseptor CA`. Install it in
+the store your test client actually uses: a system store, the NSS database Chrome and Chromium read
+on Linux, or Firefox's own store.
+
+**macOS.** The system keychain, used by Safari and Chrome:
+
+```bash
+sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain ~/Downloads/interseptor-ca.crt
+```
+
+Remove it with:
+
+```bash
+sudo security delete-certificate -c "Interseptor CA" -t /Library/Keychains/System.keychain
+```
+
+**Windows.** PowerShell as administrator; Edge and Chrome use this store:
+
+```powershell
+Import-Certificate -FilePath "$env:USERPROFILE\Downloads\interseptor-ca.crt" -CertStoreLocation Cert:\LocalMachine\Root
+```
+
+Remove it in **Manage computer certificates → Trusted Root Certification Authorities → Certificates**
+by deleting `Interseptor CA`.
+
+**Debian/Ubuntu.** For command-line tools such as curl:
+
+```bash
+sudo cp ~/Downloads/interseptor-ca.crt /usr/local/share/ca-certificates/interseptor.crt && sudo update-ca-certificates
+```
+
+Remove it with:
+
+```bash
+sudo rm /usr/local/share/ca-certificates/interseptor.crt && sudo update-ca-certificates --fresh
+```
+
+**Fedora/RHEL.** For command-line tools such as curl:
+
+```bash
+sudo cp ~/Downloads/interseptor-ca.crt /etc/pki/ca-trust/source/anchors/interseptor.crt && sudo update-ca-trust
+```
+
+Remove that file and run `sudo update-ca-trust` again.
+
+**Chrome and Chromium on Linux.** These do not read the system store; they use the NSS shared
+database. `certutil` comes from `libnss3-tools` on Debian/Ubuntu and `nss-tools` on Fedora:
+
+```bash
+certutil -d sql:$HOME/.pki/nssdb -A -t "C,," -n "Interseptor CA" -i ~/Downloads/interseptor-ca.crt
+```
+
+Since Chromium 146 a new profile creates `$HOME/.local/share/pki/nssdb`; an existing `~/.pki/nssdb`
+is still used. See [Chromium's certificate management notes](https://chromium.googlesource.com/chromium/src.git/+/main/docs/linux/cert_management.md).
+
+**Firefox.** Firefox keeps its own certificate store. On Windows and macOS, Firefox 120 and later also
+trusts certificates the user added to the system store, so the steps above can be enough. On Linux, or
+when that import is switched off, import the file in Firefox: **Settings → Privacy & Security →
+Certificates → View Certificates → Authorities → Import**, then tick **Trust this CA to identify
+websites**. See [Mozilla's instructions](https://wiki.mozilla.org/CA/AddRootToFirefox) and the
+[Firefox 120 release notes](https://www.firefox.com/en-US/firefox/120.0/releasenotes/).
+
+**Without installing anything.** One request proves interception works for a client without changing
+its trust store:
+
+```bash
+curl --cacert ~/.interseptor/ca/ca.crt -x http://127.0.0.1:8080 https://example.com/
+```
+
+The CA lives in the data directory, `~/.interseptor/ca/ca.crt` by default; `--data-dir` or
+`INTERSEPTOR_DATA_DIR` moves it. See [Projects and data](projects-and-data.md).
+
 ## Origin certificate verification
 
 Client trust and origin trust are separate TLS legs. The client trusts Interseptor's CA; Interseptor
@@ -207,6 +282,22 @@ explicitly (an `http2.Transport` with a custom dial) rather than inherited — a
 forwarding path, not a drop-in. If you need ClientHello mimicry today, chain Interseptor through an
 upstream proxy that performs it (see [Upstream proxies](#upstream-proxies)). The full assessment is in
 [issue #108](https://github.com/Veyal/interseptor/issues/108).
+
+## What the proxy changes
+
+Forwarding is not byte-transparent. These differences are normal, and they matter when a target or a
+test depends on the exact bytes.
+
+- Request headers are re-serialized. On an HTTP/1.1 connection to the origin they arrive in canonical
+  case (`Accept-Encoding`, not `accept-encoding`) and in sorted order, and Go's HTTP client adds
+  `Accept-Encoding: gzip` when the client sent none. Do not use the proxy to reproduce header order
+  or header case.
+- On intercepted HTTPS, request headers are limited to 1 MiB, and a larger head is answered with
+  `431 Request Header Fields Too Large` instead of being forwarded.
+- The `Alt-Svc` response header is removed before the response reaches the client, because it
+  advertises HTTP/3, which the proxy does not intercept. History keeps the original header.
+- A client that speaks something other than TLS inside a `CONNECT` tunnel is recorded with the tag
+  `non-tls-connect` instead of being reported as certificate pinning.
 
 ## Safe network checklist
 

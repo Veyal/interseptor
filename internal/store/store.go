@@ -161,6 +161,12 @@ const flowColumns = `id, ts, method, original_method, scheme, host, port, path, 
 		req_body_hash, res_body_hash, original_req_body_hash, original_res_body_hash,
 		req_len, res_len, mime, duration_ms, client_addr, error, flags, note, color`
 
+// schemaVersion is the project database schema this build writes. Raise it
+// whenever the schema or a migration in Open changes: a project file then says
+// which build produced it, so a binary that opens a newer one can report that
+// instead of failing on an unknown column.
+const schemaVersion = 1
+
 const schema = `
 CREATE TABLE IF NOT EXISTS flows (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -439,17 +445,28 @@ func storeDSN(dbPath string) string {
 
 // Open creates (or opens) the database and body store under dir.
 func Open(dir string) (*Store, error) {
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	// Project data is a capture of traffic to systems under test: session
+	// tokens, credentials and cookies end up in it. Keep the directory, the
+	// bodies and the database owner-only from the first byte, and close an
+	// install an older build created 0755/0644.
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
+	tightenMode(dir, 0o700)
 	if err := migrateDBFilename(dir); err != nil {
 		return nil, err
 	}
 	bodiesDir := filepath.Join(dir, "bodies")
-	if err := os.MkdirAll(bodiesDir, 0o755); err != nil {
+	if err := os.MkdirAll(bodiesDir, 0o700); err != nil {
 		return nil, err
 	}
-	db, err := sql.Open("sqlite", storeDSN(filepath.Join(dir, currentDBName)))
+	tightenMode(bodiesDir, 0o700)
+	dbPath := filepath.Join(dir, currentDBName)
+	if err := createPrivateFile(dbPath); err != nil {
+		return nil, err
+	}
+	tightenDBFiles(dbPath)
+	db, err := sql.Open("sqlite", storeDSN(dbPath))
 	if err != nil {
 		return nil, err
 	}
@@ -518,6 +535,12 @@ func Open(dir string) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
+	// Every step that can change the schema has run: record which schema this
+	// project now carries.
+	if err := recordSchemaVersion(db); err != nil {
+		db.Close()
+		return nil, err
+	}
 	// Best-effort like the old per-Open pass: a failed alignment rolls back,
 	// leaves the completion flag unset so the next Open retries, and never
 	// locks the operator out of the project.
@@ -533,6 +556,35 @@ func Open(dir string) (*Store, error) {
 	s.startFlowFlusher()
 	s.startWSFlusher()
 	return s, nil
+}
+
+// recordSchemaVersion stamps the database with schemaVersion once its
+// migrations have run. A database that already carries a higher number was
+// written by a newer build: it is kept as-is — lowering it would let the next
+// binary run old migrations against a schema it does not know — and the operator
+// gets one line saying that not everything in the file is understood.
+func recordSchemaVersion(db *sql.DB) error {
+	var have int
+	if err := db.QueryRow(`PRAGMA user_version`).Scan(&have); err != nil {
+		return err
+	}
+	if have >= schemaVersion {
+		if have > schemaVersion {
+			log.Printf("store: database schema %d is newer than this build (%d); some data may not be understood", have, schemaVersion)
+		}
+		return nil
+	}
+	// PRAGMA does not accept bind parameters; schemaVersion is a constant.
+	_, err := db.Exec(`PRAGMA user_version = ` + strconv.Itoa(schemaVersion))
+	return err
+}
+
+// SchemaVersion reports the schema version recorded in this project database
+// and the version this build writes. A database written by a newer build keeps
+// its higher number (see Open), so the pair can differ.
+func (s *Store) SchemaVersion() (database, build int) {
+	_ = s.db.QueryRow(`PRAGMA user_version`).Scan(&database)
+	return database, schemaVersion
 }
 
 // flowIDHighWater returns the largest flow id this project has ever used, so a

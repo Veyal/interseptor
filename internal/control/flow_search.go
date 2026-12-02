@@ -1,9 +1,12 @@
 package control
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"strings"
 
@@ -42,6 +45,60 @@ func normalizeFlowSearchScope(scope string) string {
 	default:
 		return "anywhere"
 	}
+}
+
+// SearchScriptRunner evaluates saved-search predicates. The flow-search routes
+// accept scripts from callers that are not trusted, and a predicate's memory is
+// not bounded inside this process, so cmd wires a runner that evaluates in a
+// short-lived worker process (internal/searchworker). A script error comes back
+// as the script's own text, as a *searchscript.RunError when it was raised on a
+// captured flow; a stopped or failed evaluation is one of the searchscript.Err*
+// values.
+type SearchScriptRunner interface {
+	// Validate reports why source is not a usable predicate, or nil.
+	Validate(ctx context.Context, source string) error
+	// Match validates source and evaluates it against flows(), one result per
+	// flow in order. flows is called at most once, and only when the runner is
+	// ready to evaluate, so a search that is waiting holds no flow bodies.
+	Match(ctx context.Context, source string, flows func() []searchscript.Flow) ([]bool, error)
+}
+
+// searchScripts is the runner in use: SearchScripts, or in-process when unset.
+func (h *Hub) searchScripts() SearchScriptRunner {
+	if h.SearchScripts != nil {
+		return h.SearchScripts
+	}
+	return searchscript.InProcess{}
+}
+
+// errSearchResultCount: a runner answered for a different number of flows than
+// it was given.
+var errSearchResultCount = fmt.Errorf("%w: wrong number of results", searchscript.ErrWorker)
+
+// writeFlowSearchError answers a failed flow search. Everything is the caller's
+// to fix and is a 400 with the error's text, except a search that found no free
+// worker (429) and a worker that failed (503, with the reason logged instead of
+// shown: it can name local paths).
+func writeFlowSearchError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, searchscript.ErrBusy):
+		httpErr(w, http.StatusTooManyRequests, searchscript.ErrBusy.Error())
+	case errors.Is(err, searchscript.ErrWorker):
+		log.Printf("control: flow search: %v", err)
+		httpErr(w, http.StatusServiceUnavailable, searchscript.ErrWorker.Error())
+	default:
+		httpErr(w, http.StatusBadRequest, err.Error())
+	}
+}
+
+// validSearchScript reports whether source is a usable predicate, answering
+// the request when it is not.
+func (h *flowAPI) validSearchScript(w http.ResponseWriter, r *http.Request, source string) bool {
+	if err := h.searchScripts().Validate(r.Context(), source); err != nil {
+		writeFlowSearchError(w, err)
+		return false
+	}
+	return true
 }
 
 func (h *flowAPI) listFlowSearches(w http.ResponseWriter, _ *http.Request) {
@@ -103,31 +160,50 @@ func (h *flowAPI) deleteFlowSearch(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *flowAPI) testFlowSearch(w http.ResponseWriter, r *http.Request) {
-	input, script, ok := decodeFlowSearch(w, r)
+	input, ok := decodeFlowSearch(w, r)
 	if !ok {
 		return
 	}
-	if input.FlowID == 0 {
-		writeJSON(w, http.StatusOK, map[string]any{"valid": true, "name": input.Name, "scope": input.Scope, "compiled": script != nil})
+	if input.FlowID != 0 {
+		h.testFlowSearchOnFlow(w, r, input)
 		return
 	}
-	flow, err := h.st.GetFlow(input.FlowID)
-	if err != nil {
-		httpNotFoundOrInternal(w, err, "flow not found")
-		return
+	if h.validSearchScript(w, r, input.Script) {
+		writeJSON(w, http.StatusOK, map[string]any{"valid": true, "name": input.Name, "scope": input.Scope, "compiled": true})
 	}
-	budget := int64(maxFlowScriptTotalBodyBytes)
-	matched, err := script.MatchContext(r.Context(), searchScriptFlow(h, flow, &budget))
-	if err != nil {
+}
+
+// testFlowSearchOnFlow checks the script and runs it on one captured flow, in a
+// single evaluation. A rejected script is reported before a missing flow.
+func (h *flowAPI) testFlowSearchOnFlow(w http.ResponseWriter, r *http.Request, input flowSearchInput) {
+	var flow *store.Flow
+	var lookupErr error
+	matched, err := h.searchScripts().Match(r.Context(), input.Script, func() []searchscript.Flow {
+		if flow, lookupErr = h.st.GetFlow(input.FlowID); lookupErr != nil {
+			return nil
+		}
+		budget := int64(maxFlowScriptTotalBodyBytes)
+		return []searchscript.Flow{searchScriptFlow(h, flow, &budget)}
+	})
+	var onFlow *searchscript.RunError
+	switch {
+	case errors.As(err, &onFlow):
+		// The script chose this text and may have put flow content in it.
 		httpErr(w, http.StatusBadRequest, "search script execution failed")
-		return
+	case err != nil:
+		writeFlowSearchError(w, err)
+	case lookupErr != nil:
+		httpNotFoundOrInternal(w, lookupErr, "flow not found")
+	case flow == nil || len(matched) != 1:
+		writeFlowSearchError(w, errSearchResultCount)
+	default:
+		writeJSON(w, http.StatusOK, map[string]any{"valid": true, "name": input.Name, "scope": input.Scope, "compiled": true, "flowId": flow.ID, "matched": matched[0]})
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"valid": true, "name": input.Name, "scope": input.Scope, "compiled": true, "flowId": flow.ID, "matched": matched})
 }
 
 func (h *flowAPI) saveFlowSearch(w http.ResponseWriter, r *http.Request, status int, pathName string) {
-	input, _, ok := decodeFlowSearch(w, r)
-	if !ok {
+	input, ok := decodeFlowSearch(w, r)
+	if !ok || !h.validSearchScript(w, r, input.Script) {
 		return
 	}
 	if pathName != "" {
@@ -170,23 +246,20 @@ func (h *flowAPI) saveFlowSearch(w http.ResponseWriter, r *http.Request, status 
 	writeJSON(w, status, map[string]any{"name": saved.Name, "scope": saved.Scope})
 }
 
-func decodeFlowSearch(w http.ResponseWriter, r *http.Request) (flowSearchInput, *searchscript.Script, bool) {
+// decodeFlowSearch reads a search definition. The script is not checked here:
+// that takes a SearchScriptRunner (see validSearchScript).
+func decodeFlowSearch(w http.ResponseWriter, r *http.Request) (flowSearchInput, bool) {
 	var input flowSearchInput
 	if !decodeLimitedJSONDisallowUnknownFields(w, r, maxFlowSearchRequestBytes, &input) {
-		return flowSearchInput{}, nil, false
+		return flowSearchInput{}, false
 	}
 	input.Name = strings.TrimSpace(input.Name)
 	input.Scope = normalizeFlowSearchScope(input.Scope)
 	if input.Name == "" || strings.ContainsAny(input.Name, "/\\") {
 		httpErr(w, http.StatusBadRequest, "invalid flow search name")
-		return flowSearchInput{}, nil, false
+		return flowSearchInput{}, false
 	}
-	script, err := searchscript.Compile(input.Script)
-	if err != nil {
-		httpErr(w, http.StatusBadRequest, err.Error())
-		return flowSearchInput{}, nil, false
-	}
-	return input, script, true
+	return input, true
 }
 
 func (h *flowAPI) loadFlowSearches() ([]savedFlowSearch, error) {
@@ -274,30 +347,33 @@ func withScanStopped(resp map[string]any, scan inScopeScan, sortKey string) map[
 	return resp
 }
 
+// matchFlowScript narrows filter to the candidate flows the saved script
+// accepts. The candidates and their bodies are loaded only once the runner is
+// ready, so at most that many searches hold flow bodies at a time.
 func (h *flowAPI) matchFlowScript(r *http.Request, filter *store.FlowFilter, source string) (string, error) {
-	script, err := searchscript.Compile(source)
-	if err != nil {
-		return "", err
-	}
 	candidates := *filter
 	candidates.Search = ""
 	candidates.SearchScope = ""
 	candidates.Limit = maxFlowScriptCandidates
-	flows, err := h.st.QueryFlowsFilter(candidates)
-	if err != nil {
+	var flows []*store.Flow
+	var queryErr error
+	matched, err := h.searchScripts().Match(r.Context(), source, func() []searchscript.Flow {
+		if flows, queryErr = h.st.QueryFlowsFilter(candidates); queryErr != nil {
+			return nil
+		}
+		return h.searchScriptFlows(flows)
+	})
+	switch {
+	case err != nil:
 		return "", err
+	case queryErr != nil:
+		return "", queryErr
+	case len(matched) != len(flows):
+		return "", errSearchResultCount
 	}
 	ids := make([]int64, 0, len(flows))
-	bodyBudget := int64(maxFlowScriptTotalBodyBytes)
-	for _, flow := range flows {
-		if err := r.Context().Err(); err != nil {
-			return "", err
-		}
-		matched, err := script.MatchContext(r.Context(), searchScriptFlow(h, flow, &bodyBudget))
-		if err != nil {
-			return "", err
-		}
-		if matched {
+	for i, flow := range flows {
+		if matched[i] {
 			ids = append(ids, flow.ID)
 		}
 	}
@@ -307,6 +383,17 @@ func (h *flowAPI) matchFlowScript(r *http.Request, filter *store.FlowFilter, sou
 		return fmt.Sprintf("Saved search scanned the latest %d filtered flows.", maxFlowScriptCandidates), nil
 	}
 	return "", nil
+}
+
+// searchScriptFlows is what a predicate sees of flows: their fields and the
+// start of each body, within one body budget for all of them.
+func (h *flowAPI) searchScriptFlows(flows []*store.Flow) []searchscript.Flow {
+	out := make([]searchscript.Flow, 0, len(flows))
+	bodyBudget := int64(maxFlowScriptTotalBodyBytes)
+	for _, flow := range flows {
+		out = append(out, searchScriptFlow(h, flow, &bodyBudget))
+	}
+	return out
 }
 
 func searchScriptFlow(h *flowAPI, flow *store.Flow, bodyBudget *int64) searchscript.Flow {

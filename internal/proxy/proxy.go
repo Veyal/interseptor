@@ -76,6 +76,7 @@ type Server struct {
 	suppressed               suppressedLog // recent drops, so a filtered capture is not silent
 	suppressAndroidTelemetry atomic.Bool   // Android background traffic bypasses capture processing when set
 	invisible                atomic.Bool   // when set, origin-form requests (no absolute URI) are forwarded from the Host header
+	maxMITMHeader            atomic.Int64  // cap on an intercepted HTTPS/1.1 request head; 0 → defaultMITMHeaderBytes
 
 	// TLS-bypass: CONNECTs to a matching host are tunneled raw (no MITM) so the
 	// client's pinning/handshake reaches the real origin and the app keeps working.
@@ -116,6 +117,19 @@ func (s *Server) isSelfPort(port int) bool {
 		}
 	}
 	return false
+}
+
+// SetMaxMITMHeaderBytes caps the request head parsed on an intercepted
+// HTTPS/1.1 tunnel. n <= 0 restores the default (1 MiB, the same cap net/http
+// applies to the plain-HTTP listener).
+func (s *Server) SetMaxMITMHeaderBytes(n int) { s.maxMITMHeader.Store(int64(n)) }
+
+// mitmHeaderLimit is the cap in force, defaulting when nothing was set.
+func (s *Server) mitmHeaderLimit() int64 {
+	if n := s.maxMITMHeader.Load(); n > 0 {
+		return n
+	}
+	return defaultMITMHeaderBytes
 }
 
 // refuseSelfDial is a net.Dialer Control hook. It sees the resolved address, so
@@ -439,6 +453,14 @@ func copyHeader(dst, src http.Header) {
 	}
 }
 
+// stripClientOnlyHeaders removes response headers that must not reach the
+// client but are kept in the recorded flow. Alt-Svc advertises HTTP/3, which
+// this proxy does not intercept (it is UDP): a client that follows it leaves the
+// proxy and its traffic silently stops appearing in History.
+func stripClientOnlyHeaders(h http.Header) {
+	h.Del("Alt-Svc")
+}
+
 // ServeHTTP dispatches: CONNECT → TLS MITM; absolute-URI → HTTP forward proxy.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodConnect {
@@ -571,6 +593,15 @@ func (s *Server) handleConnect(w http.ResponseWriter, r *http.Request) {
 			// without recording a TLS failure or auto-bypassing the host.
 			return
 		}
+		// A client that speaks something other than TLS inside the tunnel (plain
+		// HTTP, SSH) gets a bad-record-header error, not a certificate rejection.
+		// Treating that as pinning would auto-bypass a host that never pinned
+		// anything, losing interception of its later, real HTTPS traffic.
+		var recordErr tls.RecordHeaderError
+		if errors.As(err, &recordErr) {
+			s.recordNonTLSConnect(logicalHost, port, clientConn.RemoteAddr().String(), r, connectStarted, suppression)
+			return
+		}
 		s.recordTLSFailure(logicalHost, port, clientConn.RemoteAddr().String(), r, connectStarted, err, suppression)
 		// The client rejected our leaf (pinning or untrusted CA). If auto-bypass is
 		// on, add this host so the app's next attempt tunnels through and works.
@@ -589,16 +620,26 @@ func (s *Server) handleConnect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	br := bufio.NewReader(tlsConn)
+	// The cap sits under bufio so it counts every byte the head parser pulls in,
+	// then is disarmed for the body: a large upload must still stream.
+	hl := &headLimitReader{r: tlsConn}
+	br := bufio.NewReader(hl)
 	for {
 		// Reap tunnels left idle between requests. The deadline is cleared once a
 		// request arrives, so in-flight requests, slow bodies, and long-lived
 		// WebSocket splices (which are legitimately idle) are never affected.
 		tlsConn.SetReadDeadline(time.Now().Add(tunnelIdleTimeout))
+		hl.arm(s.mitmHeaderLimit() + headReadAheadSlack)
 		req, err := http.ReadRequest(br)
 		if err != nil {
-			return // EOF, idle timeout, or malformed → close tunnel
+			// Only the cap produces this error; everything else (EOF, idle
+			// timeout, malformed head) closes the tunnel without a reply.
+			if errors.Is(err, errHeaderTooLarge) || hl.hit {
+				writeHeadTooLarge(tlsConn)
+			}
+			return
 		}
+		hl.disarm()
 		tlsConn.SetReadDeadline(time.Time{})
 		if !s.mitmExchange(tlsConn, br, req, dialHost, logicalHost, port) {
 			return
@@ -918,6 +959,7 @@ func (s *Server) tunnelUpgrade(clientConn net.Conn, clientReader *bufio.Reader, 
 	flow.ResHeaders = resp.Header.Clone()
 	flow.Mime = resp.Header.Get("Content-Type")
 	flow.DurationMs = time.Since(flow.TS).Milliseconds()
+	stripClientOnlyHeaders(resp.Header)
 
 	// Relay the handshake head verbatim (do NOT strip hop headers — Connection
 	// and Upgrade are the handshake) without consuming the upgraded stream.
@@ -1576,6 +1618,7 @@ func (s *Server) writeResponseHTTP(w http.ResponseWriter, resp *http.Response, f
 		return
 	} else if transformed {
 		copyHeader(w.Header(), hdr)
+		stripClientOnlyHeaders(w.Header())
 		w.WriteHeader(st)
 		_, werr := w.Write(body)
 		if werr == nil {
@@ -1606,6 +1649,8 @@ func (s *Server) writeResponseHTTP(w http.ResponseWriter, resp *http.Response, f
 		resp.TransferEncoding = []string{"chunked"}
 	}
 	copyHeader(w.Header(), resp.Header)
+	// After the flow snapshot above: the capture keeps the origin's Alt-Svc.
+	stripClientOnlyHeaders(w.Header())
 	if len(resp.Trailer) > 0 {
 		// Declare announced trailer keys before the body so the server emits them.
 		tk := make([]string, 0, len(resp.Trailer))
@@ -1678,6 +1723,8 @@ func (s *Server) writeResponseConn(conn net.Conn, resp *http.Response, flow *pro
 		flow.Status, flow.ResHeaders, flow.Mime = st, hdr.Clone(), hdr.Get("Content-Type")
 		flow.ResBodyHash, flow.ResLen = s.storeBytes(body)
 		flow.DurationMs = time.Since(flow.TS).Milliseconds()
+		// The flow keeps its own clone above, so the copy going out is stripped.
+		stripClientOnlyHeaders(hdr)
 		werr := writeRawResponse(conn, st, hdr, body)
 		if werr != nil {
 			flow.Flags |= store.FlagCaptureError
@@ -1689,6 +1736,9 @@ func (s *Server) writeResponseConn(conn net.Conn, resp *http.Response, flow *pro
 	flow.Status = resp.StatusCode
 	flow.ResHeaders = resp.Header.Clone()
 	flow.Mime = resp.Header.Get("Content-Type")
+	// resp.Header is what resp.Write puts on the wire below; strip after the
+	// snapshot so the captured flow keeps the origin's Alt-Svc.
+	stripClientOnlyHeaders(resp.Header)
 
 	removeHopHeaders(resp.Header)
 

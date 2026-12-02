@@ -5,8 +5,9 @@ on:
     tags:
       - 'v*'
 
+# Least privilege by default; only the publish job may write to the repository.
 permissions:
-  contents: write
+  contents: read
 
 env:
   # Candidate validation and publication must use the same reviewed toolchain.
@@ -16,14 +17,14 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: go.mod
           # go.mod only sets the minimum; ship binaries built with the latest
           # patch release so they carry current standard-library fixes.
           check-latest: true
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
       - run: go vet ./...
@@ -36,14 +37,14 @@ jobs:
   ui-smoke:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: go.mod
           # go.mod only sets the minimum; ship binaries built with the latest
           # patch release so they carry current standard-library fixes.
           check-latest: true
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
       - run: scripts/ui_smoke.sh
@@ -52,23 +53,23 @@ jobs:
     needs: test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: go.mod
           # go.mod only sets the minimum; ship binaries built with the latest
           # patch release so they carry current standard-library fixes.
           check-latest: true
       - name: Build GoReleaser snapshot candidate
-        uses: goreleaser/goreleaser-action@v6
+        uses: goreleaser/goreleaser-action@e435ccd777264be153ace6237001ef4d979d3a7a # v6.4.0
         with:
           version: ${{ env.GORELEASER_VERSION }}
           args: release --snapshot --clean
         env:
           CGO_ENABLED: 0
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: release-candidate-dist
           path: dist/
@@ -78,7 +79,7 @@ jobs:
     needs: candidate
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: release-candidate-dist
           path: dist
@@ -97,7 +98,7 @@ jobs:
               *.zip) members="$(unzip -Z1 "$archive")" ;;
               *) echo "unsupported archive: $archive" >&2; return 1 ;;
             esac
-            for wanted in "$binary" README.md LICENSE; do
+            for wanted in "$binary" README.md LICENSE THIRD_PARTY_NOTICES.md; do
               found=0
               while IFS= read -r member; do
                 if [[ "$member" == "$wanted" || "$member" == */"$wanted" ]]; then
@@ -147,10 +148,10 @@ jobs:
     needs: test
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: go.mod
           # go.mod only sets the minimum; ship binaries built with the latest
@@ -166,6 +167,9 @@ jobs:
           test -x "$APP/Contents/MacOS/interseptor-macapp"
           test -x "$APP/Contents/MacOS/InterseptorApp"
           plutil -lint "$APP/Contents/Info.plist"
+          # A published app is a binary distribution: the licenses must be inside it.
+          test -s "$APP/Contents/Resources/LICENSE"
+          test -s "$APP/Contents/Resources/THIRD_PARTY_NOTICES.md"
           expected_version="interseptor v${GITHUB_REF_NAME#v}"
           actual_version="$("$APP/Contents/MacOS/interseptor" version)"
           [[ "$actual_version" == "$expected_version" ]] || {
@@ -180,7 +184,7 @@ jobs:
           [[ ${#dmgs[@]} -ge 1 ]]
       - name: Archive app bundle
         run: ditto -c -k --keepParent dist/macos/Interseptor.app dist/macos/Interseptor-${{ github.ref_name }}-unsigned.zip
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: release-macos-assets
           path: |
@@ -191,24 +195,27 @@ jobs:
   publish:
     needs: [validate-candidate, macos-app, ui-smoke]
     runs-on: ubuntu-latest
+    # The only job that creates the release (GoReleaser, then `gh release upload`).
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: go.mod
           # go.mod only sets the minimum; ship binaries built with the latest
           # patch release so they carry current standard-library fixes.
           check-latest: true
       - name: Publish validated GoReleaser release
-        uses: goreleaser/goreleaser-action@v6
+        uses: goreleaser/goreleaser-action@e435ccd777264be153ace6237001ef4d979d3a7a # v6.4.0
         with:
           version: ${{ env.GORELEASER_VERSION }}
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: release-macos-assets
           path: validated-macos

@@ -826,3 +826,52 @@ func TestUIHiddenUtilityOutranksComponentDisplayRules(t *testing.T) {
 		t.Fatal("a single-class .u-hidden rule loses to .btn; keep only the doubled selector")
 	}
 }
+
+func TestUIContrastControlLinePrimaryHoverAndBaseCSSParity(t *testing.T) {
+	css := readUIAsset(t, "app.css")
+	for _, theme := range []struct {
+		name, prefix string
+	}{
+		{"dark", ":root{"},
+		{"light", `:root[data-theme="light"]{`},
+		{"hc", `:root[data-theme="hc"]{`},
+	} {
+		vars := parseThemeBlock(t, css, theme.prefix)
+		if _, ok := vars["--control-line"]; !ok {
+			t.Errorf("%s theme missing --control-line", theme.name)
+			continue
+		}
+		if theme.name != "dark" {
+			base := parseThemeBlock(t, css, ":root{")
+			for k, v := range base {
+				if _, ok := vars[k]; !ok {
+					vars[k] = v
+				}
+			}
+		}
+		page := resolve(t, vars, vars["--bg"], rgb{255, 255, 255}, 0)
+		bg3 := resolve(t, vars, vars["--bg3"], page, 0)
+		ctrl := resolve(t, vars, vars["--control-line"], bg3, 0)
+		if got := contrastRatio(ctrl, bg3); got < 3.0 {
+			t.Errorf("%s --control-line on --bg3 = %.2f:1, want >= 3.0:1", theme.name, got)
+		}
+	}
+	requireUIContains(t, css,
+		".btn.accent:hover,.btn-primary:hover{color:var(--onAccent);background:var(--accentSolid);border-color:var(--accentSolid);",
+		`:root[data-theme="hc"] .ui-select-btn .ui-select-trigger{border-color:var(--line)}`,
+	)
+	surfaces := readUIAsset(t, "surfaces.css")
+	requireUIContains(t, surfaces,
+		".cmdk-input:focus-visible{outline:none;box-shadow:inset 0 -2px 0 var(--focus-ring)}",
+		".cmdk-sub{opacity:1;color:var(--fg3)",
+	)
+	findings := readUIAsset(t, "findings.css")
+	requireUIContains(t, findings,
+		".find-browser .find-row .find-meta .sep{opacity:1;color:var(--fg3)}",
+		".find-rail .btn.find-rail-toggle{display:none;",
+		".find-impact{display:grid;grid-template-columns:92px minmax(0,1fr);gap:12px;",
+		".find-why{display:grid;grid-template-columns:92px minmax(0,1fr);gap:12px;",
+	)
+	rep := executableJS(readUIAsset(t, "js/repeater.js"))
+	requireUIContains(t, rep, `id: 'repAttach', icon: 'attach', text: 'Attach as evidence', cls: 'btn xs'`)
+}

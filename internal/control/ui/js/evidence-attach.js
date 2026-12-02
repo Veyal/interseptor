@@ -109,6 +109,12 @@ export function readinessPips(readiness) {
   return { passed: 0, total: 0, label: readiness.stage ? 'ready' : 'readiness unknown' };
 }
 
+export function readinessBadgeText(pips) {
+  if (!pips) return '';
+  if (pips.total > 0) return `${pips.total} ${pips.total === 1 ? 'gap' : 'gaps'}`;
+  return pips.label === 'ready' ? 'Ready' : '';
+}
+
 export function findingOptionLabel(f) {
   return `#${f.id} ${f.title}, ${f.severity}, ${readinessPips(f.readiness).label}`;
 }
@@ -293,12 +299,13 @@ function optionNode(id, label, sub, pips) {
   li.setAttribute('aria-selected', 'false');
   li.append(el('span', 'attach-opt-title', label));
   if (sub) li.append(el('span', 'attach-opt-sub', sub));
-  if (pips) {
-    const p = el('span', 'attach-pips');
-    p.setAttribute('aria-hidden', 'true');
-    for (let i = 0; i < pips.total; i++) p.append(el('span', 'attach-pip' + (i < pips.passed ? ' is-on' : '')));
-    li.append(p, el('span', 'u-sr', pips.label));
+  const badge = readinessBadgeText(pips);
+  if (badge) {
+    const pill = el('span', 'attach-ready-pill' + (badge === 'Ready' ? ' is-ready' : ''), badge);
+    pill.setAttribute('aria-hidden', 'true');
+    li.append(pill);
   }
+  if (pips) li.append(el('span', 'u-sr', pips.label));
   return li;
 }
 
@@ -333,7 +340,7 @@ function pickFinding(core, anchor) {
     let items = [];
     let rows = [];
     let active = 0;
-    const finish = (value) => { closePicker(!value); resolve(value); };
+    const finish = (value) => { closePicker(true); resolve(value); };
     const setActive = (i) => {
       active = Math.max(0, Math.min(rows.length - 1, i));
       rows.forEach((r, n) => r.node.setAttribute('aria-selected', n === active ? 'true' : 'false'));
@@ -347,7 +354,7 @@ function pickFinding(core, anchor) {
       found.forEach((f) => rows.push({ node: optionNode('attachOpt' + f.id, `#${f.id} ${f.title}`, f.severity, readinessPips(f.readiness)), value: { id: f.id } }));
       rows.forEach((r) => { r.node.addEventListener('click', () => finish(r.value)); list.append(r.node); });
       status.textContent = found.length + (found.length === 1 ? ' finding' : ' findings');
-      setActive(input.value.trim() && found.length ? 1 : 0);
+      setActive(found.length ? 1 : 0);
     };
     input.addEventListener('input', render);
     root.addEventListener('keydown', (e) => {

@@ -11,14 +11,21 @@ import (
 // It talks to the running Interseptor process, so MCP always matches the version
 // you have live on :9966 after restart (no separate stdio subprocess to refresh).
 func mcpHTTPClientConfig(baseURL string) map[string]any {
+	return mcpHTTPClientConfigWithAuth(baseURL, false)
+}
+
+func mcpHTTPClientConfigWithAuth(baseURL string, hasKeys bool) map[string]any {
 	if baseURL == "" {
 		baseURL = "http://127.0.0.1:9966"
 	}
 	cfg := map[string]any{
 		"url": baseURL + "/mcp",
 	}
-	// Optional auth when API keys exist — set INTERSEPTOR_MCP_API_KEY in the env
-	// block of your MCP client config if you created keys in Settings → API & MCP.
+	if hasKeys {
+		cfg["headers"] = map[string]string{
+			"Authorization": "Bearer <YOUR_API_KEY>",
+		}
+	}
 	return map[string]any{
 		"mcpServers": map[string]any{
 			"interseptor": cfg,
@@ -27,23 +34,35 @@ func mcpHTTPClientConfig(baseURL string) map[string]any {
 }
 
 func mcpStdioClientConfig(baseURL string) map[string]any {
+	return mcpStdioClientConfigWithAuth(baseURL, false)
+}
+
+func mcpStdioClientConfigWithAuth(baseURL string, hasKeys bool) map[string]any {
 	if baseURL == "" {
 		baseURL = "http://127.0.0.1:9966"
+	}
+	env := map[string]string{
+		"INTERSEPTOR_CONTROL_URL": baseURL,
+	}
+	if hasKeys {
+		env["INTERSEPTOR_MCP_API_KEY"] = "<YOUR_API_KEY>"
 	}
 	return map[string]any{
 		"mcpServers": map[string]any{
 			"interseptor": map[string]any{
 				"command": "interseptor",
 				"args":    []string{"mcp"},
-				"env": map[string]any{
-					"INTERSEPTOR_CONTROL_URL": baseURL,
-				},
+				"env":     env,
 			},
 		},
 	}
 }
 
 func mcpDescriptorForRequest(host string) map[string]any {
+	return mcpDescriptorForRequestWithAuth(host, false)
+}
+
+func mcpDescriptorForRequestWithAuth(host string, hasKeys bool) map[string]any {
 	base := "http://" + host
 	out := make(map[string]any, len(mcpDescriptor)+4)
 	for k, v := range mcpDescriptor {
@@ -54,8 +73,8 @@ func mcpDescriptorForRequest(host string) map[string]any {
 		base,
 	)
 	out["documentation"] = version.Docs()
-	out["clientConfig"] = mcpHTTPClientConfig(base)
-	out["stdioClientConfig"] = mcpStdioClientConfig(base)
+	out["clientConfig"] = mcpHTTPClientConfigWithAuth(base, hasKeys)
+	out["stdioClientConfig"] = mcpStdioClientConfigWithAuth(base, hasKeys)
 	out["httpTransport"] = map[string]any{
 		"type": "streamable-http",
 		"url":  base + "/mcp",

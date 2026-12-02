@@ -41,10 +41,18 @@ func (s *Store) AttachGlobalKeys(globalDir string) error {
 	if globalDir == "" {
 		return fmt.Errorf("store.AttachGlobalKeys: empty globalDir")
 	}
-	if err := os.MkdirAll(globalDir, 0o755); err != nil {
+	// keys.db holds API-key hashes and the IP allowlist, and the directory
+	// around it holds the CA: both are owner-only for a fresh install and
+	// closed on the next start for one an older build created.
+	if err := os.MkdirAll(globalDir, 0o700); err != nil {
 		return err
 	}
+	tightenMode(globalDir, 0o700)
 	path := filepath.Join(globalDir, "keys.db")
+	if err := createPrivateFile(path); err != nil {
+		return err
+	}
+	tightenDBFiles(path)
 	dsn := "file:" + dsnPathEscaper.Replace(path) +
 		"?_pragma=busy_timeout(10000)" +
 		"&_pragma=journal_mode(WAL)" +

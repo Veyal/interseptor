@@ -15,7 +15,7 @@ const to = src.indexOf('/* ---- copy helpers ---- */');
 assert.ok(from > 0 && to > from, 'core.js keeps the highlighter region');
 const body = [line('export const esc='), line('export const escAttr='), src.slice(from, to)].join('\n').replace(/export /g, '');
 const { esc, beautifyBody, highlightJSON, highlightMarkup, highlightCSS, highlightBodyText, PRETTY_MAX } = new Function(
-  'fmtSize', 'withBaseHref',
+  'fmtSize', 'withRenderPolicy',
   body + '\nreturn {esc,beautifyBody,highlightJSON,highlightMarkup,highlightCSS,highlightBodyText,PRETTY_MAX};',
 )(String, (x) => x);
 

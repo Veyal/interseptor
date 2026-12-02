@@ -58,6 +58,7 @@
 }
 
 /* ---- phones: Filters become a bottom sheet, rows become two-line cards ---- */
+.inspect-mobile-bar{display:none}
 @media (max-width:720px){
   html[data-soft-keyboard="true"] .proxy-filters-pop{bottom:0}
   .proxy-filters-pop{position:fixed;left:var(--safe-l);right:var(--safe-r);bottom:calc(var(--bottomnav-h) + var(--safe-b));z-index:var(--z-popover);max-height:70dvh;overflow:auto;padding:var(--sp-4);border:1px solid var(--line);border-radius:12px 12px 0 0;box-shadow:var(--elev-3)}
@@ -66,7 +67,10 @@
   /* The phone panel scrolls as a whole; the list keeps four cards above the
      inspector instead of collapsing to a 100px inner scroller. */
   #panel-proxy.active #rows{min-height:calc(56px * 4)}
-  #panel-proxy.active #inspect{flex:none}
+  #panel-proxy.active #inspect{flex:none;height:auto;min-height:280px}
+  .inspect-mobile-bar{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-2);padding:var(--sp-2) var(--sp-3);border-bottom:1px solid var(--line);background:var(--bg2)}
+  .inspect-mobile-bar .seg button,.inspect-mobile-bar .btn{min-height:36px}
+  #inspect[data-mobile-side="req"]>.inspect-pane-res,#inspect[data-mobile-side="res"]>.inspect-pane-req{display:none}
   #tlsDiagBanner .tls-diag-detail{display:none}
   #panel-proxy #rows .trow{
     grid-template-columns:auto minmax(0,1fr) auto 7.5rem var(--hit-min);

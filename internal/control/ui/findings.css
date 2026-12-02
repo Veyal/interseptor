@@ -41,7 +41,7 @@
 .find-browser .find-row .find-meta{grid-column:1;grid-row:2;display:flex;align-items:center;gap:var(--sp-1);min-width:0;overflow:hidden;white-space:nowrap;font-family:var(--mono);font-size:var(--fs-xs);line-height:1.4;color:var(--fg3)}
 .find-browser .find-row .find-meta>span{flex:none}
 .find-browser .find-row .find-meta .find-meta-host{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.find-browser .find-row .find-meta .sep{opacity:.45}
+.find-browser .find-row .find-meta .sep{opacity:1;color:var(--fg3)}
 .find-st{display:inline-flex;align-items:center;gap:var(--sp-1)}
 .find-st .icon{width:11px;height:11px}
 .find-ev{grid-column:2;grid-row:1/3;display:inline-flex;align-items:center;gap:var(--sp-1);font-family:var(--mono);font-size:var(--fs-xs);font-variant-numeric:tabular-nums;color:var(--fg2)}
@@ -112,13 +112,13 @@
 .find-claim{max-width:70ch}
 .find-claim-lead{margin:0;font-size:calc(var(--fs-xl) + 1px);line-height:1.5;color:var(--fg);letter-spacing:-.005em;white-space:pre-wrap;overflow-wrap:anywhere}
 .find-impact-block{display:grid;gap:10px;max-width:70ch}
-.find-impact{display:flex;gap:10px;font-size:var(--fs-lg);line-height:1.55;color:var(--fg2);border-left:2px solid var(--sv);padding:1px 0 1px 11px;min-width:0}
+.find-impact{display:grid;grid-template-columns:92px minmax(0,1fr);gap:12px;font-size:var(--fs-lg);line-height:1.55;color:var(--fg2);border-left:2px solid var(--sv);padding:1px 0 1px 11px;min-width:0}
 .find-impact .md,.find-why .md{min-width:0;overflow-wrap:anywhere}
 .find-impact .md>:first-child,.find-why .md>:first-child{margin-top:0}
 .find-impact .md>:last-child,.find-why .md>:last-child{margin-bottom:0}
 .find-tag{flex:none;font:600 var(--fs-xs) var(--mono);letter-spacing:.09em;text-transform:uppercase;color:var(--fg3)}
 .find-impact-tag{color:var(--sv);padding-top:3px}
-.find-why{display:flex;gap:10px;font-size:var(--fs-md);line-height:1.55;color:var(--fg2);padding-left:13px;min-width:0}
+.find-why{display:grid;grid-template-columns:92px minmax(0,1fr);gap:12px;font-size:var(--fs-md);line-height:1.55;color:var(--fg2);padding-left:13px;min-width:0}
 .find-why .find-tag{padding-top:2px}
 .find-sec-hd{display:flex;align-items:center;gap:9px;border-bottom:1px solid var(--line);padding-bottom:5px;margin-bottom:11px}
 .find-workspace .find-sec-hd h3{margin:0;font:600 var(--fs-sm) var(--mono);letter-spacing:.09em;text-transform:uppercase;color:var(--fg2)}
@@ -190,7 +190,7 @@
 /* clip, not hidden: a scroll container's automatic minimum height is 0, which let
    the narrow-layout grid row collapse to 2px and the opened rail paint over the
    document. */
-.find-rail-toggle{display:none;width:100%;justify-content:flex-start;gap:8px;border:0;border-radius:0;background:none}
+.find-rail .btn.find-rail-toggle{display:none;width:100%;justify-content:flex-start;gap:8px;border:0;border-radius:0;background:none}
 .find-rail-caret{width:11px;height:11px;flex:none}
 .find-rail.is-open .find-rail-caret{transform:rotate(180deg)}
 .find-rail-sum{margin-left:auto;font:var(--fs-xs) var(--mono);color:var(--fg3)}
@@ -246,7 +246,7 @@
   .find-workspace-content{grid-template-columns:minmax(0,1fr);row-gap:16px}
   .find-rail,.find-doc-col{grid-column:1}
   .find-doc-col{grid-row:2}
-  .find-rail-toggle{display:flex;align-items:center}
+  .find-rail .btn.find-rail-toggle{display:flex;align-items:center}
   .find-rail:not(.is-open) .find-rail-body{display:none}
   /* Collapsed it is a control, not a panel: a bordered 32px card with its body
      hidden and the claim starting outside it reads as a box that got cropped. */

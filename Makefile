@@ -1,4 +1,4 @@
-.PHONY: build test race vet check fmt-check ui-smoke audit-digest vulncheck run clean macos-app
+.PHONY: build test race vet lint check fmt-check ui-smoke audit-digest notices vulncheck run clean macos-app
 
 # Mirrors the "Green before commit" gate in CONTRIBUTING.md:
 #   gofmt + go test ./... + go test -race ./... + go vet ./... + CGO_ENABLED=0 build
@@ -25,10 +25,14 @@ race:
 vet:
 	go vet ./...
 
-check: fmt-check vet test race build
+# staticcheck's bug checks (the SA group). Unused code, deprecated API and
+# style are not gated yet.
+lint:
+	go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 -checks 'SA*,-SA1019' ./...
 
-# gofmt on Go files changed on this branch (see scripts/gofmt_check.sh);
-# GOFMT_ALL=1 make fmt-check checks every file.
+check: fmt-check vet lint test race build
+
+# gofmt on every tracked Go file (see scripts/gofmt_check.sh).
 fmt-check:
 	scripts/gofmt_check.sh
 
@@ -40,6 +44,11 @@ ui-smoke:
 # Without this, TestUIVisualAuditEvidenceMatchesCurrentRuntime fails.
 audit-digest:
 	go run ./tools/auditdigest -write
+
+# Rewrite THIRD_PARTY_NOTICES.md from the linked module graph after a dependency
+# change; `go run ./tools/notices -check` (and its test) fails while it is stale.
+notices:
+	go run ./tools/notices
 
 vulncheck:
 	go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...

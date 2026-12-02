@@ -95,6 +95,12 @@ test('control-character placeholders in input are not interpreted', () => {
   assert.doesNotMatch(html, /<img|<a /);
 });
 
+test('markdown task checkboxes receive an accessible aria-label', () => {
+  const html = renderMD('- [ ] Verify IDOR\n- [x] **Confirm** access');
+  assert.match(html, /<input type="checkbox" disabled aria-label="Task: Verify IDOR">/);
+  assert.match(html, /<input type="checkbox" disabled aria-label="Task: Confirm access" checked>/);
+});
+
 test('normal links, images and flow refs still render', () => {
   const html = renderMD('See [docs](https://example.com/a?b=1&c=2) and ![shot](https://example.com/i.png) and flow 12 and [f](flow:3) and [**bold**](https://example.com/b)');
   assert.match(html, /<a href="https:\/\/example\.com\/a\?b=1&amp;c=2" target="_blank" rel="noopener">docs<\/a>/);

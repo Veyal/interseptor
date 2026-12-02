@@ -284,6 +284,15 @@ func buildFlowFilterWhere(f FlowFilter) ([]string, []any) {
 		where = append(where, pred)
 		args = append(args, predArgs...)
 	}
+	for i, term := range f.AnyTextTerms {
+		var ids []int64
+		if i < len(f.AnyTextTermIDs) {
+			ids = f.AnyTextTermIDs[i]
+		}
+		pred, predArgs := anyTextPredicate(term, ids)
+		where = append(where, pred)
+		args = append(args, predArgs...)
+	}
 	if f.ScanBoundID > 0 {
 		if _, dir := normalizedFlowSort(f); dir > 0 {
 			where = append(where, "id <= ?")

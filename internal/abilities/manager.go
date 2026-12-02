@@ -85,17 +85,17 @@ type Manager struct {
 func NewManager(cfg Config) (*Manager, error) {
 	ctx, cancel := context.WithCancel(context.Background())
 	m := &Manager{
-		globalDir:  cfg.GlobalDir,
-		projectDir: cfg.ProjectDir,
+		globalDir:   cfg.GlobalDir,
+		projectDir:  cfg.ProjectDir,
 		store:       cfg.Store,
 		onChange:    cfg.OnChange,
 		onFlowColor: cfg.OnFlowColor,
 		entries:     map[string]loadedEntry{},
-		scoped:     map[string]map[string]loadedEntry{},
-		hookCh:     make(chan flowHookJob, hookQueueCapacity),
-		actionSem:  make(chan struct{}, maxActionConcurrent),
-		ctx:        ctx,
-		cancel:     cancel,
+		scoped:      map[string]map[string]loadedEntry{},
+		hookCh:      make(chan flowHookJob, hookQueueCapacity),
+		actionSem:   make(chan struct{}, maxActionConcurrent),
+		ctx:         ctx,
+		cancel:      cancel,
 	}
 	if err := m.Reload(); err != nil {
 		cancel()

@@ -255,11 +255,12 @@ function renderOverview(pane, identity, { summary, jwt, exp, status }) {
     if (Number(lc.flowId) > 0) { sdd.append(document.createTextNode(' ')); sdd.append(flowLink(lc.flowId)); }
     if (lc.note) kv(hdl, 'Note', lc.note);
   } else kv(hdl, 'Last check', 'Never checked');
-  health.append(hdl);
-  const hint = el('p', 'hint ident-hint');
-  hint.textContent = sourceFlowId() ? 'Check now replays the source flow as this identity.' : 'Check now and Refresh from flow use the flow selected in History.';
-  health.append(hint);
-
+  const checkBtn = btn('Check now', () => checkNow(identity.name), 'btn xs', 'refresh');
+  checkBtn.setAttribute('data-ident-check-inline', '1');
+  if (S.busy) checkBtn.disabled = true;
+  const hint = el('p', 'hint ident-hint', sourceFlowId() ? 'Check now replays the source flow as this identity.' : 'Check now and Refresh from flow use the flow selected in History.');
+  const checkRow = el('div', 'ident-actions'); checkRow.append(checkBtn, hint);
+  health.append(hdl, checkRow);
   pane.append(prof, tok, jwtSec, health);
 }
 

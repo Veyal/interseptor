@@ -12,7 +12,7 @@
 // other modules add entries with registerCommand() from shell-hooks.js.
 // Styling is class-based (surfaces.css); phones get a full-height sheet shape
 // from the same markup.
-import { esc, state, api, $, openModal, closeModal, toast, toastError } from './core.js';
+import { esc, state, api, $, icon, openModal, closeModal, toast, toastError } from './core.js';
 import { listCommands } from './shell-hooks.js';
 import { projectState } from './project-state.js';
 import { buildResults, dedupeCommands, flattenResults, flattenCheatsheet, resultCountText, emptyText, modeHint, parseQuery, loadRecents, saveRecents, pushRecent } from './cmdk-logic.js';
@@ -33,7 +33,7 @@ export function cmdkOpenWith(text) { cmdk.prefill = String(text || ''); cmdkOpen
 function cmdkBuild(){
   const o=document.createElement('div');o.id='cmdk';o.className='modal-overlay cmdk-overlay';
   o.innerHTML='<div role="dialog" aria-modal="true" aria-labelledby="cmdkTitle" class="modal-shell cmdk-shell">'
-    +'<div class="modal-shell-head"><span id="cmdkTitle" class="modal-shell-title">Command palette</span></div>'
+    +'<div class="modal-shell-head"><span id="cmdkTitle" class="modal-shell-title">Command palette</span><button type="button" id="cmdkClose" class="btn xs cmdk-close" aria-label="Close command palette">'+icon('close')+'</button></div>'
     +'<input id="cmdkInput" class="cmdk-input" role="combobox" aria-label="Search commands, flows and findings" aria-controls="cmdkList" aria-expanded="false" aria-autocomplete="list" aria-describedby="cmdkHint" placeholder="Search flows, findings, actions…" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">'
     +'<div id="cmdkHint" class="cmdk-hint"></div>'
     +'<div id="cmdkList" class="cmdk-list" role="listbox" aria-label="Command results"></div>'
@@ -41,6 +41,7 @@ function cmdkBuild(){
     +'<div class="cmdk-foot"><span>↑ ↓ navigate</span><span>⏎ run</span><span>esc close</span><span class="cmdk-modes"><kbd>&gt;</kbd> selection <kbd>f:</kbd> flows <kbd>#</kbd> findings <kbd>@</kbd> identity <kbd>?</kbd> keys</span></div></div>';
   document.body.appendChild(o);
   cmdk.el=o;cmdk.input=o.querySelector('#cmdkInput');cmdk.list=o.querySelector('#cmdkList');cmdk.hint=o.querySelector('#cmdkHint');cmdk.live=o.querySelector('#cmdkLive');
+  o.querySelector('#cmdkClose').onclick=()=>cmdkClose();
   cmdk.input.oninput=cmdkRender;
   cmdk.input.onkeydown=e=>{
     // A key of an IME composition is the IME's: Enter commits the text, it does not run a command.

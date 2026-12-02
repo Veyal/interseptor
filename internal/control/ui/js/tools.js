@@ -7,6 +7,7 @@ import { binaryHandoff, repeaterLoadedText } from './intercept-model.js';
 import { wireListbox, focusOption } from './listbox.js';
 import { wireRepeaterExtras } from './repeater.js';
 import { wireRepeaterRequestUI } from './repeater-request-ui.js';
+import { wireRepeaterWireNotice } from './repeater-wire-notice.js';
 import { wireIntruderPreview } from './evidence-render.js';
 import { wireIntruderExtras, chipsHTML, baselineOf, needsLargeRunConfirm, intrRowTitle, intrRequestCount, intrRepeatError, intrCountLabel, intrNumbersError, intrProgressLabel, intrValidateRegex, intrValidateTarget, intrSortRows, mergeLiveHead, presetFromEditor, pollRebasesRunRows, intrCaptureRows, intrRowSelection, INTR_MAX_DELAY_MS, INTR_MAX_NUMBERS, INTR_MAX_REPEAT } from './intruder.js';
 import { renderHTMLResponse, RENDER_CAP, flowBodyDownloadHref, flowBodyDownloadName, mountHexDump } from './core.js';
@@ -640,6 +641,7 @@ export function repSaveEditor({operatorEdit=false}={}){
   if((t.reqView||'raw')==='decoded')t.decodedPlain=v;
   else t.body=v;
   t.title=repTitle(t);
+  syncRepWireNotice();
 }
 function repSetMethod(method){
   const select=$('#repMethod');if(!select)return;
@@ -670,7 +672,7 @@ export function repLoadEditor(){
   if(t.sendPending)setRepSendState('pending','Sending…');
   else if(t.sendError)setRepSendState('error','Send failed');
   else setRepSendState('idle','Send ▸');
-  repSetMethod(t.method);$('#repUrl').value=t.url||'';$('#repHeaders').value=t.headers||'';
+  repSetMethod(t.method);$('#repUrl').value=t.url||'';$('#repUrl').removeAttribute?.('aria-invalid');$('#repHeaders').value=t.headers||'';
   repRequestUI?.sync(t);
   const rv=t.reqView||'raw';
   repSyncReqSeg(rv);
@@ -678,6 +680,7 @@ export function repLoadEditor(){
   else $('#repBody').value=repBodyForDisplay(t.body,rv);
   repCodecBadge(t);
   repRefreshHL();
+  syncRepWireNotice();
   repSyncResView(t);
   if(t.sendPending){$('#repStatus').textContent='sending…';$('#repStatus').style.color='var(--fg3)';$('#repResView').textContent='sending…';}
   else if(t.sendError){$('#repStatus').textContent='send failed';$('#repStatus').style.color='var(--red)';$('#repResView').textContent='(error: '+t.sendError+')';}
@@ -725,8 +728,15 @@ async function repEnterDecoded(t){
 export async function repSend(){
   repSaveEditor();const t=repCur();if(!t)return;
   if(t.sendPending)return;
-  if(!(t.url||'').trim()){toast('enter a URL');return;}
-  let body=t.body,payload={method:t.method,url:t.url.trim(),headers:t.headers,body};
+  const rawUrl=(t.url||'').trim();
+  const urlInput=$('#repUrl');
+  if(!rawUrl||!/^https?:\/\//i.test(rawUrl)){
+    if(urlInput){urlInput.setAttribute('aria-invalid','true');urlInput.focus?.();}
+    toast(rawUrl?'URL must start with http:// or https://':'Enter a URL','error');
+    return;
+  }
+  urlInput?.removeAttribute?.('aria-invalid');
+  let body=t.body,payload={method:t.method,url:rawUrl,headers:t.headers,body};
   const sendOptions=repeaterSendOptionsPayload(t.options);
   Object.assign(payload,sendOptions);
   if((t.reqView||'raw')==='decoded'){
@@ -1088,7 +1098,15 @@ function repAddToFinding(){
   if(!t||!t.resId){toast('Send the request first — a finding attaches the captured flow','warn');return;}
   import('./findings.js').then(m=>m.addFlowToFinding(t.resId)).catch(e=>toastError('Add to finding failed',e));
 }
-let repExtras=null,repRequestUI=null,intrExtras=null,intrBaseline=null,intrRender=null,intrLastRunId='';
+let repExtras=null,repRequestUI=null,repWireNotice=null,intrExtras=null,intrBaseline=null,intrRender=null,intrLastRunId='';
+// repSendBody is the body this tab will actually put on the wire, or null when a
+// codec re-encodes it on send (the wire length is then the codec's business).
+function repSendBody(t){
+  if(!t)return null;
+  if((t.reqView||'raw')==='decoded'&&t.applyOnSend&&t.codecId)return null;
+  return compactBody($('#repBody')?$('#repBody').value:t.body||'');
+}
+function syncRepWireNotice(){repWireNotice?.sync();}
 function syncRepActions(){
   if(repExtras)repExtras.sync();
   const btn=$('#repAddFinding');if(!btn)return;
@@ -1109,7 +1127,9 @@ function wireRepeaterActions(){
   $('#repAddFinding').onclick=repAddToFinding;
   $('#repCopyCurl').onclick=repCopyCurl;
   repExtras=wireRepeaterExtras({$,api,toast,toastError,openCtxMenu,repCur,mountFlowCopyPng,flowPngMenuItems,flowSelectionImageItems,saveFile});
-  repRequestUI=wireRepeaterRequestUI({repCur,repSaveEditor,repPersistDebounced,repRefreshHL,toast,api});
+  repRequestUI=wireRepeaterRequestUI({repCur,repSaveEditor,repPersistDebounced,repRefreshHL,toast,api,onOptionsChange:syncRepWireNotice});
+  repWireNotice=wireRepeaterWireNotice({repCur,setOption:repRequestUI?.setOption,sendBody:repSendBody});
+  syncRepWireNotice();
   syncRepActions();
 }
 // parseRawRequest splits an edited raw HTTP request (CRLF or LF) into method,
@@ -1160,6 +1180,7 @@ export async function repInit(){
   if(repTabs.tabs.length&&hydration!=='error'&&!repTabs.storageWarning)repTabs.persist();
   if(repTabs.storageWarning)hydration='error';
   ['#repMethod','#repUrl'].forEach(s=>{const el=$(s);if(el)el.addEventListener('input',()=>{
+    el.removeAttribute?.('aria-invalid');
     repSaveEditor({operatorEdit:true});
     // Typing in method/url only changes the active tab's label — don't rebuild the
     // whole tab bar (and re-wire every tab) on every keystroke. Update the label.

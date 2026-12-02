@@ -140,7 +140,7 @@ var apiRoutes = []apiRoute{
 	{"POST", "/api/intercept/response/{id}/forward", "Forward a held intercepted response (optionally edited). Body: {raw?, keepBody?} as for a held request"},
 	{"POST", "/api/intercept/response/{id}/drop", "Drop a held intercepted response"},
 	{"POST", "/api/intercept/response/{id}/drop-pending", "Mark or clear a scheduled drop on a held response. Body: {pending}; same rules as for a held request"},
-	{"POST", "/api/repeater/send", "Send a request from Repeater. Body: {method, url, headers?, body?, bodyMode?, codecId?, flowId?, rawBody?, identity?, followRedirects?, maxRedirects?, verifyTls?, serverName?, http2?, timeoutMs?} — headers is \"Key: Value\" lines or a {\"Key\":\"Value\"} object; identity names a saved Authz identity to apply over captured headers before send (and skips session auto-apply); bodyMode=decoded + codecId re-encodes plaintext via a message codec before send; the replay options are off by default so a bare send keeps the historical behaviour (no redirects, no TLS verification, HTTP/1.1); timeoutMs bounds the whole exchange and defaults to 5 minutes; the send is aborted when the caller disconnects; refuses targets that resolve to Interseptor's own listeners. Response: flow detail (id, status, headers, body hashes)"},
+	{"POST", "/api/repeater/send", "Send a request from Repeater. Body: {method, url, headers?, body?, bodyMode?, codecId?, flowId?, rawBody?, identity?, followRedirects?, maxRedirects?, verifyTls?, serverName?, http2?, timeoutMs?, rawHeaders?} — headers is \"Key: Value\" lines or a {\"Key\":\"Value\"} object; identity names a saved Authz identity to apply over captured headers before send (and skips session auto-apply); bodyMode=decoded + codecId re-encodes plaintext via a message codec before send; the replay options are off by default so a bare send keeps the historical behaviour (no redirects, no TLS verification, HTTP/1.1); timeoutMs bounds the whole exchange and defaults to 5 minutes; the send is aborted when the caller disconnects; rawHeaders=true writes the header block over HTTP/1.1 exactly as typed (order, case, duplicates; no User-Agent added, the typed Content-Length kept, session headers/token macro/login macro skipped) and is refused with 4xx — never silently downgraded — for http2, an HTTP(S) upstream proxy, a selected identity, an unreadable header line or a method net/http cannot build; refuses targets that resolve to Interseptor's own listeners. Response: flow detail (id, status, headers, body hashes), plus {wire:{headersAsTyped, automaticOff[], addedHeaders[]}} when rawHeaders=true"},
 	{"GET", "/api/repeater/history", "Repeater send history"},
 	{"POST", "/api/repeater/params/parse", "Split a URL's query string and an optional x-www-form-urlencoded body into ordered {key,value} fields, preserving order and duplicate keys. Body: {url, body?, form?}. Response: {base, query:[], form?:[]}"},
 	{"POST", "/api/repeater/params/build", "Rebuild a URL and form body from ordered {key,value} fields (inverse of params/parse). Body: {base|url, query?:[], form?:[]}. Response: {url, body}"},
@@ -210,8 +210,8 @@ var apiRoutes = []apiRoute{
 	{"POST", "/api/ios/setup", "One-click iOS setup: simctl CA + profile (simulator) or profile URL (device). Body: {udid?, proxyMode?, wifiHost?}"},
 	{"POST", "/api/ios/install-ca", "Install CA on booted iOS Simulator via simctl. Body: {udid?}"},
 	{"POST", "/api/ios/open-profile", "Open profile install URL in simulator Safari. Body: {udid?, target?}"},
-	{"GET", "/api/ios/ssh/status", "Jailbroken iOS SSH readiness (TCP check via ?host=&port=)"},
-	{"POST", "/api/ios/ssh/status", "Jailbroken iOS SSH auth check. Body: {host, port?, user, password?, keyPath?}"},
+	{"GET", "/api/ios/ssh/status", "Jailbroken iOS SSH readiness metadata (no network probe)"},
+	{"POST", "/api/ios/ssh/status", "Jailbroken iOS SSH reachability and auth check. Body: {host, port?, user, password?, keyPath?}"},
 	{"POST", "/api/ios/ssh/setup", "Jailbroken iOS setup via SSH: open mobileconfig (CA + proxy) on device. Body: {host, port?, user, password?, keyPath?, proxyHost?, wifiHost?}"},
 	{"POST", "/api/ios/ssh/install-ca", "Jailbroken iOS: open mobileconfig profile on device via SSH. Body: same shape as POST /api/ios/ssh/setup"},
 	{"GET", "/api/session", "Get session/auth headers auto-applied to sends"},
@@ -505,7 +505,8 @@ var mcpDescriptor = map[string]any{
 }
 
 func (h *metaAPI) apiMCP(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, mcpDescriptorForRequest(r.Host))
+	keys, err := h.st.ListAPIKeys()
+	writeJSON(w, http.StatusOK, mcpDescriptorForRequestWithAuth(r.Host, err == nil && len(keys) > 0))
 }
 
 func (h *metaAPI) apiMCPCapabilities(w http.ResponseWriter, r *http.Request) {

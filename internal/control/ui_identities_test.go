@@ -161,3 +161,8 @@ func TestUIIdentitiesAuthzModalLinksToThePanel(t *testing.T) {
 		t.Error("authz.js must not import the identities modules")
 	}
 }
+
+func TestUIIdentitiesInlineCheckButton(t *testing.T) {
+	detail := executableJS(readUIAsset(t, "js/identities-detail.js"))
+	requireUIContains(t, detail, "data-ident-check-inline", "checkNow(identity.name)")
+}
