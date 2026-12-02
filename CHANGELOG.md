@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Post-release maintenance.** Advanced the dev-build fallback to the published `2.28.0` release.
+
 ## [2.28.0] - 2026-12-02
 
 > Minor release: introduce the daily pentester speed pack, inline quick-decode,
