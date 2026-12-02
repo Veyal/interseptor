@@ -128,6 +128,9 @@ html.desktop-app .settings-body .seg button{min-height:24px;padding:0 12px}
   html.desktop-app .settings-body{padding-inline:24px}
   html.desktop-app .settings-body .field:not(.field-inline):not(.row>.field):not(.settings-quick-add>.field):not(.android-toolbar>.field){grid-template-columns:minmax(130px,190px) minmax(0,1fr);column-gap:16px}
 }
+html.desktop-app .settings-wrap.split[data-mode="stack"]{background:var(--surface-1)}
+html.desktop-app .settings-wrap.split[data-mode="stack"]>.settings-nav{width:100%;flex:none;padding:14px;border-right:0;background:var(--surface-0)}
+html.desktop-app .settings-wrap.split[data-mode="stack"]>.settings-body{padding:14px 16px 36px}
 @media (max-width:720px){
   html.desktop-app .settings-wrap{background:var(--surface-1)}
   html.desktop-app .settings-nav{width:100%;flex-basis:auto;padding:14px;background:var(--surface-0)}

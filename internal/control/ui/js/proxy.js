@@ -2062,7 +2062,7 @@ export async function renderWSFrames(id){
       return;
     }
     const box=`<div class="ws-replay-row">
-        <input id="wsMsg" aria-label="WebSocket replay message for ${escAttr(url)}" placeholder="Replay a frame to ${escAttr(url)}" class="ws-replay-input">
+        <input id="wsMsg" aria-label="WebSocket replay message for ${escAttr(url)}" placeholder="Replay a frame to ${escAttr(url)}" class="btn btn-field ws-replay-input">
         <button class="btn accent" id="wsSendBtn">${icon('arrow-up')} Send</button></div>
       <div id="wsReplayOut" class="ws-replay-out"></div>`;
     $('#resView').innerHTML=box+`<div id="wsFrameList" data-flow-id="${id}">${list}</div>`;
@@ -3987,10 +3987,19 @@ function movePhoneControls() {
 }
 function watchPanelHeader() {
   const dock = $('#dockSeg'), pause = $('#freezeBtn');
-  if (!dock || !pause || !phoneLayoutOn()) return false;
+  if (!dock || !pause) return false;
+  if (!phoneLayoutOn() || dock.hidden || (dock.dataset.dest && dock.dataset.dest !== 'capture')) {
+    const home = phoneFilterHomes.get(pause);
+    if (home && home.parent && pause.parentNode !== home.parent) {
+      if (home.next && home.next.parentNode === home.parent) home.parent.insertBefore(pause, home.next);
+      else home.parent.appendChild(pause);
+    }
+    return !!dock;
+  }
   if (pause.parentNode !== dock) phoneMove(pause, dock);
   return true;
 }
+document.addEventListener('interseptor:dock-seg', () => { watchPanelHeader(); });
 
 // phoneFilterCount counts the filters that now live behind the sheet button. The
 // search field is still on screen in row B, so its own value is not one of them.

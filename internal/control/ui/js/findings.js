@@ -2315,7 +2315,7 @@ async function attachFlowsToFinding(findingId, ids) {
   const failed=[];
   let attached=0;
   let latest=null;
-  toast('attaching '+ids.length+' flow'+(ids.length===1?'':'s')+'…');
+  const pendingToast=toast('attaching '+ids.length+' flow'+(ids.length===1?'':'s')+'…');
   try {
     await settleFindingBodyBeforeEvidence(findingId);
     for (const fid of ids) {
@@ -2328,13 +2328,14 @@ async function attachFlowsToFinding(findingId, ids) {
         attached++;
       }catch(error){failed.push({id:fid,error});}
     }
+    pendingToast?.remove?.();
     if (latest) applyFindingEvidenceResponse(latest);
     let outcome;
     if(!failed.length)outcome=toast('attached '+attached+' flow'+(attached===1?'':'s'),'success');
     else if(attached)outcome=toast('attached '+attached+' of '+ids.length+' flows · '+failed.length+' failed','warn');
     else outcome=toast('could not attach flows: '+(failed[0]?.error?.message||'request failed'),'error');
     return {attached,failed,toast:outcome};
-  } finally { findingAttachPending.delete(findingId); }
+  } finally { pendingToast?.remove?.(); findingAttachPending.delete(findingId); }
 }
 
 async function addPoCFlowsToFinding(findingId) {

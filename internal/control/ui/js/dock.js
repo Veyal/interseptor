@@ -39,27 +39,50 @@ const activePanel = () => document.querySelector('.tab.active')?.dataset.tab || 
 const buttons = () => [...dock.querySelectorAll('.dock-btn')];
 const goTo = (panel) => getShellApi().activateTab(panel);
 
+function clearSegNav(keepCaptureFreeze) {
+  const freezeBtn = $('freezeBtn');
+  if (freezeBtn && freezeBtn.parentNode === seg && !keepCaptureFreeze) {
+    const toolbar = document.querySelector('#panel-proxy > .toolbar, #panel-proxy .toolbar');
+    if (toolbar) {
+      const spacer = toolbar.querySelector(':scope > .spacer');
+      if (spacer) toolbar.insertBefore(freezeBtn, spacer);
+      else toolbar.appendChild(freezeBtn);
+    }
+  }
+  for (const child of [...seg.children]) {
+    if (child.id !== 'freezeBtn') child.remove();
+  }
+}
+
 /* ---- segmented sub-control for destinations with 2+ panels ---- */
 function renderSeg(panel) {
   const dest = DOCK_DESTINATIONS.find((d) => d.id === destinationForPanel(panel));
   const multi = dest && dest.panels.length > 1;
   seg.hidden = !multi;
-  if (!multi) { seg.textContent = ''; seg.dataset.dest = ''; return; }
+  if (!multi) {
+    clearSegNav(false);
+    seg.dataset.dest = '';
+    document.dispatchEvent(new CustomEvent('interseptor:dock-seg', { detail: { destId: '', panel } }));
+    return;
+  }
   if (seg.dataset.dest === dest.id) {
-    seg.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.panel === panel)));
+    seg.querySelectorAll('button.dock-seg-tab').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.panel === panel)));
+    document.dispatchEvent(new CustomEvent('interseptor:dock-seg', { detail: { destId: dest.id, panel } }));
     return;
   }
   seg.dataset.dest = dest.id;
   seg.setAttribute('aria-label', dest.label + ' panels');
-  seg.textContent = '';
+  clearSegNav(dest.id === 'capture');
+  const anchor = $('freezeBtn')?.parentNode === seg ? $('freezeBtn') : null;
   for (const p of dest.panels) {
-    const b = mk('button', '', PANEL_LABELS[p]);
+    const b = mk('button', 'dock-seg-tab', PANEL_LABELS[p]);
     b.type = 'button';
     b.dataset.panel = p;
     b.setAttribute('aria-pressed', String(p === panel));
     b.addEventListener('click', () => goTo(p));
-    seg.appendChild(b);
+    seg.insertBefore(b, anchor);
   }
+  document.dispatchEvent(new CustomEvent('interseptor:dock-seg', { detail: { destId: dest.id, panel } }));
 }
 
 /* ---- state mirrored from the shell ---- */
@@ -176,7 +199,7 @@ function buildMore() {
 }
 
 function openMore(opener) {
-  openSheet({ id: 'moreSheet', title: 'More', detents: ['half', 'full'], detent: 'half', content: buildMore, opener });
+  openSheet({ id: 'moreSheet', title: 'More', detents: ['half', 'full'], detent: 'full', content: buildMore, opener });
 }
 
 /* ---- events ---- */

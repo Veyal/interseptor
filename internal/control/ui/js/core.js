@@ -2949,7 +2949,7 @@ export function renderMD(src){
     const title = tag.charAt(0).toUpperCase() + tag.slice(1).toLowerCase();
     return '<details class="md-think"><summary>'+title+'</summary><div class="md-think-body">'+inner.trim()+'</div></details>';
   });
-  s=s.replace(/(?:^|\n)((?:\|[^\n]+\|\r?\n)+)/g,(m,block)=>{
+  s=s.replace(/(?:^|\n)((?:\|[^\n]+\|(?:\r?\n|$))+)/g,(m,block)=>{
     const lines=block.trim().split(/\r?\n/).filter(l=>l.trim());
     if(lines.length<2||!/^\|[\s:|-]+\|$/.test(lines[1]))return m;
     const split=row=>row.split('|').slice(1,-1).map(c=>c.trim());

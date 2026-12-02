@@ -41,6 +41,7 @@ html.desktop-app :is(.rep-line,.intr-bar,.coll-bar) .btn[aria-expanded="true"]:n
 
 /* ---- pane header: one 32px row, a sentence-case title, ghost actions ---- */
 html.desktop-app :is(.rep-req,.rep-res,.intr-config,.intr-payload-pane,.intr-results)>.pane-head{flex:none;flex-wrap:nowrap;height:var(--pane-header-h);min-height:var(--pane-header-h);padding:0 var(--gutter);gap:8px;overflow:visible;background:var(--surface-1);border-bottom:1px solid var(--border-subtle)}
+html.desktop-app .intr-results>.pane-head{flex-wrap:wrap;height:auto;min-height:var(--pane-header-h);padding:4px var(--gutter);row-gap:4px}
 html.desktop-app :is(.rep-req,.rep-res,.intr-config,.intr-payload-pane,.intr-results)>.pane-head .lbl{flex:none;font-size:var(--text-title);line-height:var(--lh-title);font-weight:600;color:var(--text-primary)}
 html.desktop-app :is(.rep-req,.rep-res,.intr-config,.intr-payload-pane,.intr-results)>.pane-head .hint{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--text-ui);color:var(--text-muted)}
 html.desktop-app :is(.rep-req,.rep-res,.intr-config,.intr-payload-pane,.intr-results)>.pane-head .hint b{font-weight:500;color:var(--text-secondary)}

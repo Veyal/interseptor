@@ -76,8 +76,8 @@ function renderList() {
   const filtered = filterAbilities(abilities, searchQuery, statusFilter);
   if (!abilities.length) {
     renderListState(listHost, 'empty-first', {
-      icon: 'abilities', title: 'No Copy Abilities installed', actionLabel: 'Create ability', actionIcon: 'plus', onAction: () => toggleScaffold(true),
-      hint: 'Install a .tar.gz or .zip bundle, or scaffold a starter ability to inject menus, inspector tabs, and Starlark hooks.',
+      icon: 'abilities', title: 'No Copy Abilities installed',
+      hint: 'Install a .tar.gz or .zip bundle, or select Create ability above to scaffold menus, inspector tabs, and Starlark hooks. Bundles start quarantined until approved.',
     });
     return;
   }
@@ -169,6 +169,8 @@ function renderDetail() {
 function renderPanel() {
   const sum = $('#abCountSummary');
   if (sum) sum.replaceChildren(createStatusPill(abilitySummaryBadge(abilities)));
+  const ws = document.querySelector('#panel-abilities .ab-workspace');
+  if (ws) ws.classList.toggle('ab-workspace-empty', !abilities.length);
   $$('#abFilterSeg button[data-filter]').forEach((btn) => setSeg(btn, btn.dataset.filter === statusFilter));
   if (selectedId && !abilities.some((a) => a.id === selectedId)) selectedId = '';
   if (!selectedId && abilities.length) selectedId = (filterAbilities(abilities, searchQuery, statusFilter)[0] || abilities[0]).id;

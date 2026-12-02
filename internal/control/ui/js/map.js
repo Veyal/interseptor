@@ -1360,19 +1360,19 @@ export function gNode(n){
   let mk, lb, title = esc(n.label || ''), extra = '', hitW = 120;
   if(n.type === 'host'){
     mk = `<circle cx="${x}" cy="${y}" r="6" fill="var(--accent)"/>`;
-    lb = `<text class="g-host" x="${x+10}" y="${y}">${esc(gTrunc(n.label, 32))}${n._col ? ` <tspan class="g-dim">+${gCount(n)}</tspan>` : ''}</text>`;
-    hitW = Math.min(280, 10 + n.label.length * 6.5);
+    lb = `<text class="g-host" x="${x+14}" y="${y}">${esc(gTrunc(n.label, 32))}${n._col ? ` <tspan class="g-dim">+${gCount(n)}</tspan>` : ''}</text>`;
+    hitW = Math.min(280, 14 + n.label.length * 6.5);
   }else if(n.type === 'ep'){
     const e = n.ep, col = statusColor(e.lastStatus);
     title = esc(e.method+' '+endpointUrl(e));
     mk = `<rect x="${x-5}" y="${y-5}" width="10" height="10" rx="2" fill="${col}"/>`;
-    lb = `<text class="g-ep" x="${x+10}" y="${y}"><tspan fill="${methodColor(e.method)}" font-weight="700">${esc(e.method)}</tspan> <tspan class="g-dim">${esc(gTrunc((e.path||'/'), 36))}${e.hits > 1 ? ' · '+e.hits+'×' : ''}</tspan></text>`;
-    hitW = Math.min(320, 10 + ((e.path||'').length + e.method.length) * 5.5);
+    lb = `<text class="g-ep" x="${x+12}" y="${y}"><tspan fill="${methodColor(e.method)}" font-weight="700">${esc(e.method)}</tspan> <tspan class="g-dim">${esc(gTrunc((e.path||'/'), 36))}${e.hits > 1 ? ' · '+e.hits+'×' : ''}</tspan></text>`;
+    hitW = Math.min(320, 12 + ((e.path||'').length + e.method.length) * 5.5);
     extra = ` data-flow="${e.lastFlowId||''}"`;
   }else{
     mk = `<circle cx="${x}" cy="${y}" r="5" fill="${n._col ? 'var(--blue)' : 'var(--bg3)'}" stroke="var(--blue)" stroke-width="1.4"/>`;
-    lb = `<text class="g-folder" x="${x+10}" y="${y}">${esc(gTrunc(n.label, 28))}${n._col ? ` <tspan class="g-dim">+${gCount(n)}</tspan>` : ''}</text>`;
-    hitW = Math.min(240, 10 + n.label.length * 6);
+    lb = `<text class="g-folder" x="${x+12}" y="${y}">${esc(gTrunc(n.label, 28))}${n._col ? ` <tspan class="g-dim">+${gCount(n)}</tspan>` : ''}</text>`;
+    hitW = Math.min(240, 12 + n.label.length * 6);
   }
   const hit = `<rect class="g-hit" x="${x-8}" y="${y-12}" width="${hitW}" height="24" fill="transparent"/>`;
   const aria=n.type==='host'

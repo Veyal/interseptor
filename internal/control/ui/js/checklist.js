@@ -61,13 +61,16 @@ function factsNow() {
   return { readiness, scope: s.scope, evidence: s.evidence, findings: s.findings };
 }
 
+let checklistSeq = 0;
+
 function renderCard(host, model, onDismiss) {
   host.textContent = '';
   const card = el('section', 'checklist');
-  card.setAttribute('aria-labelledby', 'checklistTitle');
+  const titleId = 'checklistHeading-' + (++checklistSeq);
+  card.setAttribute('aria-labelledby', titleId);
   const head = el('div', 'checklist-head');
   const title = el('h3', 'checklist-title', 'Get started');
-  title.id = 'checklistTitle';
+  title.id = titleId;
   const count = el('span', 'checklist-count', model.text);
   const dismiss = el('button', 'btn checklist-dismiss', 'Dismiss');
   dismiss.type = 'button';

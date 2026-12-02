@@ -170,8 +170,12 @@
 }
 @media (max-width:480px){
   #themeToggle,#cmdkBtn .cmdk-label-more{display:none}
-  .ctx-scope .ctx-text{max-width:7ch}
-  #cmdkBtn{min-width:3rem}
+  #bar{gap:4px}
+  .ctx-scope .ctx-text{max-width:6ch}
+  #mobileProjectChip{max-width:6.5ch;overflow:hidden;text-overflow:ellipsis}
+  .ctx-ring{padding:0 var(--sp-1);gap:3px}
+  #cmdkBtn{flex:1 1 5.2rem;min-width:4.4rem}
+  #cmdkBtn .cmdk-label{overflow:visible;white-space:nowrap}
 }
 @media (max-height:560px){
   .ctx-pop-list{overflow:visible;flex:none}

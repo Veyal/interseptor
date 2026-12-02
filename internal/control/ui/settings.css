@@ -78,7 +78,12 @@
   .brief-form textarea,.typed-confirm-input{font-size:var(--fs-xl)}
 }
 
-/* ---- phones: grouped list, each row opens a full-screen page ---- */
+/* ---- stacked split (phones and narrow canvas panes): grouped list opens section page ---- */
+.settings-wrap.split[data-mode="stack"] .settings-nav-group:not([hidden]){display:flex}
+.settings-wrap.split[data-mode="stack"]>.settings-nav{width:100%;padding:var(--sp-4);gap:var(--sp-1)}
+.settings-wrap.split[data-mode="stack"] .settings-nav button{min-height:44px;display:flex;align-items:center;font-size:var(--fs-md)}
+.settings-wrap.split[data-mode="stack"]>.settings-body{padding:var(--sp-2) var(--sp-4) var(--sp-6)}
+.settings-wrap.split[data-mode="stack"] .split-back{margin:var(--sp-2) 0}
 @media (max-width:720px){
   .settings-wrap.split .settings-nav-group:not([hidden]){display:flex}
   .settings-wrap.split>.settings-nav{padding:var(--sp-4);gap:var(--sp-1)}

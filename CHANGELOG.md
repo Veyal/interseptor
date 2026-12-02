@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - **Settings workspace redesign.** Reworked desktop navigation, section hierarchy, controls, and responsive spacing without changing setting behavior.
 - **Post-release maintenance.** Advanced the dev-build fallback to the published `2.27.0` release.
 
+### Fixed
+
+- **End-to-end UI/UX polish across desktop, split canvas, desktop skin, and mobile.** Fixed bottom-layout Flow Drawer `#fdTabs` collapsing to zero height (`flow.css`), EOF Markdown table last-row truncation (`core.js`), unstyled `#wsMsg` WebSocket replay and Repeater Options popover fields (`app.css`, `proxy.js`), mobile `#repOptionsBtn` hidden label and clipped `#cmdkBtn` search pill (`app.css`, `shell.css`), clipped `#moreSheet` density buttons and `#freezeBtn` loss across mobile dock transitions (`dock.js`, `proxy.js`), narrow/split-pane wrapping and stacked Settings layout (`settings.css`, `panel-settings.css`, `panel-tools.css`, `panel-intercept.css`), confirm-modal SHA-256 overflow (`surfaces.css`), redundant Abilities empty cards (`abilities.js`, `abilities.css`), Map host label spacing (`map.js`), duplicate checklist IDs (`checklist.js`), idle capture indicator (`app.js`), report heading focus box (`report.css`), attaching toast cleanup (`findings.js`), user-facing TLS diagnosis hint (`tlsdiag.go`), and stale shortcut/audit labels (`index.html`, `scripts/ui_interaction_audit.py`).
+
 ## [2.27.0] - 2026-11-19
 
 > Minor release: introduce the Copy Abilities extensibility system with

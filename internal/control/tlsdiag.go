@@ -168,7 +168,7 @@ func (h *authzAPI) buildTLSDiagnosis(hostFilter string) tlsDiagnosisReport {
 			n = int64(len(failures))
 		}
 		rep.Detail = fmt.Sprintf("%d CONNECT tunnel(s) reached the proxy and the client rejected the MITM certificate before any HTTP request (newest %s ago)", n, rep.NewestFailureAge)
-		rep.Fix = "The app likely uses SSL pinning or ignores your CA. Bypass with Frida/objection, a patched APK, or an emulator with a system CA (android_setup caMode:system). On Android 7+, user CAs are ignored by most apps — use system CA or patch network_security_config."
+		rep.Fix = "The app likely uses SSL pinning or ignores your CA. Bypass with Frida/objection, a patched APK, or an emulator with a system CA (Settings → Devices → System CA). On Android 7+, user CAs are ignored by most apps — use a system CA or patch network_security_config."
 	case rep.TLSFailureCount > 0 && rep.HTTPSOkCount > 0:
 		// Historical rejections only: interception is demonstrably working now
 		// (the pinning bypass landed), so report the age instead of blocking.
@@ -179,11 +179,11 @@ func (h *authzAPI) buildTLSDiagnosis(hostFilter string) tlsDiagnosisReport {
 	case rep.TLSFailureCount > 0:
 		rep.Verdict = "tls_blocked"
 		rep.Detail = fmt.Sprintf("%d CONNECT tunnel(s) reached the proxy but no HTTPS flow has been intercepted yet (newest rejection %s ago)", rep.TLSFailureCount, rep.NewestFailureAge)
-		rep.Fix = "The app likely uses SSL pinning or ignores your CA. Bypass with Frida/objection, a patched APK, or an emulator with a system CA (android_setup caMode:system). On Android 7+, user CAs are ignored by most apps — use system CA or patch network_security_config."
+		rep.Fix = "The app likely uses SSL pinning or ignores your CA. Bypass with Frida/objection, a patched APK, or an emulator with a system CA (Settings → Devices → System CA). On Android 7+, user CAs are ignored by most apps — use a system CA or patch network_security_config."
 	case rep.TotalFlows == 0:
 		rep.Verdict = "no_traffic"
 		rep.Detail = "No traffic reached the proxy — the request may not have been sent, or the app bypasses the system proxy"
-		rep.Fix = "Confirm the device proxy (Settings → TLS, or android_setup). Some mobile apps ignore the proxy and connect directly; try an emulator with adb reverse or patch the app."
+		rep.Fix = "Confirm the device proxy (Settings → Proxy & TLS, or Settings → Devices). Some mobile apps ignore the proxy and connect directly; try an emulator with adb reverse or patch the app."
 	case rep.HTTPSOkCount == 0 && rep.TotalFlows > 0:
 		rep.Verdict = "no_https"
 		rep.Detail = "Traffic was captured but no HTTPS was successfully intercepted — only cleartext HTTP, or HTTPS never went through the proxy"

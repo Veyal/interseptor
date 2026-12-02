@@ -180,6 +180,8 @@ details[open]>:not(summary){animation:surface-enter var(--motion-fast) var(--mot
   min-height: 0;
   overscroll-behavior: contain;
 }
+.modal-plain-body,.modal-shell-body{min-width:0;overflow-wrap:anywhere}
+.modal-plain-body code,.modal-shell-body code{font-family:var(--mono);overflow-wrap:anywhere;word-break:break-all;max-width:100%}
 
 #mapGraphTip {
   max-width: min(360px, calc(100% - 16px));

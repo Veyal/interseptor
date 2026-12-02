@@ -10,14 +10,14 @@ html.desktop-app #panel-intercept{--chip-bg:color-mix(in srgb,var(--text-primary
 html.desktop-app #panel-intercept #interceptWarning:not(.is-unavailable){display:none!important}
 
 /* ---- control row ---- */
-html.desktop-app #panel-intercept .icpt-bar{flex-wrap:nowrap;align-items:center;gap:6px;height:var(--toolbar-h);min-height:var(--toolbar-h);padding:0 var(--gutter);background:var(--surface-1);border-bottom:1px solid var(--border-subtle);overflow:visible}
+html.desktop-app #panel-intercept .icpt-bar{flex-wrap:wrap;align-items:center;gap:6px;row-gap:4px;height:auto;min-height:var(--toolbar-h);padding:4px var(--gutter);background:var(--surface-1);border-bottom:1px solid var(--border-subtle);overflow:visible}
 html.desktop-app #panel-intercept .icpt-bar .uisw{height:var(--control-h);min-height:var(--control-h);gap:7px;padding:0 10px;background:transparent;color:var(--text-secondary)}
 html.desktop-app #panel-intercept .icpt-bar .uisw b{font-weight:500;color:var(--text-muted)}
 html.desktop-app #panel-intercept .icpt-bar .uisw .uisw-led{width:8px;height:8px;background:var(--text-muted);box-shadow:none}
 html.desktop-app #panel-intercept .icpt-bar :is(.uisw.on,.uisw[aria-pressed="true"]){background:var(--warning-subtle);border-color:var(--warning-border);color:var(--text-primary)}
 html.desktop-app #panel-intercept .icpt-bar :is(.uisw.on,.uisw[aria-pressed="true"]) b{color:var(--warning)}
 html.desktop-app #panel-intercept .icpt-bar :is(.uisw.on,.uisw[aria-pressed="true"]) .uisw-led{background:var(--warning)}
-html.desktop-app #panel-intercept .icpt-cond{flex:1 1 0;min-width:0;gap:8px;margin-left:6px;padding-left:14px;border-left:1px solid var(--border-subtle)}
+html.desktop-app #panel-intercept .icpt-cond{flex:1 1 320px;flex-wrap:wrap;min-width:0;gap:8px;margin-left:6px;padding-left:14px;border-left:1px solid var(--border-subtle)}
 html.desktop-app #panel-intercept .icpt-cond .icpt-chk{gap:8px;color:var(--text-secondary);font-size:var(--text-ui);font-weight:500}
 html.desktop-app #panel-intercept .icpt-cond .hint{color:var(--text-muted);font-size:var(--text-ui)}
 html.desktop-app #panel-intercept .icpt-cond .ui-select{flex:none}

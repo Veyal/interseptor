@@ -107,3 +107,10 @@ test('normal links, images and flow refs still render', () => {
   assert.match(renderMD('[m](mailto:a@example.com)'), /<a href="mailto:a@example\.com"/);
   assert.match(renderMD('![n](/api/notes/images/4)'), /src="\/api\/notes\/images\/4"/);
 });
+
+test('markdown table at EOF without trailing newline renders all body rows', () => {
+  const html = renderMD('| Col | Val |\n| --- | --- |\n| one | 1 |\n| two | 2 |');
+  assert.match(html, /<table class="md-table">/);
+  assert.match(html, /<td>one<\/td><td>1<\/td>/);
+  assert.match(html, /<td>two<\/td><td>2<\/td>/);
+});

@@ -33,7 +33,7 @@ LOOPBACK = {"127.0.0.1", "localhost", "::1", "[::1]"}
 EXPECTED_CONSOLE = ("Blocked script execution in 'about:srcdoc'",
                     'Blocked script execution in "about:srcdoc"')
 TABS = ("proxy", "intercept", "repeater", "intruder", "identities", "collections",
-        "scanner", "map", "findings", "notes", "activity", "settings")
+        "playbooks", "map", "findings", "notes", "activity", "abilities", "settings")
 VIEWPORTS = ((1440, 900), (1024, 768), (390, 844))
 HTML_PAGE = (
     "<!doctype html><html><head><meta charset='utf-8'><title>Audit Target</title></head>"

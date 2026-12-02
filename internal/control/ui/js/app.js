@@ -274,7 +274,7 @@ function setCapDot(live){ const d=$('#capDot'); if(!d)return; d.classList.toggle
 function onCapture(){ capLast=Date.now(); capCount++; setCapDot(true); renderCapStat(); }
 function renderCapStat(){
   const s=$('#capStat'); if(!s)return;
-  if(!capLast){ s.textContent=''; return; }
+  if(!capLast){ s.textContent='· idle'; renderIcptStat(); return; }
   const ago=Math.round((Date.now()-capLast)/1000);
   if(ago<3){ s.textContent='· capturing live'; }
   else { setCapDot(false); s.textContent='· idle · '+capCount+' flows this session'; }
@@ -293,6 +293,7 @@ function renderIcptStat(){
   noteDesktopStatus();
 }
 // Cheap status ticker: skip work entirely while the tab is hidden.
+renderCapStat();
 setInterval(()=>{ if(!document.hidden) renderCapStat(); },1000);
 
 let mapRefreshT=null, mapLoadedSig='';
