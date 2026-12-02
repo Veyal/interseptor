@@ -143,6 +143,9 @@ details[open]>:not(summary){animation:surface-enter var(--motion-fast) var(--mot
    toasts that carry a button stay interactive. */
 #toast .toast-item:not(.error):not(.warn):not(:has(button)){pointer-events:none}
 #toast .toast-item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
   max-width: none;
   overflow-wrap: anywhere;
 }
@@ -345,7 +348,7 @@ details[open]>:not(summary){animation:surface-enter var(--motion-fast) var(--mot
 }
 /* The bottom navigation gets out of the way of the soft keyboard. */
 :root[data-soft-keyboard="true"] #dock{display:none}
-#toast .toast-dismiss{margin-left:var(--sp-2);vertical-align:middle}
+#toast .toast-dismiss{margin-left:auto;flex:none}
 
 /* ---- Decoder as a slide-up bottom "Convert" drawer (#102). It stays a
    focus-trapped entry in MODAL_IDS (Esc, scrim, focus restore) but docks to the

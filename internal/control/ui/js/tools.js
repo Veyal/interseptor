@@ -672,7 +672,7 @@ export function repLoadEditor(){
   if(t.sendPending)setRepSendState('pending','Sending…');
   else if(t.sendError)setRepSendState('error','Send failed');
   else setRepSendState('idle','Send ▸');
-  repSetMethod(t.method);$('#repUrl').value=t.url||'';$('#repHeaders').value=t.headers||'';
+  repSetMethod(t.method);$('#repUrl').value=t.url||'';$('#repUrl').removeAttribute?.('aria-invalid');$('#repHeaders').value=t.headers||'';
   repRequestUI?.sync(t);
   const rv=t.reqView||'raw';
   repSyncReqSeg(rv);
@@ -728,8 +728,15 @@ async function repEnterDecoded(t){
 export async function repSend(){
   repSaveEditor();const t=repCur();if(!t)return;
   if(t.sendPending)return;
-  if(!(t.url||'').trim()){toast('enter a URL');return;}
-  let body=t.body,payload={method:t.method,url:t.url.trim(),headers:t.headers,body};
+  const rawUrl=(t.url||'').trim();
+  const urlInput=$('#repUrl');
+  if(!rawUrl||!/^https?:\/\//i.test(rawUrl)){
+    if(urlInput){urlInput.setAttribute('aria-invalid','true');urlInput.focus?.();}
+    toast(rawUrl?'URL must start with http:// or https://':'Enter a URL','error');
+    return;
+  }
+  urlInput?.removeAttribute?.('aria-invalid');
+  let body=t.body,payload={method:t.method,url:rawUrl,headers:t.headers,body};
   const sendOptions=repeaterSendOptionsPayload(t.options);
   Object.assign(payload,sendOptions);
   if((t.reqView||'raw')==='decoded'){
@@ -1173,6 +1180,7 @@ export async function repInit(){
   if(repTabs.tabs.length&&hydration!=='error'&&!repTabs.storageWarning)repTabs.persist();
   if(repTabs.storageWarning)hydration='error';
   ['#repMethod','#repUrl'].forEach(s=>{const el=$(s);if(el)el.addEventListener('input',()=>{
+    el.removeAttribute?.('aria-invalid');
     repSaveEditor({operatorEdit:true});
     // Typing in method/url only changes the active tab's label — don't rebuild the
     // whole tab bar (and re-wire every tab) on every keystroke. Update the label.

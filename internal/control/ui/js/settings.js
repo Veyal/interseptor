@@ -1,7 +1,7 @@
 import { configureProjectPicker, openProjectPicker, setProjectSwitchModalBusy, showProjectSwitchError } from './project-picker.js';
 import { syncStartupNotice } from './startup-notice.js';
 import { projectPathFlavorFor, projectPathKey as normalizeProjectPath } from './project-picker-model.js';
-import { $, registerProjectSwitchGuard, projectSwitchBlocker, $$, esc, escAttr, state, toast, toastError, api, fmtBytes, uiConfirm, uiPrompt, openModal, closeModal, copyText, setSeg, syncUiSelectStyles, renderLoadError, closeAllUiSelects, projectStorageKey, onHook } from './core.js';
+import { $, registerProjectSwitchGuard, projectSwitchBlocker, $$, esc, escAttr, state, toast, toastError, clearToasts, api, fmtBytes, uiConfirm, uiPrompt, openModal, closeModal, copyText, setSeg, syncUiSelectStyles, renderLoadError, closeAllUiSelects, projectStorageKey, onHook } from './core.js';
 registerProjectSwitchGuard(()=>hasUnsavedSettingsFields()?'Save your Settings changes before switching projects.':'');
 import { emit as busEmit, on as busOn, EVENTS } from './bus.js';
 import { bootReads } from './api-inflight.js';
@@ -139,6 +139,7 @@ function invalidateSettingsLoads({reconcile=true}={}) {
 
 export async function saveSettingsPatch(patch,{invalidate=true,reconcile=true}={}) {
   const result=await api('/api/settings',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify(patch)});
+  clearToasts('error');
   if(invalidate)invalidateSettingsLoads({reconcile});
   return result;
 }

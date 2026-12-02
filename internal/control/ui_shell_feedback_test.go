@@ -14,6 +14,7 @@ func shellFeedbackHarness(t *testing.T, body string) {
 	script := "const icon=(n)=>'<svg>'+n+'</svg>';\n" +
 		repeaterRenderJS(t, core, "function evictToasts(c)") +
 		repeaterRenderJS(t, core, "function dismissToast(t)") +
+		repeaterRenderJS(t, core, "export function clearToasts(sev)") +
 		repeaterRenderJS(t, core, "function armToastTimer(t, ms)") +
 		repeaterRenderJS(t, core, "export function toast(m, sev)") +
 		repeaterRenderJS(t, core, "export function toastError(prefix, e)") +
@@ -203,5 +204,22 @@ container.appendChild(plain);
 toast('five');toast('six');toast('seven');
 eq(container.children.includes(plain),false,'an ordinary notice is still evicted');
 eq(container.children.includes(bar),true,'and the kept bar is still there');
+`)
+}
+
+func TestUIToastErrorCapAndClearToasts(t *testing.T) {
+	shellFeedbackHarness(t, `
+toast('saved');
+toast('first error', 'error');
+toast('second error', 'error');
+toast('third error', 'error');
+const errs = container.children.filter(c => c.classes.has('error'));
+eq(errs.length, 2, 'error stack caps at 2 visible errors');
+eq(errs[0].textContent, 'second error', 'oldest error evicted');
+eq(errs[1].textContent, 'third error', 'newest error kept');
+clearToasts('error');
+advance(300);
+eq(container.children.filter(c => c.classes.has('error')).length, 0, 'clearToasts removes remaining error toasts');
+eq(container.children.some(c => c.textContent === 'saved'), true, 'non-error toasts survive clearToasts(error)');
 `)
 }

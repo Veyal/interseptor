@@ -62,12 +62,18 @@ function evictToasts(c) {
   // Undo), and sweeping it as a stale notice would quietly withdraw the offer
   // before the window the user was told about had passed.
   keep('.toast-item:not(.error):not(.toast-keep)', 3);
-  keep('.toast-item.error', 5);
+  keep('.toast-item.error', 2);
 }
 function dismissToast(t) {
   t.classList.add('dying');
   t.classList.remove('show');
   setTimeout(() => t.remove(), 220);
+}
+export function clearToasts(sev) {
+  const c = $('#toast');
+  if (!c) return;
+  const sel = sev ? '.toast-item.' + sev : '.toast-item';
+  for (const t of c.querySelectorAll(sel)) dismissToast(t);
 }
 function armToastTimer(t, ms) {
   let left = ms, started = 0, timer = null;
