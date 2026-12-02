@@ -228,6 +228,8 @@ details[open]>:not(summary){animation:surface-enter var(--motion-fast) var(--mot
 /* Command palette (Ctrl/Cmd+K). app.js sets class names only. */
 .cmdk-overlay{z-index:300;align-items:flex-start;justify-content:center}
 .cmdk-shell{margin-top:11vh;width:min(680px,calc(100% - var(--sp-4) * 2))}
+.cmdk-shell .modal-shell-head{display:flex;align-items:center;justify-content:space-between}
+.cmdk-close{margin-left:auto;flex:none}
 .cmdk-input{width:100%;box-sizing:border-box;padding:var(--sp-3) var(--sp-4);border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--fg);font-size:var(--fs-xl)}
 .cmdk-input:focus-visible{outline-offset:-3px}
 .cmdk-list{max-height:52vh;overflow:auto;overscroll-behavior:contain;padding:var(--sp-1)}
@@ -246,12 +248,14 @@ details[open]>:not(summary){animation:surface-enter var(--motion-fast) var(--mot
 .cmdk-modes kbd{margin:0 2px 0 var(--sp-2)}
 @media (pointer:coarse){
   .cmdk-row{min-height:44px;align-items:center}
+  .cmdk-close{min-width:44px;min-height:44px}
 }
 /* Phones: the palette becomes a full-height sheet with a 48px field and 48px
    rows. The same markup and keyboard model apply; only the shape changes. */
 @media (max-width:720px){
   .cmdk-overlay{align-items:stretch}
   .cmdk-shell{margin:0;width:100%;max-width:none;height:100dvh;max-height:none;border:0;border-radius:0;padding-top:var(--safe-t);padding-bottom:var(--safe-b)}
+  .cmdk-close{min-width:44px;min-height:44px}
   .cmdk-input{min-height:48px;font-size:var(--fs-xl)}
   .cmdk-list{flex:1;max-height:none}
   .cmdk-row{min-height:48px;align-items:center;font-size:var(--fs-xl)}

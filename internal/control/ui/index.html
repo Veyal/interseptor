@@ -350,8 +350,15 @@
     <div id="rows"><div class="state-empty"><div class="state-empty-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-proxy"/></svg></div><div class="state-empty-title">No traffic yet</div><p class="state-empty-hint">Point a client at the proxy to start capturing.</p></div></div>
     <div id="flowCapBanner" class="flow-cap-banner u-hidden" role="status" aria-live="polite"><span id="flowCapMessage"></span><button type="button" class="btn xs" id="flowCapRetry" hidden>Retry</button></div>
     <div id="inspectSplitter" role="separator" aria-orientation="horizontal" aria-label="Resize inspector panel" tabindex="0"></div>
-    <div id="inspect">
-      <div class="pane">
+    <div id="inspect" data-mobile-side="req">
+      <div class="inspect-mobile-bar" id="inspectMobileBar">
+        <div class="seg" role="group" aria-label="Inspector side">
+          <button type="button" class="on" data-inspect-side="req" aria-pressed="true">Request</button>
+          <button type="button" data-inspect-side="res" aria-pressed="false">Response</button>
+        </div>
+        <button type="button" class="btn xs" id="inspectMobileClose" aria-label="Close inspector"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"/></svg></button>
+      </div>
+      <div class="pane inspect-pane-req">
         <div class="pane-head"><span class="lbl">REQUEST</span>
           <div class="seg" data-side="req"><button type="button" data-view="raw" aria-pressed="false">Raw</button><button type="button" class="on" data-view="pretty" aria-pressed="true">Pretty</button><button type="button" data-view="headers" title="Header key-value grid with cookie parsing" aria-pressed="false">Headers</button><button type="button" data-view="json" title="Collapsible JSON tree with JSONPath copy" aria-pressed="false" hidden>JSON</button><button type="button" data-view="params" title="Query string and form parameters" aria-pressed="false" hidden>Params</button><button type="button" data-view="gql" title="GraphQL query and variables" aria-pressed="false">GraphQL</button><button type="button" data-view="decoded" title="Message codec plaintext" aria-pressed="false">Decoded</button><button type="button" data-view="hex" title="Hexadecimal byte dump" aria-pressed="false" hidden>Hex</button></div>
           <div class="seg insp-variant" id="inspectReqVariant" data-variant-side="req" role="group" aria-label="Request version" hidden><button type="button" data-variant="original" aria-pressed="false" title="Show the unmodified request captured before interception">Original</button><button type="button" class="on" data-variant="modified" aria-pressed="true" title="Show the modified request that was sent">Modified</button></div>
@@ -368,7 +375,7 @@
         <div class="sel-decode" id="reqDecode" hidden></div>
         <pre id="reqView"><span class="u-fg3">Select a flow to inspect its request.</span></pre>
       </div>
-      <div class="pane">
+      <div class="pane inspect-pane-res">
         <div class="pane-head"><span class="lbl">RESPONSE</span>
           <span id="resStatus" class="statusline"></span>
           <div class="seg" data-side="res"><button type="button" data-view="raw" aria-pressed="false">Raw</button><button type="button" class="on" data-view="pretty" aria-pressed="true">Pretty</button><button type="button" data-view="headers" title="Header key-value grid with cookie parsing" aria-pressed="false">Headers</button><button type="button" data-view="json" title="Collapsible JSON tree with JSONPath copy" aria-pressed="false" hidden>JSON</button><button type="button" data-view="decoded" title="Message codec plaintext" aria-pressed="false">Decoded</button><button type="button" data-view="hex" title="Hexadecimal byte dump" aria-pressed="false" hidden>Hex</button><button type="button" data-view="render" aria-pressed="false">Render</button></div>

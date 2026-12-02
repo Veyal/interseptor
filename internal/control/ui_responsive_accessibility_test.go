@@ -65,3 +65,39 @@ func TestUIIntruderPayloadEditorsHaveAccessibleNames(t *testing.T) {
 		}
 	}
 }
+
+func TestUIResponsiveTabletRepeaterRailHeightAndPhoneInspector(t *testing.T) {
+	css := readUIAsset(t, "app.css")
+	tablet := strings.Index(css, "@media (max-width:1100px){")
+	if tablet < 0 {
+		t.Fatal("tablet 1100px media rule not found")
+	}
+	endTablet := strings.Index(css[tablet:], "\n}\n")
+	tabletBlock := css[tablet : tablet+endTablet]
+	for _, want := range []string{
+		".rep-line{display:grid;grid-template-columns:auto minmax(0,1fr) auto;overflow:visible}",
+		"#repSend{grid-column:3;grid-row:1}",
+		"#repSend .kbd{display:none}",
+	} {
+		if !strings.Contains(tabletBlock, want) {
+			t.Errorf("@media (max-width:1100px) missing %q so tablet Repeater wraps without clipping Send", want)
+		}
+	}
+
+	shortH := strings.Index(css, "@media (max-height:820px){")
+	if shortH < 0 {
+		t.Fatal("app.css missing @media (max-height:820px) rule to fit all 13 rail tabs at 768px height")
+	}
+	if !strings.Contains(css[shortH:], ".tab{min-height:30px") {
+		t.Error("@media (max-height:820px) must tighten .tab min-height so Settings fits at 768px height")
+	}
+
+	index := readUIAsset(t, "index.html")
+	requireUIContains(t, index, `id="inspectMobileBar"`, `data-inspect-side="req"`, `data-inspect-side="res"`, `id="inspectMobileClose"`, `inspect-pane-req`, `inspect-pane-res`)
+
+	proxyCSS := readUIAsset(t, "panel-proxy.css")
+	requireUIContains(t, proxyCSS, `.inspect-mobile-bar{display:none}`, `#inspect[data-mobile-side="req"]>.inspect-pane-res,#inspect[data-mobile-side="res"]>.inspect-pane-req{display:none}`)
+
+	proxyJS := executableJS(readUIAsset(t, "js/proxy.js"))
+	requireUIContains(t, proxyJS, "#inspectMobileBar", "#inspectMobileClose", "closeInspector()")
+}

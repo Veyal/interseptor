@@ -4085,6 +4085,19 @@ function scopeIntoFilters() {
   // leaves it byte-identical (GET -> POST with no chips on screen) still moves the
   // count, so the selects are watched directly too.
   for (const id of ['fMethod', 'fStatus', 'fSearchScope']) $('#' + id)?.addEventListener('change', () => { if (phoneLayoutOn()) syncPhoneFiltersBtn(); });
+  const insp = $('#inspect');
+  $('#inspectMobileBar')?.querySelectorAll('[data-inspect-side]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const side = b.dataset.inspectSide === 'res' ? 'res' : 'req';
+      if (insp) insp.dataset.mobileSide = side;
+      $('#inspectMobileBar')?.querySelectorAll('[data-inspect-side]').forEach((x) => {
+        const on = x.dataset.inspectSide === side;
+        x.classList.toggle('on', on);
+        x.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    });
+  });
+  $('#inspectMobileClose')?.addEventListener('click', () => { closeInspector(); $('#rows')?.focus?.(); });
   ensurePhoneFiltersBtn();
   scopeIntoFilters();
   applyPhoneFilterLayout();
