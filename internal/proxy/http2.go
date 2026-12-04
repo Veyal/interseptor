@@ -42,8 +42,6 @@ func (s *Server) h2Handler(dialHost, logicalHost string, port int) http.Handler 
 
 		resp, dropped, err := s.gateAndForward(flow, r)
 		if dropped {
-			flow.DurationMs = time.Since(flow.TS).Milliseconds()
-			s.record(flow)
 			http.Error(w, "request dropped by interseptor", http.StatusBadGateway)
 			return
 		}

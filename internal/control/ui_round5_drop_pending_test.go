@@ -79,7 +79,7 @@ if (!toasts.some(m => m.includes('1 held request'))) {
 }
 
 await toggleResponseIntercept();
-if (confirms.length !== 3 || apiCalls.length !== 2 || apiCalls[1].path !== '/api/intercept/response/toggle') {
+if (confirms.length !== 3 || apiCalls.length !== 2 || apiCalls[1].path !== '/api/intercept/response/toggle?summary=1') {
   throw new Error('expected response intercept confirmation + toggle: ' + JSON.stringify({ confirms, apiCalls }));
 }
 

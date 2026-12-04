@@ -503,8 +503,6 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	resp, dropped, err := s.gateAndForward(flow, r)
 	switch {
 	case dropped:
-		flow.DurationMs = time.Since(flow.TS).Milliseconds()
-		s.record(flow)
 		http.Error(w, "request dropped by interseptor", http.StatusBadGateway)
 	case err != nil && clientAborted(r.Context(), err):
 		s.recordClientAbort(flow)
@@ -739,8 +737,6 @@ func (s *Server) mitmExchange(conn net.Conn, br *bufio.Reader, req *http.Request
 
 	resp, dropped, err := s.gateAndForward(flow, req)
 	if dropped {
-		flow.DurationMs = time.Since(flow.TS).Milliseconds()
-		s.record(flow)
 		writeSimpleResponse(conn, http.StatusBadGateway, "request dropped by interseptor")
 		return false
 	}
@@ -1463,6 +1459,12 @@ func (s *Server) gateAndForward(flow *proxyFlow, r *http.Request) (*http.Respons
 				if d.Canceled {
 					flow.Error = errClientCanceledHeld
 				}
+				// A drop returns before the request body tee below, so the body
+				// buffered for the hold is finalized here, while it is still live
+				// under the transform budget. completeDroppedFlow also queues the
+				// History row under the same persistence decision that stores the
+				// body; each dropped call site only answers the client.
+				s.completeDroppedFlow(flow, raw)
 				return nil, true, nil
 			}
 			out = d.Request
@@ -2275,6 +2277,14 @@ func (s *Server) record(flow *proxyFlow) {
 	if !s.persistable(flow) {
 		return
 	}
+	s.insertFlowRow(flow)
+}
+
+// insertFlowRow queues a new flow row. It does not consult persistence policy:
+// the caller already took that decision, and a second check could split it from
+// work done under the first — e.g. a body capture whose pending-publication
+// claim only the flow write carrying its hash releases (completeDroppedFlow).
+func (s *Server) insertFlowRow(flow *proxyFlow) {
 	ok, err := s.st.EnqueueInsertFlow(flow.Flow)
 	if err != nil || !ok {
 		log.Printf("proxy: persist flow %s %s%s: %v", flow.Method, flow.Host, flow.Path, err)
@@ -2285,6 +2295,56 @@ func (s *Server) record(flow *proxyFlow) {
 		s.events.FlowCaptured(flow.Flow)
 	}
 	plugin.EmitFlowCaptured(flow.ID) // extension hooks (best-effort, off the wire)
+}
+
+// completeDroppedFlow finalizes one request dropped at the intercept gate: it
+// stamps the duration, stores the body buffered for the hold, and queues the
+// History row. Persistence is decided exactly once here, and that one decision
+// gates both the body capture and the row write. Deciding twice — capture under
+// one persistable() check, record() under another — let a scope or suppression
+// change during the hold finalize a body and then skip the row that publishes
+// its hash; a content-addressed body's pending-publication claim is released
+// only by the flow write carrying that hash, so the skipped write left
+// retention treating the orphan as live forever.
+func (s *Server) completeDroppedFlow(flow *proxyFlow, raw []byte) {
+	flow.DurationMs = time.Since(flow.TS).Milliseconds()
+	if !s.persistable(flow) {
+		return
+	}
+	// A drop never carries an edit, so the body buffered for the hold is the
+	// request body exactly as received.
+	if s.cap != nil {
+		if i := bytes.Index(raw, []byte("\r\n\r\n")); i >= 0 {
+			if body := raw[i+4:]; len(body) > 0 {
+				h, n, err := s.captureBufferedBody(body)
+				flow.ReqBodyHash, flow.ReqLen = h, n
+				if err != nil {
+					flow.Flags |= store.FlagCaptureError
+					log.Printf("proxy: capture dropped request body %s %s%s: %v",
+						flow.Method, flow.Host, flow.Path, err)
+				}
+			}
+		}
+	}
+	if s.st != nil { // gate-level tests construct a Server without a store
+		s.insertFlowRow(flow)
+	}
+}
+
+// captureBufferedBody stores an in-memory body and reports a capture failure
+// instead of swallowing it, so the caller can flag the flow the same way the
+// streaming tee does. storeBytes keeps its best-effort signature for callers
+// that only need a hash.
+func (s *Server) captureBufferedBody(b []byte) (string, int64, error) {
+	tee, finalize, abort, err := s.cap.TeeBodyWithAbort(bytes.NewReader(b))
+	if err != nil || tee == nil {
+		return "", 0, err
+	}
+	if _, err := io.Copy(io.Discard, tee); err != nil {
+		abort()
+		return "", 0, err
+	}
+	return finalize()
 }
 
 // buildFlow constructs the request-side flow metadata from an inbound request.

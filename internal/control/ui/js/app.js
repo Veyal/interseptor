@@ -810,7 +810,10 @@ async function refreshIntercept(){
   const generation=interceptStateGeneration();
   const filterGeneration=interceptFilterGeneration();
   try{
-    const next=await api('/api/intercept');
+    // Summary only: a resync (boot, SSE sequence gap, retry) must not download
+    // the raw bytes of every held message. The selected item's body loads on
+    // demand (selectHeld -> /api/intercept/held/{id}/raw).
+    const next=await api('/api/intercept?summary=1');
     if(generation!==interceptStateGeneration())return;
     replaceInterceptState(mergeInterceptFilterSince(next,filterGeneration));
     ['#interceptToggle','#respInterceptToggle'].forEach(sel=>{const button=$(sel);if(button)button.disabled=false;});

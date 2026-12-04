@@ -13,6 +13,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - **Post-release maintenance.** Advanced the dev-build fallback to the published `2.28.0` release.
 
+## [2.28.1] - 2026-12-04
+
+> Patch release: keep a dropped request's body in History, answer an Intercept
+> resync and toggle with metadata-only snapshots, and stop a late held-body
+> read from overwriting a newer selection.
+
+### Fixed
+
+- **A dropped request keeps its body in History.** Dropping a held request in Intercept (or losing the client while it is held) recorded the flow without its request body, so History could not show what was discarded. The body buffered for the hold is now stored on the drop, under the same persistence rules as a forwarded request's body.
+- **Intercept queue refreshes no longer resend every held body.** The UI uses metadata-only snapshots to recover from missed events or update the queue after toggling interception, then loads a message's body when selected. API clients that do not opt in still receive the full snapshot.
+- **A late held-message read no longer overwrites the Intercept editor.** A summary snapshot leaves the editor empty until its body loads, so the editor and per-item actions now stay disabled while that read is in flight or after it failed, and a selection change invalidates a read still running (A → B → A included). Repeat clicks join the read already in flight, and a click on a row released moments earlier is ignored instead of moving the selection to a vanished message.
+
 ## [2.28.0] - 2026-12-02
 
 > Minor release: introduce the daily pentester speed pack, inline quick-decode,

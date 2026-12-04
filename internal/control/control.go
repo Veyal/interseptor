@@ -1550,8 +1550,20 @@ func (h *interceptAPI) getInterceptHeldRaw(w http.ResponseWriter, r *http.Reques
 	writeJSON(w, http.StatusOK, heldViewOf(raw))
 }
 
+// interceptSnapshot is the queue snapshot a read or a toggle answer returns. The
+// default carries every held message's raw bytes, which older clients and MCP
+// reconcile from. ?summary=1 asks for the bounded shape the SSE stream already
+// uses (seq, ids, lengths, labels): the UI loads a raw body on demand from
+// /held/{id}/raw, so a resync or a toggle never retransmits the whole hold queue.
+func (h *interceptAPI) interceptSnapshot(r *http.Request) interceptJSON {
+	if summary, err := strconv.ParseBool(r.URL.Query().Get("summary")); err == nil && summary {
+		return h.interceptStateSummary()
+	}
+	return h.interceptState()
+}
+
 func (h *interceptAPI) getIntercept(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, h.interceptState())
+	writeJSON(w, http.StatusOK, h.interceptSnapshot(r))
 }
 
 func (h *interceptAPI) toggleIntercept(w http.ResponseWriter, r *http.Request) {
@@ -1566,7 +1578,7 @@ func (h *interceptAPI) toggleIntercept(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.eng.SetEnabled(in.Enabled)
-	writeJSON(w, http.StatusOK, h.interceptState())
+	writeJSON(w, http.StatusOK, h.interceptSnapshot(r))
 }
 
 // setInterceptFilter configures the conditional-intercept regex filter and
@@ -1717,7 +1729,7 @@ func (h *interceptAPI) toggleResponseIntercept(w http.ResponseWriter, r *http.Re
 		return
 	}
 	h.eng.SetResponseEnabled(in.Enabled)
-	writeJSON(w, http.StatusOK, h.interceptState())
+	writeJSON(w, http.StatusOK, h.interceptSnapshot(r))
 }
 
 func (h *interceptAPI) forwardResponse(w http.ResponseWriter, r *http.Request) {

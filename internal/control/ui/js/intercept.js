@@ -24,6 +24,13 @@ let heldSignalWindowAt=0,heldSignalCount=0;
 let heldActionInFlight=null;
 let heldActionEpoch=0;
 let heldLoadingKey=null;
+// The selection whose raw read failed: the editor stays shut until a retry
+// loads it, so a later enable cannot expose the empty placeholder.
+let heldLoadFailedKey=null;
+// Token of the live raw read. A selection change or a clear bumps it, so a read
+// that finishes after the operator moved on (A -> B -> A included) knows it is
+// stale and neither writes the cache nor repaints the editor.
+let heldLoadEpoch=0;
 let heldDecodeEpoch=0;
 // Deferred drops (key -> true) and the shared context shown in the held header.
 // A drop sent to the server is final, so it waits DROP_DELAY_MS on the client;
@@ -329,10 +336,21 @@ function ensureHeldRepeaterButton(){
 function syncHeldRepeaterButton(side){
   const b=ensureHeldRepeaterButton();if(b)b.hidden=side==='resp';const fr=$('#forwardRepeaterBtn');if(fr)fr.hidden=side==='resp';
 }
+// heldRawReady reports whether the selected item's raw bytes are in the editor.
+// A summary snapshot carries no raw, so the editor is empty for as long as the
+// lazy read runs (and stays empty when it failed): every enable then has to wait
+// for the bytes, or the empty editor would look like a typed edit.
+function heldRawReady(){return !heldLoadingKey&&!heldLoadFailedKey;}
 function setHeldControlsDisabled(disabled){
   const dropping=selectionDropping();
+  // Readiness owns the editor and the per-item actions. A drop mark, Forward All
+  // or an action restore may ask for "enabled" while a raw read is in flight;
+  // the guard turns that into "still disabled" instead of exposing an empty
+  // editor that a late showEditor would overwrite. Forward All stays independent
+  // (its own line below): it works from the raw/original caches.
+  const blocked=!!disabled||!heldRawReady();
   ['#heldRaw','#forwardBtn','#forwardRepeaterBtn','#dropBtn','#heldBeautifyBtn','#heldResetBtn','#heldDecodeBtn','#heldViewRaw','#heldViewPretty','#heldPrettyEdit','#heldRepeaterBtn']
-    .map(s=>$(s)).forEach(el=>{if(el)el.disabled=!!disabled||!!heldActionInFlight||dropping;});
+    .map(s=>$(s)).forEach(el=>{if(el)el.disabled=blocked||!!heldActionInFlight||dropping;});
   const all=$('#forwardAllBtn');if(all)all.disabled=!!heldActionInFlight||forwardAllBusy||!heldItems().some(h=>!dropMarks.has(heldKey(h.side,h.id)));
 }
 
@@ -358,6 +376,7 @@ function showHeldLoadState(h,text,retry){
 
 function showHeldLoading(h){
   heldLoadingKey=heldKey(h.side,h.id);
+  heldLoadFailedKey=null;
   clearHeldLoadMessage();
   const head=$('#heldEditor'),empty=$('#heldEmpty'),ta=$('#heldRaw'),dec=$('#heldDecoded');
   resetHeldView();
@@ -373,6 +392,7 @@ function showHeldLoading(h){
 
 function showHeldLoadError(h,error){
   heldLoadingKey=null;
+  heldLoadFailedKey=heldKey(h.side,h.id);
   const ta=$('#heldRaw');
   if(ta){ta.value='';ta.placeholder='Held message could not be loaded';ta.disabled=true;}
   setHeldControlsDisabled(true);
@@ -477,6 +497,8 @@ function showEditor(h){
   clearHeldLoadMessage();
   if(!h){
     heldLoadingKey=null;
+    heldLoadFailedKey=null;
+    heldLoadEpoch++; // nothing is selected: any read still in flight is stale
     if(head)head.style.display='none';
     setHeldChrome(false);
     resetHeldView();
@@ -499,6 +521,8 @@ function showEditor(h){
   const original=heldEditorBaseline(heldOriginalCache,heldKey(h.side,h.id),h);
   resetHeldView();
   if(ta){ta.style.display='block';ta.disabled=false;ta.removeAttribute('placeholder');ta.value=h.raw||'';setHeldModified(ta.value,original);}
+  // The bytes are in the editor now: readiness no longer blocks the controls.
+  heldLoadFailedKey=null;
   setHeldControlsDisabled(false);
   renderHeldBody(h);
   syncHeldRepeaterButton(h.side);
@@ -509,22 +533,32 @@ function showEditor(h){
     :`<span style="color:${methodColor(h.method)};font-weight:700;margin-right:8px;flex:none">${esc(h.method)}</span><span class="u">${esc(h.host)}${esc(h.path)}</span>`;
 }
 export async function selectHeld(id,side,opts={}){
+  // A released row can still be clicked while its Forward exit animation runs.
+  // Validate before touching the selection, its epochs or the DOM: otherwise the
+  // click would move the selection to an item that no longer exists, invalidate
+  // the previous item's live raw read, and leave its loading key behind, so the
+  // next reconcile dedupes to the abandoned read and spins forever.
+  const h=heldItem(id,side);if(!h)return;
   const previousKey=state.heldSel&&heldKey(state.heldSel.side,state.heldSel.id);
   const nextKey=heldKey(side,id);
   state.heldSel={id,side};
   if(previousKey!==nextKey)heldDecodeEpoch++;
+  // A different selection owns the editor from here on: a read still in flight
+  // for the old one must not touch it.
+  if(previousKey!==nextKey)heldLoadEpoch++;
   if(previousKey!==nextKey){
     if(!heldActionInFlight)restoreHeldActionControls();
   }
   $$('#heldList .icpt-item').forEach(el=>{el.classList.toggle('sel',Number(el.dataset.id)===id&&el.dataset.side===side);});
   setListboxSelection($$('#heldList .icpt-item'),el=>Number(el.dataset.id)===id&&el.dataset.side===side);
-   const h=heldItem(id,side);if(!h)return;
    const cacheKey=side+':'+id;
    let raw=heldRawCache.has(cacheKey)?heldRawCache.get(cacheKey):h.raw;
    if(!heldOriginalCache.has(cacheKey))heldOriginalCache.set(cacheKey,heldOriginal(h));
    if(h.binary)heldBinaryInfo.set(cacheKey,{bodyLen:h.bodyLen});
 
-  if(heldLoadingKey===cacheKey&&opts.keepEditor)return;
+  // One raw read per item: a repeat click (or a background keepEditor render)
+  // joins the read already in flight instead of starting a duplicate.
+  if(heldLoadingKey===cacheKey)return;
 
   if(opts.keepEditor){
     const ta=$('#heldRaw');
@@ -536,20 +570,23 @@ export async function selectHeld(id,side,opts={}){
     showHeldLoading({...h,side});
     if(heldRawCache.has(cacheKey))raw=heldRawCache.get(cacheKey);
     else{
+      const epoch=heldLoadEpoch;
       try{
         const d=await api('/api/intercept/held/'+id+'/raw?side='+side);
-        // A fast second click on another item can change state.heldSel while this
-        // fetch was in flight. Bail (and restore that item's editor) so the editor
-        // — and thus #forwardBtn, which reads state.heldSel — never shows item A's
-        // body while the selection is item B.
-        if(!state.heldSel||state.heldSel.id!==id||state.heldSel.side!==side)return;
+        // Only the read that still owns the editor may write: a newer read (even
+        // for the same item, after A -> B -> A) has bumped the token, so a late
+        // success is dropped instead of overwriting newer bytes or a typed edit.
+        if(epoch!==heldLoadEpoch||!state.heldSel||state.heldSel.id!==id||state.heldSel.side!==side)return;
         raw=d.raw||'';
         if(d.binary)heldBinaryInfo.set(cacheKey,{bodyLen:d.bodyLen});
         heldRawCache.set(cacheKey,raw);
         if(!heldOriginalCache.get(cacheKey))heldOriginalCache.set(cacheKey,raw);
         h.raw=raw;
       }catch(e){
-        if(state.heldSel&&state.heldSel.id===id&&state.heldSel.side===side)showHeldLoadError({...h,side},e);
+        // Same rule for a rejection: an abandoned read must not replace a newer
+        // editor (or a successful load) with "could not be loaded".
+        if(epoch!==heldLoadEpoch||!state.heldSel||state.heldSel.id!==id||state.heldSel.side!==side)return;
+        showHeldLoadError({...h,side},e);
         return;
       }
     }
@@ -676,7 +713,7 @@ export async function toggleResponseIntercept(){
     const held=await confirmReleaseBeforeDisable(state.intercept.responseEnabled,state.intercept.responseQueue,'resp','response');
     if(held<0)return;
     if(state.intercept.responseEnabled)await commitPendingDrops('resp');
-    await applyInterceptMutation(()=>api('/api/intercept/response/toggle',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({enabled:!state.intercept.responseEnabled})}));
+    await applyInterceptMutation(()=>api('/api/intercept/response/toggle?summary=1',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({enabled:!state.intercept.responseEnabled})}));
     if(held>0)toast(`Response interception off — forwarded ${held} held response${held===1?'':'s'}`);
   }catch(e){toast(e.message);}
 }
@@ -688,7 +725,7 @@ export async function toggleIntercept(){
     const held=await confirmReleaseBeforeDisable(state.intercept.enabled,state.intercept.queue,'req','request');
     if(held<0)return;
     if(state.intercept.enabled)await commitPendingDrops('req');
-    await applyInterceptMutation(()=>api('/api/intercept/toggle',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({enabled:!state.intercept.enabled})}));
+    await applyInterceptMutation(()=>api('/api/intercept/toggle?summary=1',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({enabled:!state.intercept.enabled})}));
     if(held>0)toast(`Request interception off — forwarded ${held} held request${held===1?'':'s'}`);
   }catch(e){toast(e.message);}
 }
