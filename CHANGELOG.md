@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Post-release maintenance.** Advanced the dev-build fallback to the published `2.29.0` release.
+
 ## [2.29.0] - 2026-12-15
 
 > Minor release: the Packet Isles 3D website overhaul, custom DNS routing
