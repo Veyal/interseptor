@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [2.29.0] - 2026-12-15
+
+> Minor release: the Packet Isles 3D website overhaul, custom DNS routing
+> (including DNS through the upstream proxy), flow-compare same-response
+> evidence renders, and render evidence from a real headless Chrome.
+
 ### Added
 
 - **Packet Isles website overhaul.** The website gets a whole-site redesign: an original Kirby-inspired day and night panorama (`website/assets/img/isles/`: three floating green scalloped grass platforms, golden checkered cliffs, puffy gold stars, polka-dot hills and a bright sky) with three landmark links to Getting started, Proxy & TLS and API & MCP (a trail on mobile), a compact map-first hero above the existing demo, tactile controls, a scenic guide header with a trail sidebar and quieter page content. The world continues throughout each page: a shared layered backdrop stays behind a raised field-journal reader, trail navigation and floating panels, including at mid-scroll, with static layers under reduced motion. The redesign is a 3D diorama: `world.js` and `world.css` layer about 20 depth planes (`translateZ` -780 to +430 px, per-plane blur) with pointer tilt up to 4.5deg, a scroll dolly normalized to the page height, no parallax under reduced motion and a static no-JS view, and expose `window.InterseptorWorld` (`flyTo`, `tilt`, `reset`, `[data-cam]` poses, a `world:fly` event). The homepage becomes a non-linear places hub with an island hopper HUD (keys 1-6, arrows, Esc) that flies the camera; guide pages get an island-trail sidebar, a star-map outline, stepping-stone breadcrumbs, an island-hop pager and de-tabled markdown tables (stacked cards for compare on mobile); features gets an ability galaxy, reference gets isles at varied depths and the 404 reads "lost among the isles". Fredoka and Recursive stay, and the `--isle-*` tokens are documented in `DESIGN.md`.
