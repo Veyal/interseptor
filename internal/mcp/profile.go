@@ -127,7 +127,7 @@ var webPentestTools = []string{
 	"oob_new", "oob_state",
 	// recording the work
 	"create_finding", "update_finding", "add_finding_poc", "add_finding_image",
-	"render_flow_preview", "list_findings",
+	"render_flow_preview", "render_flow_browser", "list_findings",
 	// copy abilities
 	"list_abilities", "run_ability_action",
 }
@@ -141,7 +141,7 @@ var reportingTools = []string{
 	"list_findings", "get_finding", "update_finding",
 	"preview_finding_targets", "normalize_finding_targets",
 	"evaluate_finding_cvss", "redact_value",
-	"render_evidence", "render_flow_preview",
+	"render_evidence", "render_flow_preview", "render_flow_browser",
 	"export_report", "export_full_project",
 }
 

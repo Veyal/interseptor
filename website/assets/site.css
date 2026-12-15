@@ -17,22 +17,32 @@
 :root {
   color-scheme: light;
 
+  /* Packet Isles: the shared sky, ink, sun, berry and ground. Every surface starts here. */
+  --isle-sky: #94d8ff;
+  --isle-ink: #192954;
+  --isle-sun: #ffda55;
+  --isle-berry: #a31959;
+  --isle-ground: #f1faff;
+  --isle-raise: #ffffff;                       /* raised pills and tiles */
+  --isle-drop: rgb(25 41 84 / 0.22);           /* the flat ledge under a raised pill */
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1); /* short overshoot for hover only */
+
   /* Palette (name, hex, role). Contrast ratios are listed in DESIGN.md section 2. */
-  --cloud: #fff8fb;         /* Cloud: page ground, pink-tinted white */
-  --blush: #ffe6f0;         /* Blush: bands, hover washes, inline code */
-  --plum: #2a2140;          /* Plum Ink: text, focus ring on light */
-  --dusk: #5e5474;          /* Dusk: secondary text */
+  --cloud: var(--isle-ground);  /* Cloud: page ground, a faint sky white */
+  --blush: #dff2ff;         /* Blush: bands, hover washes, inline code (a pale sky now) */
+  --plum: #192954;          /* Plum Ink: fixed dark ink for text on fills and light panels, both themes */
+  --dusk: #44527f;          /* Dusk: secondary text, 7.0:1 on the ground */
   --kirby-pink: #ff9ec4;    /* Kirby Pink: primary fills, text on it is Plum Ink */
-  --cheek: #d93a7a;         /* Cheek: link underlines and small accents, never body text */
-  --warp: #ffd44d;          /* Warp Yellow: stars, highlights, focus ring on night */
-  --sky: #a8dcff;           /* Sky: daytime hero */
+  --cheek: var(--isle-berry); /* Cheek: link underlines and small accents */
+  --warp: var(--isle-sun);  /* Warp Yellow: stars, highlights, focus ring on night */
+  --sky: #94d8ff;           /* Sky: light fill, fixed in both themes (the page sky is --isle-sky) */
   --meadow: #8fd694;        /* Meadow: hills, success */
   --meadow-shade: #6cc27a;  /* hill shade in the hero art */
-  --night: #221a3a;         /* Dream Night: code, product and footer bands */
-  --night-raised: #2e2550;  /* Night Raised: cards and bars on night */
-  --night-deep: #170f2b;    /* Night Deep: code and bands inside the dark theme */
-  --lilac: #c9c0e0;         /* Lilac: secondary text on night */
-  --moon: #f4f0ff;          /* Moon: primary text on night */
+  --night: #15193f;         /* Dream Night: code, product and footer bands (isle night sky) */
+  --night-raised: #232b5e;  /* Night Raised: cards and bars on night */
+  --night-deep: #0f1331;    /* Night Deep: code and bands inside the dark theme */
+  --lilac: #c8cff2;         /* Lilac: secondary text on night */
+  --moon: #fff7f9;          /* Moon: primary text on night */
 
   /* Grounds and surfaces (semantic; components use these) */
   --bg: var(--cloud);
@@ -42,10 +52,10 @@
   --muted: var(--blush);    /* zebra rows, inline code, hover wash */
 
   /* Ink */
-  --fg: var(--plum);
+  --fg: var(--isle-ink);
   --fg-muted: var(--dusk);  /* 6.7:1 on Cloud, 5.9:1 on Blush */
   --edge: var(--plum);      /* base colour for every derived line below */
-  --focus: var(--plum);     /* 3px focus outline; Warp Yellow on night (see --focus overrides) */
+  --focus: var(--isle-ink);     /* 3px focus outline; Warp Yellow on night (see --focus overrides) */
   --on-candy: var(--plum);  /* text on fills, never themed (7.9:1 on Kirby Pink) */
   --hair: color-mix(in srgb, var(--edge) 12%, transparent);   /* dividers, panel edges */
   --line: color-mix(in srgb, var(--edge) 25%, transparent);   /* secondary button and chip border */
@@ -64,15 +74,15 @@
   --tint-pink: #ffe6f0;
   --tint-yellow: #fff4cc;
   --tint-mint: #e5f6e6;
-  --tint-sky: #e4f4ff;
-  --tint-grape: #f1ebff;
+  --tint-sky: #e0f3ff;
+  --tint-grape: #efeaff;
 
   /* Code: Dream Night in both themes (Night Deep in the dark theme) */
   --code-bg: var(--night);
   --code-fg: var(--moon);
   --code-bar: var(--night-raised);
   --code-bar-fg: var(--moon);
-  --tok-comment: #a99fc4;   /* 6.6:1 on Dream Night */
+  --tok-comment: #a9b1d8;   /* 6.6:1 on Dream Night */
   --tok-string: #8fe3b0;    /* 10.8:1 */
   --tok-number: #ffd44d;    /* 11.6:1 */
   --tok-keyword: #ff9ec4;   /* 8.6:1 */
@@ -109,12 +119,12 @@
   /* Elevation: ambient and soft, only on things that float. No offset shadows. */
   --shadow-xs: none;
   --shadow-sm: none;
-  --shadow-md: 0 2px 10px -2px rgb(42 33 64 / 0.1);
-  --shadow-lg: 0 6px 24px -8px rgb(42 33 64 / 0.16);
-  --shadow-xl: 0 18px 44px -14px rgb(42 33 64 / 0.24);
+  --shadow-md: 0 2px 10px -2px rgb(25 41 84 / 0.12);
+  --shadow-lg: 0 6px 24px -8px rgb(25 41 84 / 0.18);
+  --shadow-xl: 0 18px 44px -14px rgb(25 41 84 / 0.26);
 
   /* Layout */
-  --header-h: 64px;
+  --header-h: 72px;
   --wrap: 1152px;
   --wrap-wide: 1440px;      /* docs three-column frame */
   --measure: 72ch;          /* prose line length */
@@ -130,11 +140,17 @@
 /* The dark theme is Dream Night all the way down. */
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: var(--night);
+  --isle-sky: #15193f;
+  --isle-ink: #fff7f9;
+  --isle-berry: #ffadd4;
+  --isle-ground: #12182f;
+  --isle-raise: #232b5e;
+  --isle-drop: rgb(0 0 0 / 0.45);
+  --bg: var(--isle-ground);
   --bg-band: var(--night-deep);
   --card: var(--night-raised);
-  --card-alt: #3a3062;
-  --muted: #382e5c;
+  --card-alt: #2d3770;
+  --muted: #262f63;
   --fg: var(--moon);
   --fg-muted: var(--lilac);  /* 9.5:1 on Dream Night */
   --edge: var(--moon);
@@ -142,11 +158,11 @@
   --hair: color-mix(in srgb, var(--moon) 14%, transparent);
   --line: color-mix(in srgb, var(--moon) 30%, transparent);
   --line-input: color-mix(in srgb, var(--moon) 58%, transparent);
-  --tint-pink: #3d2848;
-  --tint-yellow: #3b3548;
-  --tint-mint: #26394a;
-  --tint-sky: #263552;
-  --tint-grape: #382f60;
+  --tint-pink: #3d2a52;
+  --tint-yellow: #3b3a4e;
+  --tint-mint: #243f55;
+  --tint-sky: #1f3660;
+  --tint-grape: #332f6a;
   --code-bg: var(--night-deep);
   --shadow-md: 0 2px 10px -2px rgb(0 0 0 / 0.3);
   --shadow-lg: 0 6px 24px -8px rgb(0 0 0 / 0.4);
@@ -155,12 +171,13 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
-    --bg: var(--night); --bg-band: var(--night-deep); --card: var(--night-raised); --card-alt: #3a3062; --muted: #382e5c;
+    --isle-sky: #15193f; --isle-ink: #fff7f9; --isle-berry: #ffadd4; --isle-ground: #12182f; --isle-raise: #232b5e; --isle-drop: rgb(0 0 0 / 0.45);
+    --bg: var(--isle-ground); --bg-band: var(--night-deep); --card: var(--night-raised); --card-alt: #2d3770; --muted: #262f63;
     --fg: var(--moon); --fg-muted: var(--lilac); --edge: var(--moon); --focus: var(--warp);
     --hair: color-mix(in srgb, var(--moon) 14%, transparent);
     --line: color-mix(in srgb, var(--moon) 30%, transparent);
     --line-input: color-mix(in srgb, var(--moon) 58%, transparent);
-    --tint-pink: #3d2848; --tint-yellow: #3b3548; --tint-mint: #26394a; --tint-sky: #263552; --tint-grape: #382f60;
+    --tint-pink: #3d2a52; --tint-yellow: #3b3a4e; --tint-mint: #243f55; --tint-sky: #1f3660; --tint-grape: #332f6a;
     --code-bg: var(--night-deep);
     --shadow-md: 0 2px 10px -2px rgb(0 0 0 / 0.3); --shadow-lg: 0 6px 24px -8px rgb(0 0 0 / 0.4); --shadow-xl: 0 18px 44px -14px rgb(0 0 0 / 0.5);
   }
@@ -171,7 +188,7 @@
 .on-night, .site-footer, .code-card, .window-bar, .tray-msg {
   --card: var(--night-raised);
   --card-alt: var(--night-raised);
-  --muted: #382e5c;
+  --muted: #262f63;
   --fg: var(--moon);
   --fg-muted: var(--lilac);
   --edge: var(--moon);
@@ -185,7 +202,7 @@
   color: var(--fg);
 }
 .on-night, .site-footer { --bg: var(--night); --code-bg: var(--night-deep); background: var(--bg); }
-:root[data-theme='dark'] .on-night, :root[data-theme='dark'] .site-footer { --bg: var(--night-deep); --code-bg: #0f0a20; }
+:root[data-theme='dark'] .on-night, :root[data-theme='dark'] .site-footer { --bg: var(--night-deep); --code-bg: #0a0d26; }
 
 /* ---------- Base ---------- */
 *, *::before, *::after { box-sizing: border-box; }
@@ -437,6 +454,7 @@ kbd, .kbd {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
   .card-hover:hover, .card-hover:focus-within { transform: none; }
   .btn-primary:active, .btn-ghost:active, .icon-btn:active, a.chip:active, button.chip:active, .code-copy:active { transform: none; }
+  .icon-btn:hover { transform: none; }
 }
 @media (forced-colors: active) {
   .card-surface, .window, .btn-ghost, .chip, .ribbon, .icon-btn, .field-input { border-color: CanvasText; box-shadow: none; }

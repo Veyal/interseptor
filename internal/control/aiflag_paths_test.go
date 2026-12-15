@@ -251,6 +251,7 @@ var aiFlagNotFlowCreating = map[string]string{
 	"/api/findings/{}":                     "finding bookkeeping",
 	"/api/findings/{}/evidence-render":     "renders stored evidence",
 	"/api/findings/{}/flow-preview":        "renders a stored flow",
+	"/api/findings/{}/browser-render":      "renders a stored flow in a headless browser and attaches its evidence, records nothing",
 	"/api/findings/{}/flows":               "finding bookkeeping",
 	"/api/findings/{}/flows/{}":            "finding bookkeeping",
 	"/api/findings/{}/images":              "finding bookkeeping",

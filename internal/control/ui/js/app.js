@@ -26,7 +26,7 @@ import { maybeShowSetup, openSetup } from './setup.js';
 import { loadTrafficDiagnosis, syncTlsBannerSetting, setTlsBannerHidden } from './tlsdiag.js';
 import { projectStorageReady, loadMapModule, bootProjectSnapshot } from './project.js';
 import { initUiHints } from './hints.js';
-import { openFlowDiff } from './flow-diff.js';
+import { openFlowDiff, selectedPair } from './flow-diff.js';
 import { projectState } from './project-state.js';
 import { initCtxbar, renderCtxbar } from './ctxbar.js';
 import { initConnection, setConnectionStatus, openConnectionPopover, closeConnectionPopover } from './connection.js';
@@ -598,6 +598,7 @@ function cmdkCommands(){
     {t:'Add selected flow to finding',kw:'add evidence poc finding attach history',run:()=>{if(state.selected?.size)pickFindingForSelection();else{const f=selectedFlow();if(f)addFlowToFinding(f.id);else toast('select a flow in History first');}}},
     {t:'Find inside selected message (Ctrl+F)',kw:'search find text request response body inspector',run:()=>{go('proxy')();openInspectFind();}},
     {t:'Diff selected flows',kw:'compare diff two flows responses hunks side by side',run:()=>openFlowDiff()},
+    {t:'Compare two flows as evidence (same response?)',kw:'compare evidence proof png idor broken access control same response render',run:()=>openCompareEvidence()},
     {t:'Compare selected flows word by word',kw:'compare diff two flows words lines headers modal',run:()=>openCompare()},
     {t:'Copy selected flow as cURL',kw:'curl copy clipboard request reproduce',run:()=>{const f=selectedFlow();if(f)copyCurl(f);else toast('select a flow in History first');}},
     {t:'Switch or create project',kw:'projects workspace engagement open new default',run:openProjectModal},
@@ -614,6 +615,16 @@ function cmdkCommands(){
     {t:'Settings: API & MCP',kw:'keys tokens rest mcp reference',run:goSet('api')},
     {t:'Shortcuts',kw:'help cheatsheet keys hotkeys',run:()=>openModal($('#shortcutsModal'))},
   ];
+}
+// openCompareEvidence opens the 2x2 "changed request, same response" render for
+// exactly the two selected flows (A = lower id, B = higher id, whichever order
+// they were selected in).
+function openCompareEvidence(){
+  const ids=selectedPair(state.selected);
+  if(!ids){toast('select exactly two flows to compare');return;}
+  import('./evidence-render.js')
+    .then(m=>{const p=m.comparePreview(ids[0],ids[1]);return m.open(p.kind,p.params);})
+    .catch(e=>toastError('Render failed',e));
 }
 configureCommandPalette({
   commands:cmdkCommands,

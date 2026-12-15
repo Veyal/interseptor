@@ -28,7 +28,7 @@ const FLOW_PREVIEW = /^\/api\/flows\/\d+\/preview\.png$/;
 // finding chain and the Intruder run charts. All are GET, same origin, and the
 // renderer redacts credentials, so they are as safe to clipboard as a preview.
 const EVIDENCE_RENDER = /^\/api\/evidence-render$/;
-const RENDER_ROUTE = /^\/api\/render\/(authz\/[A-Za-z0-9_.:-]+(\.png)?|flow-diff\.png|flow-waterfall\.png|finding-chain\.png)$/;
+const RENDER_ROUTE = /^\/api\/render\/(authz\/[A-Za-z0-9_.:-]+(\.png)?|flow-diff\.png|flow-compare\.png|flow-waterfall\.png|finding-chain\.png)$/;
 const INTRUDER_RENDER = /^\/api\/intruder\/attacks\/[A-Za-z0-9_.:-]+\/render\.png$/;
 
 // isCopyableImageURL: only Interseptor's own image routes on this origin.

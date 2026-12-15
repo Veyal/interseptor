@@ -15,6 +15,7 @@ const (
 	KindIntruderStrip        = "intruder_strip"
 	KindAuthzMatrix          = "authz_matrix"
 	KindFlowDiff             = "flow_diff"
+	KindFlowCompare          = "flow_compare"
 	KindFlowWaterfall        = "flow_waterfall"
 	KindFindingChain         = "finding_chain"
 )

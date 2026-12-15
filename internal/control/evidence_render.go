@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Veyal/interseptor/internal/flowcompare"
 	"github.com/Veyal/interseptor/internal/intruder"
 	"github.com/Veyal/interseptor/internal/preview"
 	"github.com/Veyal/interseptor/internal/redact"
@@ -404,6 +405,14 @@ type evidenceRequest struct {
 	IncludeBody bool
 	// Expected is how many requests the application should have accepted (race).
 	Expected int
+	// Flow-compare knobs: the two side labels, the pane selection, the render
+	// scale, and whether volatile response values are compared instead of
+	// ignored. CompareVolatile's zero value (false) is the safe default: the
+	// equivalence check ignores timestamps, CSRF values and request ids.
+	LabelA, LabelB  string
+	Side            string
+	Scale           int
+	CompareVolatile bool
 }
 
 // evidenceResult is a rendered image plus its server-derived provenance.
@@ -427,6 +436,8 @@ func canonicalEvidenceKind(s string) (string, bool) {
 		return preview.KindAuthzMatrix, true
 	case "flow-diff", "flow_diff", "diff":
 		return preview.KindFlowDiff, true
+	case "flow-compare", "flow_compare", "compare":
+		return preview.KindFlowCompare, true
 	case "flow-waterfall", "flow_waterfall", "waterfall":
 		return preview.KindFlowWaterfall, true
 	case "finding-chain", "finding_chain", "chain":
@@ -463,6 +474,8 @@ func (e *evidenceAPI) renderLimited(q evidenceRequest) (evidenceResult, error) {
 		return e.renderAuthz(q, o)
 	case q.Kind == preview.KindFlowDiff:
 		return e.renderDiff(q, o)
+	case q.Kind == preview.KindFlowCompare:
+		return e.renderCompare(q, o)
 	case q.Kind == preview.KindFlowWaterfall:
 		return e.renderWaterfall(q, o)
 	case q.Kind == preview.KindFindingChain:
@@ -549,6 +562,446 @@ func (e *evidenceAPI) renderDiff(q evidenceRequest, o preview.Opts) (evidenceRes
 		return evidenceResult{}, err
 	}
 	return evidenceResult{R: rd, SourceRef: fmt.Sprintf("flow-diff:%d-%d", q.A, q.B), SourceFlowID: q.A}, nil
+}
+
+// ---- flow compare (same-response evidence) ---------------------------------
+
+// compareBodyLimit bounds each body handed to the pure comparison. Stored
+// hashes prove byte identity for whole bodies; the decoded prefixes are what
+// the equivalence rules and request-change extraction can inspect.
+const compareBodyLimit = 1 << 20
+
+// renderCompare renders two flows side by side (request and response for each)
+// and states whether the response is identical, equivalent after ignoring
+// volatile values, or different, despite the request changes.
+func (e *evidenceAPI) renderCompare(q evidenceRequest, o preview.Opts) (evidenceResult, error) {
+	if q.A <= 0 || q.B <= 0 {
+		return evidenceResult{}, evErr(http.StatusBadRequest, "flowIdA and flowIdB are required (two flow ids)")
+	}
+	if q.A == q.B {
+		return evidenceResult{}, evErr(http.StatusBadRequest, "flowIdA and flowIdB must name different flows")
+	}
+	side, err := parseCompareSide(q.Side)
+	if err != nil {
+		return evidenceResult{}, err
+	}
+	scale, err := validCompareScale(q.Scale)
+	if err != nil {
+		return evidenceResult{}, err
+	}
+	fa, err := e.st.GetFlow(q.A)
+	if err != nil {
+		return evidenceResult{}, evidenceLookupErr(err, "flow a not found")
+	}
+	fb, err := e.st.GetFlow(q.B)
+	if err != nil {
+		return evidenceResult{}, evidenceLookupErr(err, "flow b not found")
+	}
+	if err := requireCompareResponse(fa, fb); err != nil {
+		return evidenceResult{}, err
+	}
+	in, sourceRef, err := e.compareInput(fa, fb, q, side, scale)
+	if err != nil {
+		return evidenceResult{}, err
+	}
+	o.SourceRef = sourceRef
+	rd, err := preview.RenderFlowCompare(in, o)
+	if err != nil {
+		return evidenceResult{}, err
+	}
+	return evidenceResult{R: rd, SourceRef: sourceRef, SourceFlowID: q.A}, nil
+}
+
+// requireCompareResponse refuses a comparison when either flow has no
+// recorded response (still pending, or failed upstream): a verdict about
+// "the response" would otherwise compare an error placeholder.
+func requireCompareResponse(flows ...*store.Flow) error {
+	for _, f := range flows {
+		if f.Status == 0 || strings.TrimSpace(f.Error) != "" {
+			return evErr(http.StatusConflict, fmt.Sprintf("flow %d has no response to compare", f.ID))
+		}
+	}
+	return nil
+}
+
+// compareInput loads the decoded bodies, builds the pure comparison and words
+// its verdict, change list and notes for the renderer.
+func (e *evidenceAPI) compareInput(fa, fb *store.Flow, q evidenceRequest, side preview.Side, scale int) (preview.FlowCompareInput, string, error) {
+	a, err := e.compareSide(fa)
+	if err != nil {
+		return preview.FlowCompareInput{}, "", err
+	}
+	b, err := e.compareSide(fb)
+	if err != nil {
+		return preview.FlowCompareInput{}, "", err
+	}
+	a.ResBodyHashSame = sameStoredResponseBody(fa, fb)
+	b.ResBodyHashSame = a.ResBodyHashSame
+	ignoreVolatile := !q.CompareVolatile
+	res := flowcompare.Compare(a.Side, b.Side, flowcompare.Options{IgnoreVolatile: ignoreVolatile, Mask: maskedValue})
+	changes := make([]string, 0, len(res.RequestChanges))
+	for _, c := range res.RequestChanges {
+		changes = append(changes, compareChangeLine(c))
+	}
+	in := preview.FlowCompareInput{
+		A: preview.FlowCompareSide{FlowID: fa.ID, Method: clipText(fa.Method, 16), URL: a.displayURL, Status: fa.Status,
+			Req: a.maskedReq, Res: a.maskedRes},
+		B: preview.FlowCompareSide{FlowID: fb.ID, Method: clipText(fb.Method, 16), URL: b.displayURL, Status: fb.Status,
+			Req: b.maskedReq, Res: b.maskedRes},
+		LabelA: compareLabel(q.LabelA), LabelB: compareLabel(q.LabelB),
+		Verdict:     compareVerdictLine(res, len(changes)),
+		VerdictKind: res.Verdict,
+		Changes:     changes,
+		Notes:       compareNotes(res, ignoreVolatile, a.resTruncated || b.resTruncated, a.reqTruncated || b.reqTruncated),
+		Side:        side,
+		Scale:       scale,
+	}
+	return in, fmt.Sprintf("flow-compare:%d-%d", fa.ID, fb.ID), nil
+}
+
+// sameStoredResponseBody reports whether the stored hashes prove the decoded
+// response bodies identical: the same stored bytes decode identically only
+// under the same Content-Encoding.
+func sameStoredResponseBody(fa, fb *store.Flow) bool {
+	if fa.ResBodyHash == "" || fa.ResBodyHash != fb.ResBodyHash {
+		return false
+	}
+	encA := strings.ToLower(strings.TrimSpace(firstHeader(fa.ResHeaders, "Content-Encoding")))
+	encB := strings.ToLower(strings.TrimSpace(firstHeader(fb.ResHeaders, "Content-Encoding")))
+	return encA == encB
+}
+
+// compareFlowSide is one flow prepared for the comparison and the renderer.
+type compareFlowSide struct {
+	flowcompare.Side
+	maskedReq, maskedRes []byte
+	displayURL           string // redacted form shown in alt text
+	reqTruncated         bool
+	resTruncated         bool
+}
+
+// compareSide loads one flow: decoded bodies (bounded), request content type
+// and the masked raw HTTP texts the four panes show.
+func (e *evidenceAPI) compareSide(f *store.Flow) (compareFlowSide, error) {
+	var out compareFlowSide
+	reqBody, reqTrunc, err := e.compareBody(f.ReqBodyHash, f.ReqHeaders)
+	if err != nil {
+		return out, evErr(http.StatusNotFound, "captured request body not found")
+	}
+	resBody, resTrunc, err := e.compareBody(f.ResBodyHash, f.ResHeaders)
+	if err != nil {
+		return out, evErr(http.StatusNotFound, "captured response body not found")
+	}
+	out.Side = flowcompare.Side{
+		Method: clipText(f.Method, 16), URL: clipText(rawFlowCompareURL(f), maxEvidenceURLRunes*4),
+		ReqHeaders: f.ReqHeaders, ReqBody: reqBody,
+		ReqContentType: firstHeader(f.ReqHeaders, "Content-Type"),
+		Status:         f.Status, ResHeaders: f.ResHeaders, ResBody: resBody,
+		Truncated: resTrunc,
+	}
+	out.reqTruncated, out.resTruncated = reqTrunc, resTrunc
+	out.displayURL = flowCompareURL(f)
+	reqText, _, err := e.flowRawSideForPreview(f, true)
+	if err != nil {
+		return out, evErr(http.StatusNotFound, "captured request body not found")
+	}
+	resText, _, err := e.flowRawSideForPreview(f, false)
+	if err != nil {
+		return out, evErr(http.StatusNotFound, "captured response body not found")
+	}
+	out.maskedReq = []byte(maskCompareRequestPane(string(reqText)))
+	out.maskedRes = []byte(redact.CredentialHeaders(string(resText)))
+	return out, nil
+}
+
+// maskCompareRequestPane masks a raw request for its pane: credential headers
+// (and secret query values on the request line) through CredentialHeaders,
+// then the body after the first blank line through redact.Text, so form
+// passwords and JSON tokens are not drawn. Request bodies are what the tester
+// sent, so masking them costs the evidence nothing.
+func maskCompareRequestPane(raw string) string {
+	masked := redact.CredentialHeaders(raw)
+	end := headerBlockEnd(masked)
+	if end < 0 {
+		return masked
+	}
+	return masked[:end] + redact.Text(masked[end:])
+}
+
+// headerBlockEnd returns the offset just past the first blank line ("\r\n\r\n"
+// or "\n\n"), or -1 when there is none. Ending early only masks more.
+func headerBlockEnd(s string) int {
+	end := -1
+	if i := strings.Index(s, "\r\n\r\n"); i >= 0 {
+		end = i + 4
+	}
+	if i := strings.Index(s, "\n\n"); i >= 0 && (end < 0 || i+2 < end) {
+		end = i + 2
+	}
+	return end
+}
+
+// compareBody loads a decoded body up to compareBodyLimit and reports whether
+// it was cut. A flow without a body hash has no body.
+func (e *evidenceAPI) compareBody(hash string, headers map[string][]string) ([]byte, bool, error) {
+	if hash == "" {
+		return nil, false, nil
+	}
+	_, body, truncated, err := e.bodyForDisplayLimit(hash, headers, compareBodyLimit)
+	if err != nil {
+		return nil, false, err
+	}
+	return body, truncated, nil
+}
+
+// rawFlowCompareURL is the request target handed to the pure comparison: origin,
+// path and query exactly as captured (the comparison masks secret values
+// itself). flowCompareURL is its redacted display form.
+func rawFlowCompareURL(f *store.Flow) string {
+	scheme := f.Scheme
+	if scheme == "" {
+		scheme = "http"
+	}
+	host := f.Host
+	if f.Port > 0 && !defaultPort(scheme, f.Port) && !strings.Contains(host, ":") {
+		host = fmt.Sprintf("%s:%d", host, f.Port)
+	}
+	path := f.Path
+	if path == "" {
+		path = "/"
+	}
+	if !strings.HasPrefix(path, "/") {
+		path = "/" + path
+	}
+	return scheme + "://" + host + path
+}
+
+func flowCompareURL(f *store.Flow) string {
+	return evidenceText(maskSecretQueryValues(rawFlowCompareURL(f)), maxEvidenceURLRunes)
+}
+
+// maskSecretQueryValues masks the value of every query parameter whose name
+// the change list treats as secret (flowcompare.SecretName, which includes the
+// redact key and credential-header rules), so the alt text cannot show a value
+// the change band masks (redact.Text alone misses names such as X-Auth-User).
+func maskSecretQueryValues(raw string) string {
+	base, query, ok := strings.Cut(raw, "?")
+	if !ok || query == "" {
+		return raw
+	}
+	parts := strings.Split(query, "&")
+	for i, part := range parts {
+		name, value, hasValue := strings.Cut(part, "=")
+		if !hasValue || value == "" {
+			continue
+		}
+		decoded, err := url.QueryUnescape(name)
+		if err != nil {
+			decoded = name
+		}
+		if flowcompare.SecretName(decoded) {
+			parts[i] = name + "=" + maskedValue(value)
+		}
+	}
+	return base + "?" + strings.Join(parts, "&")
+}
+
+func defaultPort(scheme string, port int) bool {
+	return (scheme == "http" && port == 80) || (scheme == "https" && port == 443)
+}
+
+// parseCompareSide accepts the pane selection; empty means both rows.
+func parseCompareSide(raw string) (preview.Side, error) {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "", "both":
+		return preview.SideBoth, nil
+	case "req", "request":
+		return preview.SideReq, nil
+	case "res", "resp", "response":
+		return preview.SideRes, nil
+	}
+	return "", evErr(http.StatusBadRequest, "side must be both, req or res")
+}
+
+// validCompareScale validates 0 (default 1) or 1..3.
+func validCompareScale(n int) (int, error) {
+	if n == 0 {
+		return 1, nil
+	}
+	if n < 1 || n > 3 {
+		return 0, evErr(http.StatusBadRequest, "scale must be 1, 2 or 3")
+	}
+	return n, nil
+}
+
+// parseCompareScaleParam parses the query form of scale.
+func parseCompareScaleParam(raw string) (int, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return 0, nil
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil {
+		return 0, evErr(http.StatusBadRequest, "scale must be 1, 2 or 3")
+	}
+	return validCompareScale(n)
+}
+
+// compareLabel bounds and redacts a side label before it is drawn.
+func compareLabel(raw string) string {
+	return evidenceText(strings.TrimSpace(raw), maxCompareLabelRunes)
+}
+
+const maxCompareLabelRunes = 60
+
+// compareVerdictLine words the verdict band. The clause about request changes
+// is always present, including "no request changes", so the one-line summary
+// states the evidence without the reader counting rows.
+func compareVerdictLine(r flowcompare.Result, changes int) string {
+	line := compareVerdictText(r, changes)
+	if r.Truncated {
+		line += " (first 1 MiB compared)"
+	}
+	return line
+}
+
+func compareVerdictText(r flowcompare.Result, changes int) string {
+	switch r.Verdict {
+	case flowcompare.VerdictIdentical:
+		if r.BodyEmpty {
+			return fmt.Sprintf("SAME RESPONSE: status %d, empty body%s %s",
+				r.StatusA, compareLocationClause(r), compareChangesClause(changes))
+		}
+		return fmt.Sprintf("SAME RESPONSE: status %d, body byte-identical (sha256 %s) %s",
+			r.StatusA, r.BodySHA256A, compareChangesClause(changes))
+	case flowcompare.VerdictEquivalent:
+		if len(r.IgnoredRules) == 0 {
+			// Nothing was ignored: the compared bytes are equal, but identity
+			// is not claimed (only a prefix was compared).
+			return fmt.Sprintf("EQUIVALENT RESPONSE: status %d, compared body bytes identical %s",
+				r.StatusA, compareChangesClause(changes))
+		}
+		return fmt.Sprintf("EQUIVALENT RESPONSE: status %d, body identical after ignoring volatile values (%s) %s",
+			r.StatusA, strings.Join(r.IgnoredRules, ", "), compareChangesClause(changes))
+	}
+	if r.LocationDiffers {
+		return fmt.Sprintf("DIFFERENT RESPONSE: %s, Location differs, %s %s",
+			compareStatusClause(r), compareBodyClause(r), compareChangesClause(changes))
+	}
+	return fmt.Sprintf("DIFFERENT RESPONSE: %s, %s %s",
+		compareStatusClause(r), compareBodyClause(r), compareChangesClause(changes))
+}
+
+// compareLocationClause notes that a same-status redirect pair also agrees
+// on its target, the part of a bodiless redirect that carries the evidence.
+func compareLocationClause(r flowcompare.Result) string {
+	if r.StatusA >= 300 && r.StatusA < 400 {
+		return ", same Location"
+	}
+	return ""
+}
+
+// compareBodyClause states what the body comparison found. A status-only
+// difference must not claim the body differs (+0/-0 lines).
+func compareBodyClause(r flowcompare.Result) string {
+	switch {
+	case r.TruncatedOneSide:
+		return "body length differs (only one body exceeds 1 MiB)"
+	case r.BodyEmpty:
+		return "empty body"
+	case r.BodyIdentical:
+		return "body byte-identical"
+	case r.BodyEquivalent:
+		return "body equivalent after normalization"
+	}
+	return fmt.Sprintf("body differs (+%d/-%d lines)", r.BodyAdded, r.BodyRemoved)
+}
+
+func compareStatusClause(r flowcompare.Result) string {
+	if r.StatusSame {
+		return fmt.Sprintf("status %d", r.StatusA)
+	}
+	return fmt.Sprintf("status %d→%d", r.StatusA, r.StatusB)
+}
+
+func compareChangesClause(n int) string {
+	if n == 0 {
+		return "with no request changes"
+	}
+	if n == 1 {
+		return "despite 1 request change"
+	}
+	return fmt.Sprintf("despite %d request changes", n)
+}
+
+// compareChangeLine is the drawn form of one request change.
+func compareChangeLine(c flowcompare.Change) string {
+	a, b := evidenceText(clipText(c.A, 120), 60), evidenceText(clipText(c.B, 120), 60)
+	switch c.Where {
+	case "method":
+		return fmt.Sprintf("method %s → %s", a, b)
+	case "url":
+		return fmt.Sprintf("url %s → %s", a, b)
+	case "path":
+		return fmt.Sprintf("path %s → %s", a, b)
+	case "query":
+		return fmt.Sprintf("query %s %s → %s", c.Name, a, b)
+	case "form":
+		return fmt.Sprintf("form %s %s → %s", c.Name, a, b)
+	case "json":
+		return fmt.Sprintf("json %s %s → %s", c.Name, a, b)
+	case "header":
+		return fmt.Sprintf("header %s %s → %s", c.Name, a, b)
+	case "cookie":
+		return fmt.Sprintf("header Cookie %s %s → %s", c.Name, a, b)
+	case "body":
+		return fmt.Sprintf("body %s → %s", a, b)
+	}
+	return fmt.Sprintf("%s %s %s → %s", c.Where, c.Name, a, b)
+}
+
+// compareNotes words the response-header differences and the comparison
+// bounds. Volatile header differences are reported separately from durable
+// ones; neither changes the verdict.
+func compareNotes(r flowcompare.Result, ignoreVolatile, resTruncated, reqTruncated bool) []string {
+	var notes []string
+	var volatileNames, durableNames []string
+	for _, d := range r.ResponseHeaderDeltas {
+		if d.Volatile && ignoreVolatile {
+			volatileNames = append(volatileNames, d.Name)
+			continue
+		}
+		durableNames = append(durableNames, d.Name)
+	}
+	if len(durableNames) > 0 {
+		notes = append(notes, "Response headers differ: "+compareNameList(durableNames))
+	}
+	if len(volatileNames) > 0 {
+		notes = append(notes, "Response headers differ: "+compareNameList(volatileNames)+" (ignored as volatile)")
+	}
+	if resTruncated {
+		notes = append(notes, "compared first 1 MiB of decoded body")
+	}
+	if reqTruncated {
+		notes = append(notes, "request body compared up to 1 MiB")
+	}
+	return notes
+}
+
+// compareNameList lists header names, folding long lists.
+func compareNameList(names []string) string {
+	const maxShown = 8
+	head := names
+	more := 0
+	if len(head) > maxShown {
+		more = len(head) - maxShown
+		head = head[:maxShown]
+	}
+	s := strings.Join(head, ", ")
+	if more > 0 {
+		s += fmt.Sprintf(" (+%d more)", more)
+	}
+	return s
 }
 
 func (e *evidenceAPI) renderWaterfall(q evidenceRequest, o preview.Opts) (evidenceResult, error) {
@@ -878,6 +1331,43 @@ func (e *evidenceAPI) getFlowDiffRender(w http.ResponseWriter, r *http.Request) 
 		IncludeBody: preview.ParseBool(v.Get("includeBody"), false)}, fmt.Sprintf("flow-diff-%d-%d", a, b))
 }
 
+// GET /api/render/flow-compare.png?a=&b=[&labelA=&labelB=][&ignore=0][&side=both|req|res][&scale=1..3]
+func (e *evidenceAPI) getFlowCompareRender(w http.ResponseWriter, r *http.Request) {
+	width, _, err := widthAndMask(r)
+	if err != nil {
+		writeEvidenceError(w, err)
+		return
+	}
+	v := r.URL.Query()
+	a, err := parseStrictID(v.Get("a"), "a")
+	if err != nil {
+		writeEvidenceError(w, err)
+		return
+	}
+	b, err := parseStrictID(v.Get("b"), "b")
+	if err != nil {
+		writeEvidenceError(w, err)
+		return
+	}
+	side, err := parseCompareSide(v.Get("side"))
+	if err != nil {
+		writeEvidenceError(w, err)
+		return
+	}
+	scale, err := parseCompareScaleParam(v.Get("scale"))
+	if err != nil {
+		writeEvidenceError(w, err)
+		return
+	}
+	q := evidenceRequest{
+		Kind: preview.KindFlowCompare, A: a, B: b, Width: width,
+		LabelA: compareLabel(v.Get("labelA")), LabelB: compareLabel(v.Get("labelB")),
+		Side: string(side), Scale: scale,
+		CompareVolatile: !preview.ParseBool(orVal(v.Get("ignoreVolatile"), v.Get("ignore")), true),
+	}
+	e.serveRender(w, r, q, fmt.Sprintf("flow-compare-%d-%d", a, b))
+}
+
 // parseStrictID reads an optional positive integer id: empty means unset (0),
 // anything else that is not a positive integer is a 400 rather than a silent 0.
 func parseStrictID(raw, name string) (int64, error) {
@@ -937,7 +1427,7 @@ func evidenceRequestFromQuery(r *http.Request) (evidenceRequest, error) {
 	v := r.URL.Query()
 	kind, ok := canonicalEvidenceKind(v.Get("kind"))
 	if !ok {
-		return evidenceRequest{}, evErr(http.StatusBadRequest, "kind must be one of timeline, distribution, race, strip, authz_matrix, flow_diff, flow_waterfall, finding_chain")
+		return evidenceRequest{}, evErr(http.StatusBadRequest, "kind must be one of timeline, distribution, race, strip, authz_matrix, flow_diff, flow_compare, flow_waterfall, finding_chain")
 	}
 	width, mask, err := widthAndMask(r)
 	if err != nil {
@@ -945,6 +1435,19 @@ func evidenceRequestFromQuery(r *http.Request) (evidenceRequest, error) {
 	}
 	q := evidenceRequest{Kind: kind, RunID: strings.TrimSpace(v.Get("runId")), Width: width, Mask: mask,
 		IncludeBody: preview.ParseBool(v.Get("includeBody"), false)}
+	if kind == preview.KindFlowCompare {
+		side, err := parseCompareSide(v.Get("side"))
+		if err != nil {
+			return evidenceRequest{}, err
+		}
+		scale, err := parseCompareScaleParam(v.Get("scale"))
+		if err != nil {
+			return evidenceRequest{}, err
+		}
+		q.LabelA, q.LabelB = compareLabel(v.Get("labelA")), compareLabel(v.Get("labelB"))
+		q.Side, q.Scale = string(side), scale
+		q.CompareVolatile = !preview.ParseBool(orVal(v.Get("ignoreVolatile"), v.Get("ignore")), true)
+	}
 	if q.Expected, err = parseExpectedParam(v.Get("expected")); err != nil {
 		return evidenceRequest{}, err
 	}
@@ -1024,13 +1527,21 @@ func (e *evidenceAPI) attachEvidenceRender(w http.ResponseWriter, r *http.Reques
 		Unmask      bool    `json:"unmask"`
 		IncludeBody bool    `json:"includeBody"`
 		Expected    int     `json:"expected"`
+		// Flow-compare fields. ignoreVolatile defaults to true: the response
+		// equivalence check ignores timestamps, CSRF values and request ids
+		// unless the caller explicitly asks to compare them.
+		LabelA         string `json:"labelA"`
+		LabelB         string `json:"labelB"`
+		IgnoreVolatile *bool  `json:"ignoreVolatile"`
+		Side           string `json:"side"`
+		Scale          int    `json:"scale"`
 	}
 	if !decodeLimitedJSON(w, r, maxEvidenceRenderRequestBytes, &in) {
 		return
 	}
 	kind, ok := canonicalEvidenceKind(in.Kind)
 	if !ok {
-		httpErr(w, http.StatusBadRequest, "kind must be one of timeline, distribution, race, strip, authz, flow-diff, flow-waterfall, finding-chain")
+		httpErr(w, http.StatusBadRequest, "kind must be one of timeline, distribution, race, strip, authz, flow-diff, flow-compare, flow-waterfall, finding-chain")
 		return
 	}
 	if !validEvidenceWidth(in.Width) || len(in.FlowIDs) > maxWaterfallFlows {
@@ -1064,8 +1575,28 @@ func (e *evidenceAPI) attachEvidenceRender(w http.ResponseWriter, r *http.Reques
 		httpErr(w, http.StatusBadRequest, "expected must be a non-negative integer")
 		return
 	}
-	res, err := e.render(evidenceRequest{Kind: kind, RunID: runID, FlowIDs: in.FlowIDs, A: in.A, B: in.B, FindingID: in.FindingID,
-		Width: in.Width, Mask: mask, IncludeBody: in.IncludeBody, Expected: in.Expected})
+	q := evidenceRequest{Kind: kind, RunID: runID, FlowIDs: in.FlowIDs, A: in.A, B: in.B, FindingID: in.FindingID,
+		Width: in.Width, Mask: mask, IncludeBody: in.IncludeBody, Expected: in.Expected}
+	if kind == preview.KindFlowCompare {
+		side, err := parseCompareSide(in.Side)
+		if err != nil {
+			httpErr(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		scale, err := validCompareScale(in.Scale)
+		if err != nil {
+			httpErr(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		ignoreVolatile := true
+		if in.IgnoreVolatile != nil {
+			ignoreVolatile = *in.IgnoreVolatile
+		}
+		q.LabelA, q.LabelB = compareLabel(in.LabelA), compareLabel(in.LabelB)
+		q.Side, q.Scale = string(side), scale
+		q.CompareVolatile = !ignoreVolatile
+	}
+	res, err := e.render(q)
 	if err != nil {
 		writeEvidenceError(w, err)
 		return

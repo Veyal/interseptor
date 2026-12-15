@@ -1,9 +1,9 @@
 ---
 layout: page
-title: Feature index
-heading: All features
+title: The ability galaxy
+heading: Find your next ability
 eyebrow: Collected abilities
-description: Find the part of Interseptor you need. Each capability below links to its guide; the workspace tour follows the app's menus.
+description: Every Interseptor ability on one star map. Hop between topic constellations, filter by name or topic, and open the guide you need.
 permalink: /features/
 css: [css/pages.css]
 js: [js/pages.js]
@@ -11,15 +11,19 @@ js: [js/pages.js]
 {{- /*
   Every feature gets an icon and a topic here, keyed by its id in website/data/features.yml. A
   feature that is not listed falls back to a neutral sticker under "Extend & manage", so adding a
-  33rd feature never breaks the page. Topics map to candy colours: sky for capture, pink for test,
+  32nd feature never breaks the page. Topics map to candy colours: sky for capture, pink for test,
   mint for prove, grape for agents and butter for the rest. The topic name is printed on every card.
+
+  The cards are grouped into one constellation per topic so the page reads as islands to hop
+  between, not a uniform grid. The filter script still finds every card under #ability-grid and
+  keeps its count, so the visible totals and the topic chips work exactly as before.
 */ -}}
 {{- $topics := dict
-  "capture" (dict "label" "Capture" "color" "sky")
-  "test" (dict "label" "Test" "color" "pink")
-  "prove" (dict "label" "Prove & report" "color" "mint")
-  "agents" (dict "label" "Agents" "color" "grape")
-  "manage" (dict "label" "Extend & manage" "color" "yellow") -}}
+  "capture" (dict "label" "Capture" "color" "sky" "note" "Traffic, scope, protocols and devices.")
+  "test" (dict "label" "Test" "color" "pink" "note" "Repeater, Intruder, auth and discovery.")
+  "prove" (dict "label" "Prove & report" "color" "mint" "note" "Findings, reporting, notes and session review.")
+  "agents" (dict "label" "Agents" "color" "grape" "note" "MCP, external AI, automation and activity.")
+  "manage" (dict "label" "Extend & manage" "color" "yellow" "note" "Projects, packs, settings and extensions.") -}}
 {{- $order := dict "1" "capture" "2" "test" "3" "prove" "4" "agents" "5" "manage" -}}
 {{- $meta := dict
   "intercepting-proxy" (dict "icon" "arrow-left-right" "topic" "capture")
@@ -58,33 +62,36 @@ js: [js/pages.js]
 {{- $fallback := dict "icon" "sparkles" "topic" "manage" -}}
 {{- $total := len .Site.Features -}}
 <div class="features-page">
-  <p class="lede">Find the part of Interseptor you need. Each capability below links to its guide; the <a href="{{ url "/workspace/" }}">workspace tour</a> follows the app's menus.</p>
+  <p class="lede">Every ability lives on this star map. Pick a constellation, type a word, and hop straight to the guide you need. Each card opens its docs; the <a href="{{ url "/workspace/" }}">workspace tour</a> follows the app's menus.</p>
 
   <div class="ability-tools" role="group" aria-label="Filter abilities" data-ability-tools>
+    <div class="ability-tools-top">
+      <p class="ability-tools-kicker">Hop by topic, or search by name.</p>
+      <p class="ability-count" aria-hidden="true">Showing <strong data-ability-shown>{{ $total }}</strong> of {{ $total }} abilities</p>
+    </div>
     <div class="ability-search">
       <div class="ability-search-main">
-        <label class="ability-search-label" for="ability-filter">Filter abilities</label>
+        <label class="ability-search-label" for="ability-filter">Search abilities</label>
         <div class="ability-field">
           {{ icon "search" }}
           <input class="field-input" id="ability-filter" type="search" name="q" placeholder="Try proxy, scanner or report" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-controls="ability-grid">
           <button class="icon-btn ability-clear" type="button" data-ability-clear hidden aria-label="Clear filter">{{ icon "x" }}</button>
         </div>
       </div>
-      <p class="ability-count" aria-hidden="true">Showing <strong data-ability-shown>{{ $total }}</strong> of {{ $total }} abilities</p>
     </div>
     <fieldset class="ability-themes">
       <legend class="sr-only">Show abilities by topic</legend>
       <label class="ability-chip" data-theme-chip="all">
         <input type="radio" name="ability-theme" value="all" checked>
-        <span class="chip">{{ icon "check" }}All <span class="ability-chip-count">{{ $total }}<span class="sr-only"> abilities</span></span></span>
+        <span class="chip"><span class="chip-star" aria-hidden="true">{{ icon "star" }}</span><span>All</span><span class="ability-chip-count">{{ $total }}<span class="sr-only"> abilities</span></span></span>
       </label>
       {{- range $key, $id := $order }}
       {{- $info := index $topics $id }}
       {{- $n := 0 }}
       {{- range $.Site.Features }}{{ $m := or (index $meta .ID) $fallback }}{{ if eq (index $m "topic") $id }}{{ $n = add $n 1 }}{{ end }}{{ end }}
-      <label class="ability-chip" data-color="{{ index $info "color" }}">
+      <label class="ability-chip" data-theme-chip="{{ $id }}" data-color="{{ index $info "color" }}">
         <input type="radio" name="ability-theme" value="{{ $id }}">
-        <span class="chip">{{ icon "check" }}<span class="theme-dot" aria-hidden="true"></span>{{ index $info "label" }} <span class="ability-chip-count">{{ $n }}<span class="sr-only"> abilities</span></span></span>
+        <span class="chip"><span class="chip-star" aria-hidden="true">{{ icon "star" }}</span><span>{{ index $info "label" }}</span><span class="ability-chip-count">{{ $n }}<span class="sr-only"> abilities</span></span></span>
       </label>
       {{- end }}
     </fieldset>
@@ -93,36 +100,59 @@ js: [js/pages.js]
 
   <div class="ability-wrap">
     <div class="ability-grid" id="ability-grid">
-      {{- range .Site.Features }}
-      {{- $m := or (index $meta .ID) $fallback }}
-      {{- $topic := index $m "topic" }}
-      {{- $info := index $topics $topic }}
-      <article class="ability card-surface card-hover" id="{{ .ID }}" data-topic="{{ $topic }}" data-color="{{ index $info "color" }}" aria-labelledby="{{ .ID }}-heading">
-        <div class="ability-head">
-          <span class="sticker-icon ability-icon">{{ icon (index $m "icon") }}</span>
-          <span class="ability-num"><span class="sr-only">Ability </span>{{ .Number }}</span>
+      {{- range $key, $id := $order }}
+      {{- $info := index $topics $id }}
+      {{- $n := 0 }}
+      {{- range $.Site.Features }}{{ $m := or (index $meta .ID) $fallback }}{{ if eq (index $m "topic") $id }}{{ $n = add $n 1 }}{{ end }}{{ end }}
+      <section class="ability-isle" data-isle="{{ $id }}" data-color="{{ index $info "color" }}" aria-labelledby="isle-{{ $id }}">
+        <header class="isle-head">
+          <div class="isle-title">
+            <span class="isle-star" aria-hidden="true">{{ icon "star" }}</span>
+            <div>
+              <p class="isle-kicker">Constellation {{ $key }}</p>
+              <h2 id="isle-{{ $id }}">{{ index $info "label" }}</h2>
+            </div>
+          </div>
+          <p class="isle-note">{{ index $info "note" }}</p>
+        </header>
+        <div class="ability-platforms">
+          {{- $k := 0 }}
+          {{- range $.Site.Features }}
+          {{- $m := or (index $meta .ID) $fallback }}
+          {{- $topic := index $m "topic" }}
+          {{- if eq $topic $id }}
+          {{- $fInfo := index $topics $topic }}
+          <article class="ability card-surface card-hover" id="{{ .ID }}" data-topic="{{ $topic }}" data-color="{{ index $fInfo "color" }}" aria-labelledby="{{ .ID }}-heading" style="--order: {{ $k }}">
+            <div class="ability-head">
+              <span class="sticker-icon ability-icon">{{ icon (index $m "icon") }}</span>
+              <span class="ability-num"><span class="sr-only">Ability </span>{{ .Number }}</span>
+            </div>
+            <h3 class="ability-title" id="{{ .ID }}-heading">{{ .Title }}</h3>
+            <p class="ability-text">{{ .Text }}</p>
+            <div class="ability-foot">
+              <span class="ability-theme"><span class="theme-dot" aria-hidden="true"></span>{{ index $fInfo "label" }}</span>
+              <a class="ability-link" href="{{ url .Link }}">Open the guide<span class="sr-only"> for {{ .Title }}</span></a>
+            </div>
+          </article>
+          {{- $k = add $k 1 }}
+          {{- end }}
+          {{- end }}
         </div>
-        <h2 id="{{ .ID }}-heading">{{ .Title }}</h2>
-        <p class="ability-text">{{ .Text }}</p>
-        <div class="ability-foot">
-          <span class="ability-theme"><span class="theme-dot" aria-hidden="true"></span>{{ index $info "label" }}</span>
-          <a class="ability-link" href="{{ url .Link }}">Read the guide<span class="sr-only"> for {{ .Title }}</span></a>
-        </div>
-      </article>
+      </section>
       {{- end }}
       <aside class="ability-cap" aria-label="Beyond the feature list" data-ability-cap>
-        <p class="ability-cap-title">Looking for the limits?</p>
-        <p class="ability-cap-text">The comparison starts with what Interseptor does not do.</p>
-        <a class="btn-ghost btn-sm" href="{{ url "/compare/" }}">Read the comparison</a>
+        <p class="ability-cap-title">Want the edges too?</p>
+        <p class="ability-cap-text">See what Interseptor does not do, and which tool to pick instead.</p>
+        <a class="btn-ghost btn-sm" href="{{ url "/compare/" }}">Open the comparison</a>
       </aside>
     </div>
     <div class="ability-empty card-surface" data-ability-empty hidden>
       <img class="ability-empty-art" src="{{ asset "img/kirby/kirby-detective.webp" }}" alt="" width="112" height="113" loading="lazy" decoding="async">
       <div>
-        <p class="ability-empty-title">No ability matches “<span data-ability-query></span>”.</p>
+        <p class="ability-empty-title">Nothing in this galaxy matches “<span data-ability-query></span>”.</p>
         <p class="ability-empty-text">Try a shorter word, such as proxy or report, or search the whole documentation.</p>
         <div class="ability-empty-actions">
-          <button class="btn-primary btn-sm" type="button" data-ability-reset>Clear filter</button>
+          <button class="btn-primary btn-sm" type="button" data-ability-reset>Show all abilities</button>
           <button class="btn-ghost btn-sm" type="button" data-search-open data-search-query="">{{ icon "search" }}Search the docs</button>
         </div>
       </div>

@@ -35,23 +35,29 @@
 }
 
 /* =====================================================================================
-   Features: collected abilities (pages/features.html)
+   Features: the ability galaxy (pages/features.html)
+   Topic clusters are island constellations. Cards float on staggered platforms, and the
+   tools panel is the star map that narrows the view. Classes the filter script hooks into
+   (#ability-grid, .ability, .ability-chip, [data-ability-*]) keep their names.
    ===================================================================================== */
 .features-page { display: grid; gap: var(--space-6); min-width: 0; }
 .features-page > .lede { margin: 0; }
 
-/* The filter panel is veyal's "player stats" panel: a butter-cream inset with a label. Without
-   scripting there is nothing to filter with, so it is not drawn. */
 .ability-tools {
+  position: relative; isolation: isolate; overflow: hidden;
   display: grid; gap: var(--space-4);
   padding: var(--space-5);
   border: 1px solid var(--hair);
-  border-radius: var(--radius-lg);
-  background: var(--card-alt);
-  box-shadow: var(--shadow-lg);
+  border-radius: var(--radius-xl);
+  background:
+    linear-gradient(180deg, var(--card) 0, var(--card) 9rem, color-mix(in srgb, var(--card) 78%, transparent) 100%),
+    var(--pi-img, none) center top / cover no-repeat,
+    var(--card);
+  box-shadow: var(--pi-ledge, var(--shadow-lg)), var(--pi-glow, transparent);
 }
-@media (scripting: none) { .ability-tools { display: none; } }
 html:not(.js) .ability-tools { display: none; }
+.ability-tools-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2) var(--space-4); }
+.ability-tools-kicker { margin: 0; font-family: var(--font-display); font-size: var(--text-lg); font-weight: 650; line-height: 1.25; }
 .ability-search { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3) var(--space-5); }
 .ability-search-main { display: grid; flex: 1 1 18rem; gap: var(--space-2); max-width: 34rem; min-width: 0; }
 .ability-search-label { font-size: var(--text-sm); font-weight: 650; line-height: 1.3; }
@@ -60,48 +66,110 @@ html:not(.js) .ability-tools { display: none; }
 .ability-field > .field-input { padding-inline: 2.75rem 3rem; font-size: var(--text-base); -webkit-appearance: none; appearance: none; }
 .ability-field > .field-input::-webkit-search-cancel-button,
 .ability-field > .field-input::-webkit-search-decoration { -webkit-appearance: none; appearance: none; display: none; }
-.ability-clear { position: absolute; right: 2px; width: 40px; height: 40px; border-radius: var(--radius-pill); box-shadow: none; }
-.ability-count { margin: 0; padding-bottom: 0.6rem; color: var(--fg-muted); font-size: var(--text-sm); font-weight: 600; line-height: 1.4; }
+.ability-clear { position: absolute; right: 2px; width: 40px; height: 40px; box-shadow: none; }
+.ability-count { margin: 0; color: var(--fg-muted); font-size: var(--text-sm); font-weight: 600; line-height: 1.4; }
 .ability-count strong { color: var(--fg); font-variant-numeric: tabular-nums; }
 
-/* Theme chips are radio buttons dressed as chips: one choice, arrow keys, no scripting needed to
-   read them. The colour is a fill and the word is printed on it. */
+/* Topic chips are star toggles over native radios: arrow keys work and checked is a real state. */
 .ability-themes { display: flex; flex-wrap: wrap; gap: var(--space-2); min-width: 0; margin: 0; padding: 0; border: 0; }
 .ability-chip { position: relative; display: inline-flex; }
 .ability-chip > input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .ability-chip > .chip {
-  min-height: 44px; gap: 0.5rem; padding: 0.375rem 1rem;
+  min-height: 44px; gap: 0.45rem; padding: 0.375rem 0.9rem;
+  border: 1.5px solid var(--line); background: var(--card); color: var(--fg);
   font-size: var(--text-sm);
-  transition: background-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+  box-shadow: 0 3px 0 rgb(25 41 84 / 0.14);
+  transition: transform 0.25s var(--pi-spring, var(--ease)), background-color var(--dur-fast) var(--ease), box-shadow 0.25s var(--ease), border-color var(--dur-fast) var(--ease);
 }
-.ability-chip > .chip .icon { display: none; width: 1rem; height: 1rem; vertical-align: 0; }
-.ability-chip:hover > .chip { background: var(--group, var(--candy-yellow)); color: var(--plum); }
-.ability-chip > input:checked + .chip { background: var(--group, var(--candy-yellow)); color: var(--plum); box-shadow: none; }
-.ability-chip > input:checked + .chip .icon { display: inline-block; }
-.ability-chip > input:checked + .chip .theme-dot { display: none; }
+.ability-chip .chip-star { display: inline-grid; place-items: center; flex: none; width: 1.4rem; height: 1.4rem; border-radius: 50%; background: color-mix(in srgb, var(--group, var(--candy-yellow)) 40%, var(--card)); color: var(--fg); transition: transform 0.25s var(--pi-spring, var(--ease)), background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
+.ability-chip .chip-star .icon { width: 1rem; height: 1rem; vertical-align: 0; }
+.ability-chip:hover > .chip { background: var(--group, var(--candy-yellow)); color: var(--plum); transform: translateY(-2px); }
+.ability-chip:hover .chip-star .icon,
+.ability-chip > input:checked + .chip .chip-star .icon { fill: currentColor; }
+.ability-chip:hover .chip-star,
+.ability-chip > input:checked + .chip .chip-star { background: var(--card); color: var(--plum); transform: rotate(-12deg) scale(1.08); }
+.ability-chip > input:checked + .chip { background: var(--group, var(--candy-yellow)); color: var(--plum); border-color: transparent; box-shadow: 0 1px 0 rgb(25 41 84 / 0.18); transform: translateY(2px); }
 .ability-chip[data-theme-chip='all'] > input:checked + .chip { background: var(--fg); color: var(--bg); }
+.ability-chip[data-theme-chip='all'] > input:checked + .chip .chip-star { background: var(--candy-yellow); color: var(--plum); }
 .ability-chip > input:focus-visible + .chip { outline: 3px solid var(--focus); outline-offset: 2px; }
 .ability-chip-count { font-variant-numeric: tabular-nums; font-weight: 600; }
 
-/* The grid. Columns follow the width of the column the grid sits in, not the viewport. */
+/* One island per topic: header in the foreground, a small perspective stage for the cards. */
 .ability-wrap { container: abilities / inline-size; min-width: 0; }
-.ability-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); padding: 0 6px 6px 0; }
-@container abilities (min-width: 37.5rem) {
-  .ability-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ability-cap { grid-column: 1 / -1; }
+.ability-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); padding: 0 0 var(--space-2); }
+.ability-isle {
+  position: relative;
+  display: grid; gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-4) var(--space-4) var(--space-5);
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-xl);
+  background:
+    radial-gradient(120% 70% at 12% 0%, color-mix(in srgb, var(--group, var(--candy-yellow)) 22%, transparent), transparent 58%),
+    linear-gradient(180deg, var(--card-alt), color-mix(in srgb, var(--card) 88%, var(--group-tint, var(--tint-yellow))));
+  box-shadow: var(--shadow-lg);
+  scroll-margin-top: calc(var(--header-h) + var(--space-4));
 }
-@container abilities (min-width: 65rem) {
-  .ability-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .ability-cap { grid-column: auto; }
+.ability-isle::before {
+  content: ''; position: absolute; inset: auto 12% -0.5rem 12%; height: 0.9rem; z-index: 0;
+  border-radius: 50%; background: color-mix(in srgb, var(--group, var(--candy-yellow)) 36%, transparent); filter: blur(8px); pointer-events: none;
+}
+.isle-head { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
+.isle-title { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.isle-star { display: inline-grid; place-items: center; flex: none; width: 2.8rem; height: 2.8rem; border-radius: 50%; background: var(--group, var(--candy-yellow)); color: var(--plum); box-shadow: 0 3px 0 rgb(25 41 84 / 0.18); transform: rotate(-8deg); }
+.isle-star .icon { width: 1.45rem; height: 1.45rem; vertical-align: 0; }
+.isle-kicker { margin: 0 0 0.15rem; color: var(--fg); font-size: var(--text-xs); font-weight: 650; letter-spacing: 0.06em; line-height: 1.3; text-transform: uppercase; }
+.isle-head h2 { margin: 0; font-size: var(--text-2xl); line-height: 1.1; }
+.isle-note { margin: 0; max-width: 34ch; color: var(--fg-muted); font-size: var(--text-sm); font-weight: 500; line-height: 1.45; }
+
+.ability-platforms {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5) var(--space-4);
+  min-width: 0; padding: 0 2px var(--space-2);
+  perspective: 1000px;
+}
+@container abilities (min-width: 37.5rem) {
+  .ability-platforms { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--space-5); row-gap: var(--space-6); }
 }
 
 .ability {
-  position: relative;
+  --z: 0px; --tilt: 0deg; --shift: 0px; --dy: 0px; --lift: 0px; --z-boost: 0px;
+  --depth-ink: 25 41 84; --sh-y: 10px; --sh-blur: 24px; --sh-a: 0.14;
+  position: relative; z-index: 1;
   display: flex; flex-direction: column; gap: var(--space-3);
   min-width: 0;
   padding: var(--space-5);
-  scroll-margin-top: var(--space-2);
+  border-radius: var(--radius-xl);
+  scroll-margin-top: calc(var(--header-h) + var(--space-3));
+  transform: translate3d(var(--shift), calc(var(--dy) + var(--lift)), calc(var(--z) + var(--z-boost))) rotate(var(--tilt));
+  transform-style: preserve-3d;
+  box-shadow: 0 var(--sh-y) var(--sh-blur) rgb(var(--depth-ink) / var(--sh-a));
+  transition: transform 0.3s var(--pi-spring, var(--ease)), box-shadow 0.3s var(--ease);
 }
+.ability-platforms > .ability:nth-child(4n + 1) { --z: 52px; --tilt: -0.9deg; --sh-y: 22px; --sh-blur: 46px; --sh-a: 0.28; }
+.ability-platforms > .ability:nth-child(4n + 2) { --z: -30px; --tilt: 1deg; --dy: 14px; --sh-y: 4px; --sh-blur: 10px; --sh-a: 0.10; }
+.ability-platforms > .ability:nth-child(4n + 3) { --shift: clamp(0px, 1.8vw, 22px); --z: 34px; --tilt: 0.75deg; --sh-y: 15px; --sh-blur: 32px; --sh-a: 0.20; }
+.ability-platforms > .ability:nth-child(4n + 4) { --shift: clamp(0px, 1.8vw, 22px); --z: -34px; --tilt: -0.8deg; --dy: 14px; --sh-y: 3px; --sh-blur: 8px; --sh-a: 0.09; }
+/* A lone last card stays in its column instead of floating mid-slab over a void. */
+.ability-platforms > .ability:last-child:nth-child(odd) { grid-column: auto; max-width: none; width: auto; margin-inline: 0; }
+@media (max-width: 39.99rem) {
+  .ability-isle > .ability-platforms { margin-top: 3.5rem; }
+  .ability-platforms > .ability { padding: var(--space-4); }
+  .ability-platforms > .ability:nth-child(4n + 1) { --shift: 0px; --dy: 0px; --tilt: 0deg; --z: 40px; --sh-y: 14px; --sh-blur: 32px; --sh-a: 0.20; }
+  .ability-platforms > .ability:nth-child(4n + 2) { --shift: 0px; --dy: 0px; --tilt: 0deg; --z: -18px; --sh-y: 4px; --sh-blur: 10px; --sh-a: 0.10; }
+  .ability-platforms > .ability:nth-child(4n + 3) { --shift: 0px; --dy: 0px; --tilt: 0deg; --z: 28px; --sh-y: 10px; --sh-blur: 24px; --sh-a: 0.16; }
+  .ability-platforms > .ability:nth-child(4n + 4) { --shift: 0px; --dy: 0px; --tilt: 0deg; --z: -24px; --sh-y: 3px; --sh-blur: 8px; --sh-a: 0.09; }
+}
+@media (hover: hover) {
+  .ability:hover, .ability:focus-within { --lift: -8px; --z-boost: 30px; z-index: 2; box-shadow: 0 calc(var(--sh-y) + 10px) calc(var(--sh-blur) + 18px) rgb(var(--depth-ink) / 0.32), var(--pi-glow, transparent); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ability-grid .ability:not([hidden]) { animation: ability-arrive 0.44s var(--ease) backwards; animation-delay: calc(var(--order, 0) * 22ms); }
+}
+@keyframes ability-arrive {
+  from { opacity: 0; translate: 0 22px; scale: 0.97; }
+  to { opacity: 1; translate: 0 0; scale: 1; }
+}
+
 .ability-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
 .ability-num {
   padding: 0.15rem 0.6rem;
@@ -112,7 +180,7 @@ html:not(.js) .ability-tools { display: none; }
   font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 500; line-height: 1.5;
   box-shadow: var(--shadow-xs);
 }
-.features-page .ability h2 { font-size: var(--text-xl); font-weight: 650; line-height: 1.2; letter-spacing: -0.005em; overflow-wrap: anywhere; }
+.features-page .ability h3 { margin: 0; font-family: var(--font-display); font-size: var(--text-xl); font-weight: 650; line-height: 1.2; letter-spacing: -0.005em; overflow-wrap: anywhere; }
 .ability-text { margin: 0; color: var(--fg-muted); font-size: var(--text-base); font-weight: 500; line-height: 1.55; }
 .ability-foot {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4);
@@ -122,7 +190,7 @@ html:not(.js) .ability-tools { display: none; }
 .ability-theme { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--fg-muted); font-size: var(--text-sm); font-weight: 650; line-height: 1.3; }
 /* The guide link is stretched over the whole card: one link in the tree, a big target on screen. */
 .ability-link { display: inline-flex; align-items: center; min-height: 2rem; font-size: var(--text-sm); font-weight: 650; }
-.ability-link::after { content: ''; position: absolute; inset: 0; border-radius: var(--radius-lg); }
+.ability-link::after { content: ''; position: absolute; inset: 0; border-radius: var(--radius-xl); }
 .ability-link:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 @supports selector(:has(*)) {
   .ability-link:focus-visible { outline: none; }
@@ -136,13 +204,13 @@ html:not(.js) .ability-tools { display: none; }
 .ability:target .ability-num { background: var(--candy-yellow); color: var(--plum); }
 .ability:target :is(.ability-text, .ability-theme) { color: var(--fg); }
 
-/* The card that fills the last cell: not an ability, so a dashed edge on butter cream. */
+/* The card that closes the galaxy: not an ability, so a dashed edge on the raised ground. */
 .ability-cap {
   display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: var(--space-3);
   min-width: 0;
   padding: var(--space-5);
   border: 1.5px dashed var(--line);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xl);
   background: var(--card-alt);
   box-shadow: var(--shadow-lg);
 }
@@ -157,12 +225,14 @@ html:not(.js) .ability-tools { display: none; }
 .ability-empty-title { margin: 0; font-family: var(--font-display); font-size: var(--text-xl); font-weight: 650; line-height: 1.25; overflow-wrap: anywhere; }
 .ability-empty-text { margin: var(--space-2) 0 0; color: var(--fg-muted); font-weight: 500; }
 .ability-empty-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-4); }
+@media (hover: none), (max-width: 39.99rem) {
+  .ability-empty-actions .btn-sm { min-height: 44px; }
+}
 
 @media (max-width: 39.99rem) {
   .ability-tools { padding: var(--space-4); }
   .ability-themes { gap: 6px; }
   .ability-chip > .chip { gap: 0.4rem; padding-inline: 0.75rem; }
-  .ability-count { padding-bottom: 0; }
   .ability-empty { grid-template-columns: minmax(0, 1fr); }
   .ability-empty-art { width: 5.5rem; height: 5.5rem; }
 }
@@ -258,7 +328,7 @@ html:not(.js) .ability-tools { display: none; }
 
 /* ---------- The scoreboard: where it wins, ties and loses, counted from the matrix ---------- */
 .matrix-summary { container: scoreboard / inline-size; display: grid; gap: var(--space-4); margin-top: var(--space-5); }
-.matrix-summary-grid { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--space-5); padding: 0 5px 5px 0; }
+.matrix-summary-grid { display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; gap: var(--space-5); padding: 0 5px 5px 0; }
 @container scoreboard (min-width: 44rem) { .matrix-summary-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .summary-card {
   display: flex; flex-direction: column; gap: var(--space-3);
@@ -343,36 +413,54 @@ html:not(.js) .ability-tools { display: none; }
 @container matrix (min-width: 36rem) { .matrix-scroll { --col-cap: 10.5rem; --col-self: 11rem; --col-tool: 9.5rem; } }
 @container matrix (min-width: 61rem) { .matrix-scroll { --col-tool: 7.85rem; } }
 
+/* Platform rows: every row is a rounded card with its own ground, separated by a gap. The
+   first column is the label, the Interseptor column carries the butter tint, and no rule
+   draws a spreadsheet grid between cells. */
 .table-scroll.matrix-scroll {
   position: relative; max-width: 100%;
   overflow: auto; overscroll-behavior-x: contain;
   max-height: min(78vh, 46rem);
-  border: 1px solid var(--hair); border-radius: var(--radius-lg);
+  border: 1px solid var(--hair); border-radius: var(--radius-xl);
   background: var(--card);
   box-shadow: var(--shadow-lg);
   scrollbar-width: thin;
   margin-inline: 0;
+  padding: 0.25rem 0.5rem 0.7rem;
 }
 .table-scroll.matrix-scroll:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .table-scroll.matrix-scroll > .matrix-table {
   width: 100%;
   min-width: calc(var(--col-cap) + var(--col-self) + 5 * var(--col-tool));
   table-layout: fixed;
-  border-collapse: separate; border-spacing: 0;
+  border-collapse: separate; border-spacing: 0 0.7rem;
   font-size: var(--text-sm); line-height: 1.5;
 }
 .table-scroll.matrix-scroll :is(th, td) {
-  border-bottom: 1px solid color-mix(in srgb, var(--edge) 14%, transparent);
+  border: 0;
   text-align: left; vertical-align: top;
 }
-.table-scroll.matrix-scroll :is(th, td) + :is(th, td) { border-left: 1px solid color-mix(in srgb, var(--edge) 14%, transparent); }
-.table-scroll.matrix-scroll thead th { position: sticky; top: 0; z-index: 2; border-bottom: 1px solid var(--hair); }
-.table-scroll.matrix-scroll tbody tr > * { background: var(--card); }
-.table-scroll.matrix-scroll tbody tr:nth-child(even) > * { background: var(--muted); }
-.table-scroll.matrix-scroll tbody tr:last-child > * { border-bottom: 0; }
-.table-scroll.matrix-scroll tbody th[scope='row'] { position: sticky; left: 0; }
+.table-scroll.matrix-scroll :is(th, td) + :is(th, td) { border-left: 0; }
+.table-scroll.matrix-scroll thead th {
+  position: sticky; top: 0; z-index: 2;
+  border-radius: var(--radius-md);
+  background: var(--card-alt); color: var(--fg);
+  box-shadow: 0 0.7rem 0 var(--card);
+  font-family: var(--font-display); font-size: var(--text-base); font-weight: 650; line-height: 1.2;
+  white-space: normal;
+  vertical-align: bottom;
+}
+.matrix .table-scroll.matrix-scroll thead th:first-child { left: 0; z-index: 5; font-family: var(--font-body); font-size: var(--text-sm); }
+.table-scroll.matrix-scroll thead th.matrix-self { background: var(--candy-yellow); color: var(--plum); }
+.here-tag {
+  display: block; width: fit-content; margin-bottom: 0.4rem; padding: 0.05rem 0.55rem;
+  border: 1px solid var(--hair); border-radius: var(--radius-pill);
+  background: var(--card); color: var(--fg);
+  font-family: var(--font-body); font-size: 0.6875rem; font-weight: 650; line-height: 1.5;
+  box-shadow: var(--shadow-xs);
+}
 .table-scroll.matrix-scroll caption {
-  caption-side: top; border-bottom: 1px solid var(--hair);
+  caption-side: top; border: 0;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
   background: var(--card-alt); color: var(--fg-muted);
   font-size: var(--text-sm); font-weight: 600; text-align: left;
 }
@@ -388,39 +476,34 @@ html:not(.js) .ability-tools { display: none; }
 .table-scroll.matrix-scroll td:last-child { min-width: 0; }
 .table-scroll.matrix-scroll tbody tr { scroll-margin-top: 6rem; }
 
-/* Header row: names in the display face. The Interseptor column wears the full butter. */
-.table-scroll.matrix-scroll thead th {
-  background: var(--card-alt); color: var(--fg);
-  font-family: var(--font-display); font-size: var(--text-base); font-weight: 650; line-height: 1.2;
-  white-space: normal;
-  vertical-align: bottom;
+/* Body rows: rounded platform cards with no vertical rules. */
+.table-scroll.matrix-scroll tbody tr > * {
+  background: var(--card);
+  box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--edge) 10%, transparent);
 }
-.matrix .table-scroll.matrix-scroll thead th:first-child { left: 0; z-index: 5; border-right: 1px solid var(--hair); font-family: var(--font-body); font-size: var(--text-sm); }
-.table-scroll.matrix-scroll thead th.matrix-self { background: var(--candy-yellow); color: var(--plum); }
-.here-tag {
-  display: block; width: fit-content; margin-bottom: 0.4rem; padding: 0.05rem 0.55rem;
-  border: 1px solid var(--hair); border-radius: var(--radius-pill);
-  background: var(--card); color: var(--fg);
-  font-family: var(--font-body); font-size: 0.6875rem; font-weight: 650; line-height: 1.5;
-  box-shadow: var(--shadow-xs);
-}
+.table-scroll.matrix-scroll tbody tr:nth-child(even) > * { background: color-mix(in srgb, var(--card) 74%, var(--card-alt)); }
+.table-scroll.matrix-scroll tbody tr > :first-child { border-radius: var(--radius-lg) 0 0 var(--radius-lg); }
+.table-scroll.matrix-scroll tbody tr > :last-child { border-radius: 0 var(--radius-lg) var(--radius-lg) 0; }
 
-/* Row headers: pinned to the left, number first. */
+/* Row headers are the labels of the platforms: sticky, raised, number first. */
 .table-scroll.matrix-scroll tbody th[scope='row'] {
-  z-index: 3;
-  border-right: 1px solid var(--hair);
-  font-size: var(--text-sm); font-weight: 650; line-height: 1.35;
+  position: sticky; left: 0; z-index: 3;
+  background: var(--card-alt);
+  font-family: var(--font-display); font-size: var(--text-base); font-weight: 650; line-height: 1.3;
 }
 .matrix-table tbody th[scope='row'] .row-num { display: grid; width: fit-content; margin-bottom: 0.3rem; }
 @container matrix (min-width: 36rem) {
   .matrix-table tbody th[scope='row'] .row-num { display: inline-grid; margin: 0 0.45rem 0 0; vertical-align: 0.05em; }
 }
 
-/* The Interseptor column: a tint down its whole length and an ink edge on each side. */
+/* The Interseptor column: a tint down its whole length, with a platform gap instead of an edge. */
 .table-scroll.matrix-scroll tbody tr > td.matrix-self { background: var(--tint-yellow); }
 .table-scroll.matrix-scroll tbody tr:nth-child(even) > td.matrix-self { background: color-mix(in srgb, var(--tint-yellow) 78%, var(--candy-yellow)); }
-.table-scroll.matrix-scroll :is(th, td).matrix-self { border-inline: 1px solid var(--hair); }
-.table-scroll.matrix-scroll thead th.matrix-self { border-bottom: 1px solid var(--hair); }
+.table-scroll.matrix-scroll :is(th, td).matrix-self { border-inline: 0; }
+@media (hover: hover) {
+  .table-scroll.matrix-scroll tbody tr:hover > td { background: color-mix(in srgb, var(--card) 76%, var(--candy-sky)); }
+  .table-scroll.matrix-scroll tbody tr:hover > td.matrix-self { background: color-mix(in srgb, var(--tint-yellow) 76%, var(--candy-sky)); }
+}
 
 /* A row you jumped to from the scoreboard. */
 .table-scroll.matrix-scroll tbody tr:target > *,
@@ -458,6 +541,80 @@ html:not(.js) .ability-tools { display: none; }
   .table-scroll.matrix-scroll thead th { top: var(--header-h); }
 }
 
+/* On phones the matrix stops being a two-axis scroll trap: each capability is a card whose
+   platforms stack as labelled rows. The table data and markup stay exactly the same. */
+@media (max-width: 47.99rem) {
+  .matrix .matrix-hint { display: none !important; }
+  .matrix .table-scroll.matrix-scroll {
+    overflow: visible; max-height: none;
+    border: 0; border-radius: 0; background: transparent; box-shadow: none;
+    padding: 0;
+  }
+  .matrix .table-scroll.matrix-scroll > .matrix-table {
+    display: block; width: 100%; min-width: 0; max-width: none;
+    table-layout: auto; border-collapse: separate; border-spacing: 0;
+    font-size: var(--text-sm);
+  }
+  .matrix .table-scroll.matrix-scroll > .matrix-table colgroup { display: none; }
+  .matrix .table-scroll.matrix-scroll > .matrix-table caption { display: block; margin: 0 0 var(--space-2); padding: 0; background: transparent; border-radius: 0; }
+  .matrix .matrix-caption-text { position: static; display: block; max-width: none; padding: 0 0 var(--space-1); }
+  .matrix .table-scroll.matrix-scroll thead { display: none; }
+  .matrix .table-scroll.matrix-scroll tbody { display: block; }
+  .matrix .table-scroll.matrix-scroll tbody tr {
+    display: block;
+    margin: 0 0 0.85rem;
+    padding: var(--space-4);
+    border: 1px solid var(--hair); border-radius: var(--radius-lg);
+    background: var(--card);
+    box-shadow: var(--shadow-xs);
+  }
+  .matrix .table-scroll.matrix-scroll tbody tr:last-child { margin-bottom: 0; }
+  .matrix .table-scroll.matrix-scroll tbody tr > th[scope='row'],
+  .matrix .table-scroll.matrix-scroll tbody tr > td {
+    position: static; display: block; width: auto;
+    margin: 0; border: 0; border-radius: 0;
+    background: transparent; box-shadow: none;
+  }
+  .matrix .table-scroll.matrix-scroll tbody tr > th[scope='row'] {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.1rem 0.45rem;
+    padding: 0 0 var(--space-3); margin: 0 0 var(--space-3);
+    border-bottom: 1px solid var(--hair);
+    font-family: var(--font-display); font-size: var(--text-base); font-weight: 650; line-height: 1.3;
+  }
+  .matrix .matrix-table tbody th[scope='row'] .row-num { display: inline-grid; margin: 0; }
+  .matrix .table-scroll.matrix-scroll tbody tr > td {
+    position: relative;
+    padding: 0.5rem 0 0.5rem 5.9rem;
+    border-top: 1px solid var(--hair);
+    font-size: var(--text-sm); line-height: 1.45;
+  }
+  .matrix .table-scroll.matrix-scroll tbody tr > td:first-of-type { border-top: 0; }
+  .matrix .table-scroll.matrix-scroll tbody tr > td::before {
+    position: absolute; left: 0; top: 0.55rem;
+    width: 5.2rem;
+    color: var(--fg-muted);
+    font-family: var(--font-body); font-size: var(--text-xs); font-weight: 650;
+    letter-spacing: 0.04em; line-height: 1.35; text-transform: uppercase;
+    content: '';
+  }
+  .matrix .table-scroll.matrix-scroll tbody tr > td:nth-child(2)::before { content: 'Interseptor'; }
+  .matrix .table-scroll.matrix-scroll tbody tr > td:nth-child(3)::before { content: 'Burp Community'; }
+  .matrix .table-scroll.matrix-scroll tbody tr > td:nth-child(4)::before { content: 'Burp Pro'; }
+  .matrix .table-scroll.matrix-scroll tbody tr > td:nth-child(5)::before { content: 'ZAP'; }
+  .matrix .table-scroll.matrix-scroll tbody tr > td:nth-child(6)::before { content: 'Caido'; }
+  .matrix .table-scroll.matrix-scroll tbody tr > td:nth-child(7)::before { content: 'mitmproxy'; }
+  .matrix .table-scroll.matrix-scroll tbody tr > td.matrix-self {
+    margin-top: 0.25rem; padding: 0.5rem 0.6rem 0.5rem 5.9rem;
+    border-top: 0; border-radius: var(--radius-sm);
+    background: var(--tint-yellow);
+  }
+  .matrix .table-scroll.matrix-scroll tbody tr:nth-child(even) > td.matrix-self { background: color-mix(in srgb, var(--tint-yellow) 78%, var(--candy-yellow)); }
+  .matrix .table-scroll.matrix-scroll tbody tr:target { background: color-mix(in srgb, var(--candy-yellow) 42%, var(--card)); }
+  .matrix .table-scroll.matrix-scroll tbody tr:hover > td { background: transparent; }
+  .matrix .table-scroll.matrix-scroll tbody tr:hover > td.matrix-self { background: var(--tint-yellow); }
+  .matrix .table-scroll.matrix-scroll tbody tr:hover:nth-child(even) > td.matrix-self { background: color-mix(in srgb, var(--tint-yellow) 78%, var(--candy-yellow)); }
+}
+
 /* ---------- Objections: docs.css already draws .prose details as sticker accordions. This list
    only sets the rhythm, and puts the question in a butter badge. ---------- */
 .qa-list { display: grid; gap: var(--space-3); }
@@ -477,38 +634,122 @@ html:not(.js) .ability-tools { display: none; }
 
 /* =====================================================================================
    Reference (pages/reference.html)
+   A trail of island cards at alternating depths; every link becomes a rounded endpoint
+   card, and the hop chips jump to the section that already carries the anchor.
    ===================================================================================== */
-.reference-page { display: grid; gap: var(--space-6); min-width: 0; }
+.reference-page { display: grid; gap: var(--space-5); min-width: 0; }
 .reference-page > .lede { margin: 0; }
-.ref-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); padding: 0 6px 6px 0; }
-@media (min-width: 52rem) { .ref-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-6); } }
+.ref-hops { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.ref-hops-label {
+  display: inline-flex; align-items: center;
+  padding: 0.15rem 0.7rem;
+  border: 1px solid var(--hair); border-radius: var(--radius-pill);
+  background: var(--card); color: var(--fg);
+  font-size: var(--text-xs); font-weight: 650; letter-spacing: 0.06em; line-height: 1.5;
+  text-transform: uppercase;
+}
+.ref-hop {
+  display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px;
+  padding: 0.375rem 0.95rem;
+  border: 1.5px solid var(--line); border-radius: var(--radius-pill);
+  background: var(--card); color: var(--fg);
+  font-size: var(--text-sm); font-weight: 650; line-height: 1.2; text-decoration: none;
+  box-shadow: 0 3px 0 rgb(25 41 84 / 0.14);
+  transition: transform 0.25s var(--pi-spring, var(--ease)), background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+.ref-hop .icon { width: 1.05rem; height: 1.05rem; vertical-align: 0; }
+.ref-hop:hover { transform: translateY(-2px); background: var(--muted); color: var(--fg); text-decoration: none; }
+.ref-hop:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+.ref-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-7); min-width: 0; padding: 0.25rem 0.5rem 1rem; perspective: 1000px; }
 .ref-card {
+  position: relative; isolation: isolate; overflow: hidden;
   display: flex; flex-direction: column; gap: var(--space-4);
-  min-width: 0;
-  padding: var(--space-6);
-  background: var(--group-tint, var(--card));
+  width: min(100%, 46rem); min-width: 0;
+  padding: 5rem var(--space-6) var(--space-6);
+  border-radius: var(--radius-xl);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--card) 82%, transparent) 0, var(--card) 8rem), var(--group-tint, var(--card));
+  --depth-ink: 25 41 84; --ref-sh-y: 10px; --ref-sh-blur: 24px; --ref-sh-a: 0.14;
+  box-shadow: 0 var(--ref-sh-y) var(--ref-sh-blur) rgb(var(--depth-ink) / var(--ref-sh-a)), var(--pi-ledge, var(--shadow-lg)), var(--pi-glow, transparent);
+  transform: translateZ(var(--ref-z, 0px)) rotate(var(--ref-tilt, 0deg));
+  transition: transform 0.3s var(--pi-spring, var(--ease)), box-shadow 0.3s var(--ease);
+}
+.ref-card[data-isle='current'] { --ref-z: 52px; --ref-tilt: -1deg; --ref-sh-y: 24px; --ref-sh-blur: 52px; --ref-sh-a: 0.26; width: min(100%, 47rem); margin-inline-end: auto; }
+.ref-card[data-isle='planning'] { --ref-z: -30px; --ref-tilt: 0.9deg; --ref-sh-y: 4px; --ref-sh-blur: 10px; --ref-sh-a: 0.09; width: min(100%, 42rem); margin-inline-start: auto; }
+.ref-card::before {
+  content: ''; position: absolute; z-index: -1; inset: 0 0 auto 0; height: 4.5rem;
+  background: var(--pi-img, none) var(--isle-x, 20%) 45% / 170% auto no-repeat;
+  -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent 100%); mask-image: linear-gradient(180deg, #000 55%, transparent 100%);
+}
+.ref-card[data-color='grape'] { --isle-x: 84%; }
+@media (hover: hover) {
+  .ref-card:hover, .ref-card:focus-within { transform: translateZ(calc(var(--ref-z, 0px) + 20px)) rotate(0deg) translateY(-4px); box-shadow: 0 calc(var(--ref-sh-y) + 10px) calc(var(--ref-sh-blur) + 18px) rgb(var(--depth-ink) / 0.32), var(--pi-ledge-hover, var(--shadow-xl)), var(--pi-glow, transparent); }
 }
 .ref-card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .ref-card .sticker-icon { width: 3.5rem; height: 3.5rem; }
 .ref-card .sticker-icon .icon { width: 1.75rem; height: 1.75rem; }
-.reference-page .ref-card h2 { font-size: var(--text-2xl); line-height: 1.15; }
+.reference-page .ref-card h2 { margin: 0; font-size: var(--text-3xl); line-height: 1.15; }
 .ref-card p { margin: 0; font-weight: 500; }
 .ref-card p + p { margin-top: calc(-1 * var(--space-2)); color: var(--fg-muted); }
-.ref-links { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: auto 0 0; padding: var(--space-2) 0 0; list-style: none; }
-.ref-links .btn-ghost { background: var(--card); }
-.ref-links .btn-ghost:hover { background: var(--muted); }
+.ref-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: var(--space-3); margin: auto 0 0; padding: var(--space-2) 0 0; list-style: none; }
+.ref-links > li { margin: 0; }
+.ref-endpoint {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
+  min-height: 48px; padding: 0.55rem 0.85rem;
+  border: 1px solid var(--hair); border-radius: var(--radius-md);
+  background: var(--card); color: var(--fg);
+  font-size: var(--text-sm); font-weight: 650; line-height: 1.3; text-decoration: none;
+  box-shadow: 0 3px 0 rgb(25 41 84 / 0.14);
+  transition: transform 0.25s var(--pi-spring, var(--ease)), background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+.ref-endpoint .icon { flex: none; width: 1.05rem; height: 1.05rem; color: var(--fg-muted); vertical-align: 0; }
+.ref-endpoint:hover { transform: translateY(-2px); background: var(--muted); border-color: var(--line); color: var(--fg); text-decoration: none; }
+.ref-endpoint:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+@media (max-width: 51.99rem) {
+  .ref-grid { padding-inline: 0; perspective: none; }
+  .ref-card, .ref-card[data-isle] { width: 100%; padding: 4.75rem var(--space-5) var(--space-5); transform: none; box-shadow: var(--pi-ledge, var(--shadow-lg)), var(--pi-glow, transparent); }
+  .ref-card:hover, .ref-card:focus-within { transform: translateY(-2px); }
+}
 
 /* =====================================================================================
    404 (layouts/notfound.html, pages/404.html)
+   Lost among the isles: a small Packet Isles postcard (day/night crop and star SVG), the
+   sleeping Kirby, and one clear path home. All art is decorative and hidden from AT.
    ===================================================================================== */
 .not-found { padding-block: var(--space-6) var(--space-7); }
 .nf-stage { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); align-items: center; }
-.nf-art { justify-self: start; width: min(11rem, 42vw); }
-.nf-kirby { display: block; width: 100%; height: auto; }
+.nf-art { position: relative; justify-self: start; width: min(15rem, 72vw); }
+.nf-art::after {
+  content: ''; position: absolute; z-index: -1; left: 8%; right: 8%; bottom: -0.6rem; height: 1.6rem;
+  border-radius: 50%; background: rgb(25 41 84 / 0.18); filter: blur(6px);
+}
+.nf-isle-vista {
+  position: relative; aspect-ratio: 4 / 3; overflow: hidden;
+  border: 1px solid var(--hair); border-radius: var(--radius-xl);
+  background: var(--pi-img, none) center 58% / cover no-repeat, var(--card-alt);
+  box-shadow: var(--pi-ledge, var(--shadow-lg)), var(--pi-glow, transparent);
+}
+.nf-isle-vista::after {
+  content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: linear-gradient(180deg, transparent 48%, color-mix(in srgb, var(--card) 26%, transparent));
+}
+.nf-kirby { position: absolute; z-index: 2; left: 50%; bottom: 2%; width: 58%; height: auto; translate: -50% 0; filter: drop-shadow(0 9px 14px rgb(25 41 84 / 0.3)); }
+.nf-star { position: absolute; z-index: 2; height: auto; filter: drop-shadow(0 0 8px rgb(255 218 85 / 0.7)); }
+.nf-star-a { top: 9%; left: 11%; width: 2rem; rotate: -12deg; }
+.nf-star-b { top: 18%; right: 16%; width: 1.15rem; rotate: 9deg; }
+.nf-star-c { top: 8%; right: 34%; width: 1.5rem; rotate: 4deg; }
 .nf-art:hover .nf-kirby { animation: squish 480ms var(--ease) 1; }
-.nf-copy { display: grid; gap: var(--space-4); justify-items: start; min-width: 0; }
+.nf-copy {
+  display: grid; gap: var(--space-4); justify-items: start; min-width: 0;
+  padding: var(--space-5);
+  border-radius: var(--radius-xl);
+  background: color-mix(in srgb, var(--card) 94%, transparent);
+  box-shadow: var(--pi-ledge, var(--shadow-lg)), var(--pi-glow, transparent);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
 .not-found .nf-copy :is(.page-eyebrow, .mono-label, .page-title, h1) { margin: 0; }
-.not-found h1 { font-size: var(--text-4xl); line-height: 1.05; }
+.not-found h1 { font-size: var(--text-4xl); line-height: 1.05; color: var(--fg); text-wrap: balance; }
+.not-found .nf-copy .mono-label { background: var(--isle-sun, var(--candy-yellow)); color: var(--plum); font-weight: 650; box-shadow: 0 3px 0 #d49b00; }
 .nf-copy .lede { margin: 0; }
 .nf-request {
   display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.7rem; max-width: 100%;
@@ -516,7 +757,7 @@ html:not(.js) .ability-tools { display: none; }
   border: 1px solid var(--hair); border-radius: var(--radius-md);
   background: var(--card);
   font-family: var(--font-mono); font-size: var(--text-sm); font-weight: 400; line-height: 1.5;
-  box-shadow: var(--shadow-xs);
+  box-shadow: 0 3px 0 rgb(25 41 84 / 0.14);
 }
 .nf-request code { padding: 0; border: 0; background: none; font-size: 1em; overflow-wrap: anywhere; word-break: break-all; }
 .nf-method, .nf-status { padding: 0 0.5rem; border: 1px solid var(--hair); border-radius: var(--radius-sm); color: var(--plum); font-size: var(--text-xs); font-weight: 500; line-height: 1.5; }
@@ -529,47 +770,111 @@ html:not(.js) .ability-tools { display: none; }
   background: var(--card); color: var(--fg-muted);
   font-size: var(--text-base); font-weight: 600; text-align: left; text-decoration: none;
   cursor: pointer;
+  box-shadow: 0 3px 0 rgb(25 41 84 / 0.14);
   transition: transform var(--dur-press) var(--ease), background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 .nf-search:hover { color: var(--fg); background: var(--muted); text-decoration: none; }
 .nf-search:active { transform: scale(0.96); }
 .nf-search > .icon { color: var(--fg); }
 .nf-search > span { flex: 1; }
+.nf-search kbd { padding: 0.05rem 0.45rem; border: 1px solid var(--hair); border-radius: var(--radius-sm); background: var(--card-alt); color: var(--fg-muted); font-family: var(--font-mono); font-size: var(--text-xs); }
+@media (hover: none) { .nf-search kbd { display: none; } }
 .nf-popular { display: grid; gap: var(--space-3); margin: 0; }
 .nf-popular-title { margin: 0; color: var(--fg-muted); font-size: var(--text-sm); font-weight: 650; }
 .nf-chips { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
-.nf-chips .chip { min-height: 44px; gap: 0.5rem; padding: 0.375rem 1rem; font-size: var(--text-sm); }
+.nf-chips .chip { min-height: 44px; gap: 0.5rem; padding: 0.375rem 1rem; font-size: var(--text-sm); box-shadow: 0 3px 0 rgb(25 41 84 / 0.14); }
 .nf-chips .chip .icon { width: 1.1rem; height: 1.1rem; vertical-align: 0; }
-.nf-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: var(--space-2) 0 0; }
+.nf-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: 0; }
+.nf-actions-home { margin-top: 0; }
 @media (min-width: 52rem) {
   .not-found { padding-block: var(--space-8) var(--space-9); }
-  .nf-stage { grid-template-columns: minmax(0, 1fr) minmax(0, 21rem); gap: var(--space-8); }
+  .nf-stage { grid-template-columns: minmax(0, 1fr) minmax(0, 21rem); gap: var(--space-8); padding: var(--space-5) 0; }
   .nf-art { order: 2; justify-self: center; width: 100%; max-width: 21rem; }
+  .nf-copy { padding: var(--space-6); }
 }
+
+/* =====================================================================================
+   Packet Isles layer: shared tokens and primitives for the showcase pages. The painted
+   isles are decoration only; every word sits on a flat card colour or an opaque gradient.
+   ===================================================================================== */
+:root {
+  --pi-img: url('../img/isles/day.webp');
+  --pi-ledge: 0 5px 0 rgb(25 41 84 / 0.14);
+  --pi-ledge-hover: 0 9px 0 rgb(25 41 84 / 0.14);
+  --pi-glow: 0 18px 40px -18px rgb(28 143 196 / 0.35);
+  --pi-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --pi-ink: var(--isle-ink, var(--fg));
+}
+:root[data-theme='dark'] {
+  --pi-img: url('../img/isles/night.webp');
+  --pi-ledge: 0 5px 0 rgb(0 0 0 / 0.38);
+  --pi-ledge-hover: 0 9px 0 rgb(0 0 0 / 0.38);
+  --pi-glow: 0 18px 40px -18px rgb(0 0 0 / 0.6);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --pi-img: url('../img/isles/night.webp');
+    --pi-ledge: 0 5px 0 rgb(0 0 0 / 0.38);
+    --pi-ledge-hover: 0 9px 0 rgb(0 0 0 / 0.38);
+    --pi-glow: 0 18px 40px -18px rgb(0 0 0 / 0.6);
+  }
+}
+:root[data-theme='dark'] :is(.ability, .ref-card) { --depth-ink: 0 0 0; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) :is(.ability, .ref-card) { --depth-ink: 0 0 0; }
+}
+
+/* The sticker becomes a floaty blob, the number a sun-yellow pin flag. */
+.sticker-icon {
+  border-radius: 42% 58% 52% 48% / 52% 44% 56% 48%;
+  box-shadow: 0 3px 0 rgb(25 41 84 / 0.16);
+}
+.ability-num {
+  background: var(--isle-sun, var(--candy-yellow)); color: var(--plum);
+  font-weight: 650; border-color: transparent;
+  box-shadow: 0 3px 0 #d49b00;
+}
+.theme-dot { box-shadow: 0 1px 0 rgb(25 41 84 / 0.2); }
+.ref-card .sticker-icon { box-shadow: 0 4px 0 rgb(25 41 84 / 0.2); }
+.reference-page .ref-card h2 { color: var(--pi-ink); }
 
 /* =====================================================================================
    Accessibility modes
    ===================================================================================== */
 @media (prefers-reduced-motion: reduce) {
   .nf-art:hover .nf-kirby { animation: none; }
+  .ability, .ref-card, .ability-chip > .chip, .ability-chip .chip-star, .ref-hop, .ref-endpoint, .nf-search { transition: none; }
+  .ability, .ref-card { transform: none !important; }
+  .ability:hover, .ability:focus-within, .ref-card:hover, .ref-card:focus-within { box-shadow: none; }
+  .ref-hop:hover, .ref-endpoint:hover, .ability-chip:hover > .chip { transform: none; }
 }
 @media (forced-colors: active) {
-  .ability-tools, .ability-cap, .summary-card, .matrix-legend, .ref-card, .nf-request, .nf-search,
+  .ability-tools, .ability-isle, .ability-cap, .ability, .nf-stage, .nf-copy, .nf-isle-vista, .ability-empty, .ability-chip > .chip, .ref-hop, .ref-endpoint, .ref-card, .ref-links > li, .nf-chips .chip, .summary-card, .matrix-legend, .nf-request, .nf-search,
   .prose ul.limits > li, .prose > p:has(> strong:first-child), .table-scroll.matrix-scroll { box-shadow: none; border-color: CanvasText; }
   .ability:target, .table-scroll.matrix-scroll tbody tr:target > * { outline: 3px solid Highlight; outline-offset: -3px; }
+  .ability-isle::before, .ability-isle::after, .nf-art::after { display: none; }
   .cell-yes::before, .cell-partial::before, .cell-no::before, .cell-unknown::before,
   .matrix-hint::before { forced-color-adjust: none; background: CanvasText; }
   .summary-icon, .prose ul.limits > li::before, .prose :is(p.edge-label, p.gap-label)::before,
   .prose :is(p.edge-label, p.gap-label) + ul > li::before { forced-color-adjust: none; }
 }
 @media print {
-  .ability-tools, .ability-empty, .matrix-hint, .nf-art { display: none !important; }
-  .ability, .summary-card, .ref-card { box-shadow: none; break-inside: avoid; }
+  .ability-tools, .ability-empty, .matrix-hint, .nf-art, .ref-hops { display: none !important; }
+  .ability, .summary-card, .ref-card, .ability-isle { box-shadow: none; break-inside: avoid; background: none; }
+  .ability, .ref-card, .ability-isle { transform: none !important; animation: none !important; }
+  .ability-isle { padding: 0; border: 0; }
+  .ability-isle::before, .ref-card::before { display: none; }
+  .ref-card { padding-top: var(--space-4); }
+  .nf-copy { padding: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .nf-request, .nf-search, .nf-chips .chip { box-shadow: none; }
   .ability-link::after { content: none; }
   /* The matrix prints as a plain table: no frame to scroll, no pinned cells, no minimum width. */
-  .table-scroll.matrix-scroll { overflow: visible; max-height: none; box-shadow: none; }
-  .table-scroll.matrix-scroll > .matrix-table { min-width: 0; table-layout: auto; font-size: 9pt; }
+  .table-scroll.matrix-scroll { overflow: visible; max-height: none; box-shadow: none; padding: 0; }
+  .table-scroll.matrix-scroll > .matrix-table { min-width: 0; table-layout: auto; font-size: 9pt; border-spacing: 0; }
   .table-scroll.matrix-scroll :is(th, td), .table-scroll.matrix-scroll thead th { position: static; padding: 0.3rem 0.4rem; }
+  .table-scroll.matrix-scroll tbody th[scope='row'] { position: static !important; }
+  .table-scroll.matrix-scroll thead th { box-shadow: none !important; background: transparent !important; border-radius: 0 !important; border-bottom: 1px solid currentColor !important; }
+  .table-scroll.matrix-scroll tbody tr > * { background: transparent !important; box-shadow: none !important; border-radius: 0 !important; border-bottom: 1px solid color-mix(in srgb, currentColor 35%, transparent) !important; }
   .matrix-caption-text { position: static; max-width: none; }
   .here-tag, .cell-yes, .cell-partial, .cell-no, .cell-unknown { box-shadow: none; rotate: none; }
   .matrix-summary-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }

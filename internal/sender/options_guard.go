@@ -132,19 +132,40 @@ func (g *IPGuard) fingerprint() string {
 	return fmt.Sprintf("%t|%v|%v|%v", g.BlockPrivate, hosts, ports, ips)
 }
 
+// lookupFunc resolves a target name for a dial. delegate=true means the name
+// must be handed to the upstream proxy unresolved (it was not, or must not be,
+// resolved here).
+type lookupFunc func(ctx context.Context, host string) (ips []net.IPAddr, delegate bool, err error)
+
+// systemLookup is the historical resolver. remote marks an upstream that
+// resolves names itself (socks5h): a name the local resolver cannot find is then
+// delegated to it, under the same rule as checkProxiedHost.
+func systemLookup(remote bool) lookupFunc {
+	return func(ctx context.Context, host string) ([]net.IPAddr, bool, error) {
+		addrs, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+		if err != nil {
+			if remote && hostNotFound(err) {
+				return nil, true, nil
+			}
+			return nil, false, err
+		}
+		return addrs, false, nil
+	}
+}
+
 // guardedDial resolves addr (applying dns overrides), vets every candidate with
 // g, and dials the vetted IP directly so the checked address is the connected
 // one. dial performs the actual connection (it may tunnel through SOCKS).
 func guardedDial(ctx context.Context, g *IPGuard, dns map[string]string, network, addr string,
 	dial func(ctx context.Context, network, addr string) (net.Conn, error)) (net.Conn, error) {
-	return guardedDialVia(ctx, g, dns, false, network, addr, dial)
+	return guardedDialWith(ctx, g, dns, systemLookup(false), network, addr, dial)
 }
 
-// guardedDialVia is guardedDial for a dial whose proxy may resolve names itself
-// (remote: a socks5h upstream, see resolvesRemotely). There, a name the local resolver cannot find is
-// handed to the proxy by name, under the same rule as checkProxiedHost. A direct
-// dial never does this: a second lookup could be rebound past the checks.
-func guardedDialVia(ctx context.Context, g *IPGuard, dns map[string]string, remote bool, network, addr string,
+// guardedDialWith is guardedDial with a pluggable resolver. A name the resolver
+// delegates goes to the proxy by name, only after unverifiableHost allows it;
+// a direct dial never does this, because a second lookup could be rebound past
+// the checks.
+func guardedDialWith(ctx context.Context, g *IPGuard, dns map[string]string, lookup lookupFunc, network, addr string,
 	dial func(ctx context.Context, network, addr string) (net.Conn, error)) (net.Conn, error) {
 	host, portStr, err := net.SplitHostPort(addr)
 	if err != nil {
@@ -164,11 +185,11 @@ func guardedDialVia(ctx context.Context, g *IPGuard, dns map[string]string, remo
 	} else if ip := net.ParseIP(host); ip != nil {
 		ips = []net.IP{ip}
 	} else {
-		addrs, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+		addrs, delegate, err := lookup(ctx, host)
 		if err != nil {
-			if !remote || !hostNotFound(err) {
-				return nil, err
-			}
+			return nil, err
+		}
+		if delegate {
 			if err := unverifiableHost(g, host, port); err != nil {
 				return nil, err
 			}
@@ -196,6 +217,28 @@ func guardedDialVia(ctx context.Context, g *IPGuard, dns map[string]string, remo
 		lastErr = err
 	}
 	return nil, lastErr
+}
+
+// checkProxiedHostDelegated is checkProxiedHost for a proxy that resolves names
+// itself with no DNS server of ours involved: nothing is looked up locally, so
+// a name is vetted by unverifiableHost alone (fail closed).
+func checkProxiedHostDelegated(g *IPGuard, dns map[string]string, host string, port int) error {
+	if g == nil {
+		return nil
+	}
+	if o, ok := dns[strings.ToLower(host)]; ok {
+		ip := net.ParseIP(o)
+		if ip == nil {
+			return fmt.Errorf("dns override for %s is not an IP: %q", host, o)
+		}
+		if err := g.Check(host, ip, port); err != nil {
+			return err
+		}
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		return g.Check(host, ip, port)
+	}
+	return unverifiableHost(g, host, port)
 }
 
 // checkProxiedHost vets a destination that is reached through the upstream proxy,

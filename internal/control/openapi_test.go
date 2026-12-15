@@ -442,9 +442,10 @@ func TestOpenAPIEndpointServesTheDocument(t *testing.T) {
 
 func TestOpID(t *testing.T) {
 	cases := map[[2]string]string{
-		{"GET", "/api/codecs/{id}"}:          "get_api_codecs_id",
-		{"GET", "/api/render/flow-diff.png"}: "get_api_render_flow_diff_png",
-		{"GET", "/openapi.json"}:             "get_openapi_json",
+		{"GET", "/api/codecs/{id}"}:             "get_api_codecs_id",
+		{"GET", "/api/render/flow-diff.png"}:    "get_api_render_flow_diff_png",
+		{"GET", "/api/render/flow-compare.png"}: "get_api_render_flow_compare_png",
+		{"GET", "/openapi.json"}:                "get_openapi_json",
 		// /mcp and /api/mcp are different routes and must not collide.
 		{"GET", "/mcp"}:     "get_mcp",
 		{"GET", "/api/mcp"}: "get_api_mcp",

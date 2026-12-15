@@ -1,31 +1,31 @@
 ---
 layout: page
-title: Interseptor compared with Burp, ZAP, Caido and mitmproxy
-description: What Interseptor does not do, a 16-row capability matrix against Burp Suite, ZAP, Caido and mitmproxy, and when you should use something else.
+title: Interseptor vs Burp, ZAP, Caido and mitmproxy
+description: The gaps first, a 16-row capability matrix against Burp Suite, ZAP, Caido and mitmproxy, and when another tool is the better pick.
 eyebrow: Comparison
 permalink: /compare/
 css: [css/pages.css]
 js: [js/pages.js]
 ---
-# Interseptor compared with Burp, ZAP, Caido and mitmproxy
+# Interseptor vs Burp, ZAP, Caido and mitmproxy
 
-<p class="lede">Start with what Interseptor does not do.</p>
+<p class="lede">Start with the gaps.</p>
 
 <ul class="limits">
-<li>It has no active scanner. The scanner is passive only: 31 built-in checks that run over traffic you already captured.</li>
-<li>It is about four months old (first commit 2026-06-22), where Burp’s lineage dates to 2003 and ZAP’s to 2010.</li>
-<li>It has no extension marketplace or store: you can install local or archived <a href="/abilities/">Copy Abilities</a> (UI menus, inspector tabs, context actions, Starlark hooks and MCP tools, quarantined until approved), write sandboxed Starlark checks, and install signed rule packs, without auto-updating third-party binaries.</li>
-<li>It has no hosted equivalent of Burp Collaborator.</li>
-<li>It does not speak HTTP/3.</li>
-<li>It has no training estate like the Web Security Academy.</li>
+<li>No active scanner. Checking is passive only: 31 built-in checks that run over traffic you already captured.</li>
+<li>It is about four months old (first commit 2026-06-22). Burp’s lineage dates to 2003 and ZAP’s to 2010.</li>
+<li>No extension marketplace or store. You can still install local or archived <a href="/abilities/">Copy Abilities</a> (UI menus, inspector tabs, context actions, Starlark hooks and MCP tools, quarantined until approved), write sandboxed Starlark checks, and install signed rule packs, without auto-updating third-party binaries.</li>
+<li>No hosted equivalent of Burp Collaborator.</li>
+<li>No HTTP/3.</li>
+<li>No training estate like the Web Security Academy.</li>
 <li>It does not defeat certificate pinning, and neither does anything else on this page.</li>
 </ul>
 
-If one of those is a requirement, the sections below say which tool to use instead. Prices and licences on this page were checked on 2026-10-10 and each links its source. Prices change, so check the vendor page before you buy.
+If any of those is a must-have, the sections below name a tool to use instead. Prices and licences on this page were checked on 2026-10-10, and each links its source. Prices change, so check the vendor page before you buy.
 
 ## The matrix
 
-All 16 rows are below, including the six where Interseptor loses. "Partial" always carries its reason. Every cell is written as a word, so the table does not depend on colour.
+All 16 rows are here, including the six where Interseptor loses. Each "Partial" says what is missing, and every cell uses words instead of relying on colour.
 
 <div class="matrix-summary" role="group" aria-label="Where Interseptor wins, ties and loses, counted from the matrix below">
 <div class="matrix-summary-grid">
@@ -147,7 +147,7 @@ All 16 rows are below, including the six where Interseptor loses. "Partial" alwa
 </tr>
 <tr id="row-7" data-outcome="win">
 <th scope="row"><span class="row-num">7</span>MCP server with nothing extra to install</th>
-<td class="matrix-self"><span class="cell-yes">Yes</span> 137 tools in the binary</td>
+<td class="matrix-self"><span class="cell-yes">Yes</span> 138 tools in the binary</td>
 <td><span class="cell-partial">Partial</span> Official BApp, you install it</td>
 <td><span class="cell-partial">Partial</span> Official BApp, you install it</td>
 <td><span class="cell-partial">Partial</span> Official add-on, you install it</td>
@@ -240,71 +240,71 @@ All 16 rows are below, including the six where Interseptor loses. "Partial" alwa
 </div>
 </div>
 
-Interseptor loses on rows 10 to 15. Row 14 reads "Not checked" for four competitors because we confirmed that mitmproxy supports HTTP/3 and that Interseptor does not, and did not confirm the other four. We would rather leave a cell open than fill it from absence of evidence.
+Interseptor loses rows 10 to 15. In row 14, four competitors read "Not checked": we confirmed that mitmproxy supports HTTP/3 and that Interseptor does not, and did not confirm the other four. An open cell is better than a guess.
 
-Where the matrix says "137 tools" for MCP, count and transports are in the [API and MCP reference](/api-and-mcp/). Burp, ZAP and Caido all have MCP servers too. The difference in row 7 is where the server lives, not whether one exists.
+Row 7 lists "138 tools" for MCP; the [API and MCP reference](/api-and-mcp/) has the count and the transports. Burp, ZAP and Caido all have MCP servers too. The difference in row 7 is where the server lives, not whether one exists.
 
 ## Burp Suite Professional
 
-Burp Pro is the reference tool for web application testing, and for good reason. The active scanner works on JavaScript-heavy apps through a built-in browser and also scans APIs. Collaborator gives you hosted out-of-band callbacks without running anything yourself. Turbo Intruder handles high-volume attacks. The BApp store lists 300+ extensions from 250+ authors, and the Web Security Academy is the best free training in the field. If your team has years of project files and extensions, that is real value.
+Burp Pro sets the bar for web application testing, and it earns that spot. Its active scanner drives a built-in browser for JavaScript-heavy apps and scans APIs too. Collaborator gives you hosted out-of-band callbacks without running anything yourself. Turbo Intruder handles high-volume attacks. The BApp store lists 300+ extensions from 250+ authors, and the Web Security Academy is the best free training in the field. If your team has years of project files and extensions, that value is real.
 
 **Cost.** $499 per user per year, checked 2026-10-10 at [portswigger.net/burp/pro](https://portswigger.net/burp/pro). The licence is per individual person, not per concurrent user or installation, and it is an annual subscription ([licensing model](https://portswigger.net/support/burp-suite-licensing-model)). It runs on the JVM.
 
-<p class="edge-label">Where Interseptor has an edge:</p>
+<p class="edge-label">Where Interseptor comes out ahead:</p>
 
 - Price and licence: MIT, no tiers, no per-person administration.
 - No runtime to install: one static binary.
-- An MCP server built into the binary rather than added as a BApp, and a findings workspace that refuses a final export until the evidence checks pass. See [findings and reporting](/findings-and-reporting/).
+- An MCP server in the binary instead of a BApp, and a findings workspace that refuses a final export until the evidence checks pass. See [findings and reporting](/findings-and-reporting/).
 
-<p class="gap-label">Where it has a real gap:</p>
+<p class="gap-label">Where it still trails:</p>
 
 - No active scanner, no Collaborator, no extension store.
 - About four months of history against twenty years. Burp has had far longer to find its own bugs.
 
 ## Burp Suite Community
 
-Community is free and it is a good way to learn the workflow. The official `MCP Server` BApp works on Community as well as Pro, so an agent can drive it. What Community withholds is what makes it awkward for paid client work: there is no scanner, and projects are temporary and held in memory, which is also why Intruder results cannot be saved ([PortSwigger on temporary projects](https://portswigger.net/burp/documentation/desktop/settings/suite/performance)). Intruder is rate-limited. We do not publish a specific rate, because we could not confirm one from PortSwigger.
+Community is free and a good way to learn the workflow. The official `MCP Server` BApp works on Community as well as Pro, so an agent can drive it. What Community leaves out makes it awkward for paid client work: there is no scanner, and projects are temporary and held in memory, which is also why Intruder results cannot be saved ([PortSwigger on temporary projects](https://portswigger.net/burp/documentation/desktop/settings/suite/performance)). Intruder is rate-limited. We do not publish a specific rate, because we could not confirm one from PortSwigger.
 
 **Cost.** Free (checked 2026-10-10).
 
-Where Interseptor has an edge: this is its clearest comparison. Unthrottled Intruder, saved projects and reporting are all available under MIT. See [collections](/collections/) for imports, including Burp saved-items XML.
+This is Interseptor's clearest comparison. Unthrottled Intruder, saved projects and reporting are all available under MIT. See [collections](/collections/) for imports, including Burp saved-items XML.
 
-<p class="gap-label">Where it has a real gap:</p>
+<p class="gap-label">Where it still trails:</p>
 
 - Community still gives you Burp's interface conventions, its documentation, and the Web Security Academy.
 - If you are learning, the Academy alone is a reason to stay.
 
 ## OWASP ZAP
 
-ZAP is free, Apache 2.0, and a full tool. It has a real active scanner with tiered rule add-ons and scan policies. The Automation Framework describes a whole run in one YAML file with `spider`, `passiveScan` and `activeScan` jobs, which is a solid CI story. There are official Docker images and GitHub Actions, an add-on marketplace, and an official MCP Integration add-on announced 2026-04-02 ([announcement](https://www.zaproxy.org/blog/2026-04-02-zap-mcp-server/)). Checkmarx has employed the project leads since September 2024, and ZAP remains free with no paid tiers ([Checkmarx](https://checkmarx.com/product/zap/)).
+ZAP is free, Apache 2.0, and a full tool. It has a real active scanner with tiered rule add-ons and scan policies. The Automation Framework describes a whole run in one YAML file with `spider`, `passiveScan` and `activeScan` jobs — a solid CI story. There are official Docker images and GitHub Actions, an add-on marketplace, and an official MCP Integration add-on announced 2026-04-02 ([announcement](https://www.zaproxy.org/blog/2026-04-02-zap-mcp-server/)). Checkmarx has employed the project leads since September 2024, and ZAP remains free with no paid tiers ([Checkmarx](https://checkmarx.com/product/zap/)).
 
 **Cost.** Free, Apache 2.0, checked 2026-10-10. It needs Java 17+; the macOS package bundles a JRE, and Windows and Linux installs need Java ([getting started](https://www.zaproxy.org/getting-started/)).
 
-<p class="edge-label">Where Interseptor has an edge:</p>
+<p class="edge-label">Where Interseptor comes out ahead:</p>
 
 - No JVM and a smaller footprint.
 - A findings and evidence workspace that ZAP's alert list and report do not have.
 - A built-in rather than add-on MCP server.
 
-<p class="gap-label">Where it has a real gap:</p>
+<p class="gap-label">Where it still trails:</p>
 
 - ZAP wins the automated scanning row outright, with sixteen years of hardening behind it.
 - Its add-on ecosystem and CI tooling are larger and better established.
 
 ## Caido
 
-Caido is the closest modern competitor and the one to take seriously. It is a Rust binary with no runtime, so Interseptor's "no JVM" point does not apply. It has HTTPQL filtering, workflows, remote hosting, a plugin store, and a strong following among bug bounty hunters. Its Automate feature is available on the free tier, and it publishes its own writeup on [agentic pentesting with MCP](https://www.caido.io/blog/2026-07-14-agentic-pentesting-with-mcp/).
+Caido is the closest modern competitor and one to take seriously. It is a Rust binary with no runtime, so Interseptor's "no JVM" point does not apply. It has HTTPQL filtering, workflows, remote hosting, a plugin store, and a strong following among bug bounty hunters. Its Automate feature is available on the free tier, and it publishes its own writeup on [agentic pentesting with MCP](https://www.caido.io/blog/2026-07-14-agentic-pentesting-with-mcp/).
 
-**Cost.** We are not printing a paid price for Caido, because the figure on its pricing page is rendered by JavaScript and we could not verify it. Check [caido.io/pricing](https://caido.io/pricing) yourself. What we did confirm there on 2026-10-10: the free tier has no expiry and is capped at 2 projects, 7 workflows, 3 plugins, 5 filter presets, 1 pipeline session and 1 seat, with unlimited installations. The same page says: "Caido is not open source."
+**Cost.** We are not printing a paid price for Caido: the figure on its pricing page is rendered by JavaScript and we could not verify it. Check [caido.io/pricing](https://caido.io/pricing) yourself. What we did confirm there on 2026-10-10: the free tier has no expiry and is capped at 2 projects, 7 workflows, 3 plugins, 5 filter presets, 1 pipeline session and 1 seat, with unlimited installations. The same page says: "Caido is not open source."
 
-<p class="edge-label">Where Interseptor has an edge:</p>
+<p class="edge-label">Where Interseptor comes out ahead:</p>
 
 - MIT source you can read and audit, against a closed product.
 - No project, plugin or workflow caps.
 - A first-party MCP server in the binary. Caido's MCP servers are community-built.
 - The findings, evidence and reporting layer.
 
-<p class="gap-label">Where it has a real gap:</p>
+<p class="gap-label">Where it still trails:</p>
 
 - Caido's interface polish, HTTPQL, plugin store and community recognition are ahead of Interseptor's.
 - It has roughly four more years in the field than Interseptor (since about 2022).
@@ -315,19 +315,19 @@ mitmproxy is MIT licensed, widely used, and the best choice when you want to scr
 
 **Cost.** Free, MIT.
 
-<p class="edge-label">Where Interseptor has an edge:</p>
+<p class="edge-label">Where Interseptor comes out ahead:</p>
 
 - A pentest workflow on top of the proxy: Intruder, authorization differentials, findings and reports.
 - No Python environment to manage.
 
-<p class="gap-label">Where it has a real gap:</p>
+<p class="gap-label">Where it still trails:</p>
 
 - HTTP/3. Interseptor uses HTTP/2 upstream and an HTTP/1.1 client leg on MITM connections; see [HTTP/2 and MITM](/http2/).
 - Python addons are easier for most people than Starlark checks, and there are more of them.
 
 ## Postman, Insomnia and Bruno
 
-These are not rivals. They are import sources. Keep authoring in Postman; import the collection here when you need to run it as several identities and keep the evidence. The importers are described in [collections](/collections/).
+These are not rivals; they are import sources. Keep authoring in Postman, then import the collection here when you need to run it as several identities and keep the evidence. The importers are described in [collections](/collections/).
 
 ## When you should not use Interseptor
 
@@ -344,23 +344,23 @@ These are not rivals. They are import sources. Keep authoring in Postman; import
 <div class="qa-list">
 <details>
   <summary>It is four months old. I am not putting an engagement on it.</summary>
-  <p>That is a fair position, and we cannot argue you out of it. What we can do is lower the cost of being wrong. The code is MIT, so you can read it. About 100k lines of source sit beside about 88k lines of tests. <code>go vet</code>, <code>go test</code> and <code>go test -race</code> gate every push. Projects export as portable bundles, so you can run it beside Burp on one engagement and walk away with your data. The <a href="/architecture/">architecture page</a> also lists the places where the shipped behaviour deliberately differs from the original design, including a feature left out because it could not be honest about what the server would do.</p>
+  <p>That is fair, and we will not try to argue you out of it. What we can do is lower the cost of being wrong. The code is MIT, so you can read it. About 100k lines of source sit beside about 88k lines of tests. <code>go vet</code>, <code>go test</code> and <code>go test -race</code> gate every push. Projects export as portable bundles, so you can run it beside Burp on one engagement and walk away with your data. The <a href="/architecture/">architecture page</a> also lists the places where the shipped behaviour deliberately differs from the original design, including a feature left out because it could not be honest about what the server would do.</p>
 </details>
 <details>
   <summary>No active scanner, so it cannot replace Burp Pro.</summary>
-  <p>Correct. It does not replace Burp Pro's scanner. What it replaces is paying $499 for manual tooling you already know how to use: Intruder without a throttle, saved projects, authorization differentials and reporting. If you need an automated active scan, run ZAP next to it.</p>
+  <p>Right, it does not replace Burp Pro's scanner. What it replaces is paying $499 for manual tooling you already know how to use: Intruder without a throttle, saved projects, authorization differentials and reporting. If you need an automated active scan, run ZAP next to it.</p>
 </details>
 <details>
   <summary>Burp and ZAP already have MCP. Why switch for that?</summary>
-  <p>You should not switch for that alone. Both have official MCP integrations, and Caido has a community one. There are three narrower differences. The server is in the binary, so there is no extension to install or keep in version step. The first-party tool set is broader: 137 tools from recon through report export. And findings an agent files are held to an evidence contract: a title-only finding is not accepted, only a real browser or device screenshot counts as visual proof, and the final export returns 409 until the gaps close. If you re-verify your agent's findings by hand today, that last point is the one that matters. See the <a href="/ai-agents/">agent guide</a>.</p>
+  <p>You should not switch for that alone. Both have official MCP integrations, and Caido has a community one. There are three narrower differences. The server is in the binary, so there is no extension to install or keep in version step. The first-party tool set is broader: 138 tools from recon through report export. And findings an agent files are held to an evidence contract: a title-only finding is not accepted, only a real browser or device screenshot counts as visual proof, and the final export returns 409 until the gaps close. If you re-verify your agent's findings by hand today, that last point is the difference that matters. See the <a href="/ai-agents/">agent guide</a>.</p>
 </details>
 <details>
   <summary>My muscle memory, extensions and team workflow are all Burp.</summary>
-  <p>Then keep Burp. Interseptor imports Burp saved-items XML into History, imports Postman, OpenAPI, curl, Insomnia, Bruno, HAR and SOAP collections, and exports HAR and project bundles, so it can sit beside Burp rather than replace it. The realistic first use is the agent-assisted lane and the report-writing lane, not removing your proxy.</p>
+  <p>Then keep Burp. Interseptor imports Burp saved-items XML into History, imports Postman, OpenAPI, curl, Insomnia, Bruno, HAR and SOAP collections, and exports HAR and project bundles; it can sit beside Burp rather than replace it. The realistic first use is the agent-assisted lane and the report-writing lane, not ripping out your proxy.</p>
 </details>
 <details>
   <summary>Unencrypted data at rest rules it out for client work.</summary>
-  <p>For some contracts it does. Captured traffic is stored unencrypted under <code>~/.interseptor/</code>. The usual mitigations apply: full-disk encryption, an encrypted volume for <code>--data-dir</code>, one project per engagement, and the retention policy described in <a href="/engagement-closeout/">engagement close-out</a>. If your contract requires application-layer encryption, that does not meet it.</p>
+  <p>For some contracts, yes. Captured traffic is stored unencrypted under <code>~/.interseptor/</code>. The usual mitigations apply: full-disk encryption, an encrypted volume for <code>--data-dir</code>, one project per engagement, and the retention policy described in <a href="/engagement-closeout/">engagement close-out</a>. If your contract requires application-layer encryption, that does not meet it.</p>
 </details>
 </div>
 

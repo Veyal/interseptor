@@ -141,16 +141,16 @@ func TestOptionsTimeout(t *testing.T) {
 
 func TestOptionsClientCacheReuse(t *testing.T) {
 	snd := newOptSender(t)
-	a, _ := snd.clientFor(&SendOptions{VerifyTLS: true})
-	b, _ := snd.clientFor(&SendOptions{VerifyTLS: true, Timeout: time.Second, FollowRedirects: true})
-	c, _ := snd.clientFor(&SendOptions{VerifyTLS: false})
+	a, _ := snd.clientFor(&SendOptions{VerifyTLS: true}, snd.curRoute())
+	b, _ := snd.clientFor(&SendOptions{VerifyTLS: true, Timeout: time.Second, FollowRedirects: true}, snd.curRoute())
+	c, _ := snd.clientFor(&SendOptions{VerifyTLS: false}, snd.curRoute())
 	if a != b {
 		t.Fatal("non-transport options must share a client")
 	}
 	if a == c {
 		t.Fatal("verify flag must split clients")
 	}
-	if _, err := snd.clientFor(&SendOptions{ProxyURL: "ftp://x"}); err == nil {
+	if _, err := snd.clientFor(&SendOptions{ProxyURL: "ftp://x"}, snd.curRoute()); err == nil {
 		t.Fatal("bad proxy scheme must error")
 	}
 }

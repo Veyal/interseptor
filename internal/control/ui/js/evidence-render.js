@@ -1,8 +1,8 @@
 // evidence-render.js — shared "evidence render" preview. Interseptor draws
 // deterministic, light-canvas PNGs from recorded data only (Intruder timeline,
 // distribution, race window and payload strip, plus the authz matrix, flow
-// diff, flow waterfall and finding chain). This module is the one UI for all of
-// them:
+// diff, flow compare, flow waterfall and finding chain). This module is the one
+// UI for all of them:
 //
 //   EvidenceRender.open(kind, params, {opener?})
 //
@@ -28,6 +28,8 @@
 
 import { flowPreviewPngURL } from './copy-image.js';
 import { focusOptions, focusFormValues, focusAttachBody, readFocusHeaders, focusResultText, decodedBodyText, selectionToFocus, attachErrorText, CONTEXT_DEFAULT } from './flow-focus-model.js';
+import { compareRequestURL, compareAttachFields, mountCompareOptions } from './flow-compare.js';
+export { comparePreview, COMPARE_LABEL_MAX } from './flow-compare.js';
 
 export const KINDS = {
   'intruder-timeline': { family: 'intruder', short: 'timeline', label: 'Timeline', hint: 'Waterfall lanes: did the target throttle or lock out, and when?' },
@@ -36,6 +38,7 @@ export const KINDS = {
   'intruder-strip': { family: 'intruder', short: 'strip', label: 'Strip', hint: 'One cell per payload in dispatch order; outliers labelled.' },
   'authz-matrix': { family: 'authz-matrix', short: 'matrix', label: 'Authz matrix', hint: 'Identities by endpoints with differences from the baseline.' },
   'flow-diff': { family: 'flow-diff', short: 'diff', label: 'Flow diff', hint: 'What changed between two flows.' },
+  'flow-compare': { family: 'flow-compare', short: 'compare', label: 'Compare', hint: 'Prove a changed request still gets the same response: requests and responses side by side, changes highlighted, verdict on top.' },
   'flow-waterfall': { family: 'flow-waterfall', short: 'waterfall', label: 'Flow waterfall', hint: 'Order and total duration of a flow sequence.' },
   'finding-chain': { family: 'finding-chain', short: 'chain', label: 'Finding chain', hint: 'How findings connect into an attack path.' },
   'flow-focus': { family: 'flow-focus', short: 'focus', label: 'Flow image', hint: 'Centers a long request or response on the text or lines you choose and highlights them. Leave Focus empty for the first 80 lines.' },
@@ -58,12 +61,13 @@ const safeId = (v) => String(v == null ? '' : v).replace(/[^A-Za-z0-9_-]+/g, '-'
 
 // Render options. Payloads and extracted values are masked unless the reader
 // explicitly unmasks them (they are often credentials); flow-diff body lines
-// are left out unless asked for (bodies can carry personal data).
-export const DEFAULT_OPTS = Object.freeze({ mask: true, includeBody: false });
+// are left out unless asked for (bodies can carry personal data); flow-compare
+// ignores volatile values (dates, request ids, CSRF) unless asked not to.
+export const DEFAULT_OPTS = Object.freeze({ mask: true, includeBody: false, ignoreVolatile: true, side: 'both' });
 
-// optionControls says which option checkboxes apply to a kind.
+// optionControls says which option controls apply to a kind.
 export function optionControls(kind) {
-  return { mask: kind === 'intruder-strip' || kind === 'intruder-race', body: kind === 'flow-diff', focus: kind === 'flow-focus' };
+  return { mask: kind === 'intruder-strip' || kind === 'intruder-race', body: kind === 'flow-diff', focus: kind === 'flow-focus', compare: kind === 'flow-compare' };
 }
 
 const withQuery = (url, extra) => url + (url.includes('?') ? '&' : '?') + extra;
@@ -85,6 +89,7 @@ export function renderRequest(kind, params = {}, opts = DEFAULT_OPTS) {
     if (!Number.isSafeInteger(id) || id <= 0) throw new Error('a flow id is required');
     return { url: flowPreviewPngURL(id, { side: params.side, theme: 'light', ...((opts && opts.focus) || {}) }) };
   }
+  if (m.family === 'flow-compare') return { url: compareRequestURL(params, opts) };
   if (!params.url) throw new Error('this render needs a url');
   let url = String(params.url);
   if (on.body && opts.includeBody) url = withQuery(url, 'includeBody=1');
@@ -140,12 +145,14 @@ export function attachRequest(findingId, kind, params = {}, caption = '', opts =
     return { path: '/api/findings/' + id + '/flow-preview', method: 'POST', body: focusAttachBody(params.flowId, { ...f, side: params.side }) };
   }
   const on = optionControls(kind);
+  const o = opts || DEFAULT_OPTS;
   const body = Object.assign({}, params.attach || {}, { kind });
   if (params.runId) body.runId = String(params.runId);
   body.caption = String(caption || '');
   body.role = 'result';
   if (on.mask && opts.mask === false) body.unmask = true;
   if (on.body && opts.includeBody) body.includeBody = true;
+  if (on.compare) Object.assign(body, compareAttachFields(params, o));
   return { path: '/api/findings/' + id + '/evidence-render', method: 'POST', body };
 }
 
@@ -261,14 +268,47 @@ function syncOptions(kind) {
   if (!box) return;
   $id('evRenderMaskRow').hidden = !on.mask;
   $id('evRenderBodyRow').hidden = !on.body;
+  if (on.compare) {
+    const controls = compareControls();
+    if (controls) controls.el.hidden = false;
+    syncCompareFields();
+  } else if (compareOptions) compareOptions.el.hidden = true;
   const focusBox = $id('evRenderFocus');
   if (focusBox) {
     focusBox.hidden = !on.focus;
     if (on.focus) syncFocusFields(session.params.seed || {});
   }
-  box.hidden = !(on.mask || on.body || on.focus);
+  box.hidden = !(on.mask || on.body || on.focus || on.compare);
   $id('evRenderMask').checked = session.opts.mask !== false;
   $id('evRenderBody').checked = !!session.opts.includeBody;
+}
+
+// compareControls mounts this kind's option row in the shared modal the first
+// time it is needed. The controller owns its own debounce and wiring; nothing
+// in the shell markup belongs to one render kind.
+let compareOptions = null;
+function compareControls() {
+  const box = $id('evRenderOptions');
+  if (!compareOptions && box) compareOptions = mountCompareOptions({ doc: document, host: box, onChange: applyCompareChange });
+  return compareOptions;
+}
+
+// applyCompareChange folds an option or label change into the open session and
+// re-renders; the controller never touches session state itself.
+function applyCompareChange(patch = {}) {
+  if (!session || session.kind !== 'flow-compare') return;
+  if (patch.params) session.params = { ...session.params, ...patch.params };
+  if (patch.opts) session.opts = { ...session.opts, ...patch.opts };
+  load(session.kind);
+}
+
+// syncCompareFields mirrors the session into the form once per open, so a
+// re-render cannot overwrite what the operator is typing.
+function syncCompareFields() {
+  if (!session || session.compareSynced || !compareControls()) return;
+  session.compareSynced = true;
+  compareOptions.sync(session.params, session.opts);
+  loadCore().then((core) => { if (core.refreshUiSelect) core.refreshUiSelect(compareOptions.refs.side); }).catch(() => {});
 }
 
 // syncFocusFields mirrors the last applied focus into the form fields.
@@ -314,6 +354,7 @@ function renderNote(kind, params) {
   const notes = [];
   if (kind === 'intruder-race') notes.push('Separate connections launched together, not single-packet synchronisation.');
   if (params && params.timingRecorded === false && (kind === 'intruder-timeline' || kind === 'intruder-race')) notes.push('Timing not recorded for this run; the render falls back to a completion-ordered strip.');
+  if (kind === 'flow-compare' && session && session.opts && session.opts.ignoreVolatile === false) notes.push('Volatile values are compared literally: a changed Date, request id or CSRF token turns the verdict into DIFFERENT RESPONSE even when nothing else moved.');
   $id('evRenderNote').textContent = notes.join(' ');
 }
 
@@ -522,7 +563,7 @@ export async function open(kind, params = {}, opts = {}) {
   wire(core);
   if (session) { if (session.ctrl) session.ctrl.abort(); revoke(); }
   const p = params || {};
-  session = { kind, params: p, opts: { ...DEFAULT_OPTS, ...(p.focus ? { focus: p.focus } : {}) }, ctrl: null, blobUrl: '', blob: null, alt: '', opener: opts.opener || document.activeElement };
+  session = { kind, params: p, opts: { ...DEFAULT_OPTS, ...(p.focus ? { focus: p.focus } : {}) }, ctrl: null, blobUrl: '', blob: null, alt: '', compareSynced: false, opener: opts.opener || document.activeElement };
   findingsLoaded = false;
   const initialFocus = kind === 'flow-focus' && !opts.pick ? '#evRenderFocusText' : '#evRenderClose';
   core.openModal(modal, { onEscape: close, onDismiss: close, initialFocus });
@@ -537,6 +578,7 @@ export function close() {
   if (session && session.ctrl) session.ctrl.abort();
   revoke();
   const opener = session && session.opener;
+  if (compareOptions) compareOptions.dispose();
   session = null;
   const img = $id('evRenderImg');
   if (img) { img.hidden = true; img.removeAttribute('src'); }

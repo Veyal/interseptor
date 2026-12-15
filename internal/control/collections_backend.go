@@ -30,6 +30,7 @@ func (h *Hub) ownListenerPorts() []int {
 	var ports []int
 	seen := map[int]bool{}
 	addrs := append([]string{h.GetSelfAddr()}, h.currentProxyAddrs()...)
+	addrs = append(addrs, h.protectedSelfAddrs()...)
 	for _, a := range addrs {
 		_, p, err := net.SplitHostPort(a)
 		if err != nil {

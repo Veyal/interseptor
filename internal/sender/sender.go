@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/Veyal/interseptor/internal/capture"
+	"github.com/Veyal/interseptor/internal/dnsroute"
 	"github.com/Veyal/interseptor/internal/httplines"
 	"github.com/Veyal/interseptor/internal/store"
 	"github.com/Veyal/interseptor/internal/strutil"
@@ -81,11 +82,11 @@ type Sender struct {
 	st  *store.Store
 	cap *capture.Capturer
 	cl  *http.Client
-	tr  *http.Transport
 
-	upstream           atomic.Pointer[url.URL]
-	upstreamProxyRoots atomic.Pointer[x509.CertPool]
-	sess               session
+	route   atomic.Pointer[route] // immutable upstream/roots/DNS snapshot (dns.go)
+	routeMu sync.Mutex
+	trc     transportCache // default transport bound to one route
+	sess    session
 
 	macroMu sync.RWMutex
 	macro   Macro
@@ -336,29 +337,39 @@ func (s *Sender) applySession(req *http.Request) {
 // talks to targets with self-signed or invalid certificates.
 func New(st *store.Store, cap *capture.Capturer) *Sender {
 	s := &Sender{st: st, cap: cap}
-	s.tr = &http.Transport{
-		Proxy:               s.proxyForRequest,
-		DialContext:         s.dialContext,
-		DialTLSContext:      s.dialTLSContext,
+	s.cl = &http.Client{
+		// No overall / response-header timeout — Repeater waits as long as
+		// the target takes (long polls, slow APIs). Dial still times out.
+		Transport:     routedTransport{s},
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+	return s
+}
+
+func (s *Sender) newDefaultTransport(rt *route) *http.Transport {
+	return &http.Transport{
+		Proxy: func(req *http.Request) (*url.URL, error) { return s.proxyForRoute(rt, req) },
+		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			return s.dialContextRoute(rt, ctx, network, addr)
+		},
+		DialTLSContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			return s.dialTLSRoute(rt, ctx, network, addr)
+		},
 		DisableCompression:  true,                                  // preserve wire evidence; display/grep decode explicitly
 		TLSClientConfig:     &tls.Config{InsecureSkipVerify: true}, //nolint:gosec // origin testing, by design
 		MaxIdleConns:        256,
 		MaxIdleConnsPerHost: 64,
 		IdleConnTimeout:     90 * time.Second,
 	}
-	s.cl = &http.Client{
-		// No overall / response-header timeout — Repeater waits as long as
-		// the target takes (long polls, slow APIs). Dial still times out.
-		Transport:     s.tr,
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}
-	return s
 }
 
-func (s *Sender) proxyForRequest(req *http.Request) (*url.URL, error) {
-	up := s.upstream.Load()
-	if up == nil || senderSOCKSUpstream(up) {
-		return nil, nil
+func (s *Sender) proxyForRoute(rt *route, req *http.Request) (*url.URL, error) {
+	up := rt.up
+	if up == nil || senderSOCKSUpstream(up) || rt.pinned() {
+		return nil, nil // pinned DNS: the dial tunnels to the resolved IP
+	}
+	if err := checkDelegatedAuthority(rt, up, req); err != nil {
+		return nil, err
 	}
 	// The upstream proxy resolves and connects on our behalf, so the dial-time
 	// own-listener guard never sees this destination: vet it before proxying.
@@ -366,60 +377,97 @@ func (s *Sender) proxyForRequest(req *http.Request) (*url.URL, error) {
 	if port == 0 {
 		port = defaultPort(req.URL.Scheme)
 	}
-	if err := checkProxiedOwnPort(req.Context(), s.ownPortList(), nil, req.URL.Hostname(), port); err != nil {
+	if err := checkProxiedOwnPortMode(req.Context(), s.ownPortList(), nil, req.URL.Hostname(), port, rt.delegated()); err != nil {
 		return nil, err
 	}
 	return up, nil
+}
+
+// parseUpstreamRaw validates an upstream proxy URL without side effects. Errors
+// never echo the input: it may carry credentials.
+func parseUpstreamRaw(raw string) (*url.URL, error) {
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" {
+		return nil, fmt.Errorf("invalid upstream proxy URL")
+	}
+	u.Scheme = strings.ToLower(u.Scheme)
+	if !senderSupportedUpstreamScheme(u.Scheme) {
+		return nil, fmt.Errorf("unsupported upstream proxy scheme %q", u.Scheme)
+	}
+	return u, nil
+}
+
+// parseUpstreamCA builds the root pool for an HTTPS upstream proxy; empty PEM
+// means the system roots (nil pool).
+func parseUpstreamCA(pemBytes []byte) (*x509.CertPool, error) {
+	if len(bytes.TrimSpace(pemBytes)) == 0 {
+		return nil, nil
+	}
+	roots, err := x509.SystemCertPool()
+	if err != nil {
+		return nil, fmt.Errorf("load system certificate roots: %w", err)
+	}
+	if roots == nil {
+		roots = x509.NewCertPool()
+	}
+	if !roots.AppendCertsFromPEM(pemBytes) {
+		return nil, fmt.Errorf("invalid upstream proxy CA PEM")
+	}
+	return roots, nil
+}
+
+// PrepareRoute validates the upstream proxy URL (empty clears it), its CA PEM
+// and an already-validated DNS config without touching the Sender. The returned
+// closure publishes all three as one route generation and drops the pooled
+// transports; nothing changes until it is called.
+func (s *Sender) PrepareRoute(raw string, ca []byte, cfg dnsroute.Config) (func(), error) {
+	var up *url.URL
+	if strings.TrimSpace(raw) != "" {
+		var err error
+		if up, err = parseUpstreamRaw(raw); err != nil {
+			return nil, err
+		}
+	}
+	roots, err := parseUpstreamCA(ca)
+	if err != nil {
+		return nil, err
+	}
+	return func() {
+		s.updateRoute(func(r *route) { r.up, r.roots, r.dns = up, roots, cfg })
+	}, nil
 }
 
 // SetUpstreamProxy applies the same second-hop route used by captured proxy
 // traffic to Repeater, Intruder, and other Sender consumers.
 func (s *Sender) SetUpstreamProxy(raw string) error {
 	if strings.TrimSpace(raw) == "" {
-		s.upstream.Store(nil)
-		s.tr.CloseIdleConnections()
-		s.closeOptionClients()
+		s.updateRoute(func(r *route) { r.up = nil })
 		return nil
 	}
-	u, err := url.Parse(raw)
-	if err != nil || u.Host == "" {
-		return fmt.Errorf("invalid upstream proxy URL %q", raw)
+	u, err := parseUpstreamRaw(raw)
+	if err != nil {
+		return err
 	}
-	u.Scheme = strings.ToLower(u.Scheme)
-	if !senderSupportedUpstreamScheme(u.Scheme) {
-		return fmt.Errorf("unsupported upstream proxy scheme %q", u.Scheme)
-	}
-	s.upstream.Store(u)
-	s.tr.CloseIdleConnections()
-	s.closeOptionClients()
+	s.updateRoute(func(r *route) { r.up = u })
 	return nil
 }
 
 // SetUpstreamProxyCA configures trust for HTTPS upstream proxies only. Origin
 // TLS remains permissive for security testing, matching Sender's prior policy.
 func (s *Sender) SetUpstreamProxyCA(pemBytes []byte) error {
-	var roots *x509.CertPool
-	if len(bytes.TrimSpace(pemBytes)) != 0 {
-		var err error
-		roots, err = x509.SystemCertPool()
-		if err != nil {
-			return fmt.Errorf("load system certificate roots: %w", err)
-		}
-		if roots == nil {
-			roots = x509.NewCertPool()
-		}
-		if !roots.AppendCertsFromPEM(pemBytes) {
-			return fmt.Errorf("invalid upstream proxy CA PEM")
-		}
+	roots, err := parseUpstreamCA(pemBytes)
+	if err != nil {
+		return err
 	}
-	s.upstreamProxyRoots.Store(roots)
-	s.tr.CloseIdleConnections()
-	s.closeOptionClients()
+	s.updateRoute(func(r *route) { r.roots = roots })
 	return nil
 }
 
-func (s *Sender) dialContext(ctx context.Context, network, addr string) (net.Conn, error) {
-	return s.dialVia(s.upstream.Load(), ctx, network, addr)
+func (s *Sender) dialContextRoute(rt *route, ctx context.Context, network, addr string) (net.Conn, error) {
+	if rt.routed() {
+		return s.dialRouted(ctx, rt, nil, nil, network, addr)
+	}
+	return s.dialViaRoute(rt, ctx, network, addr)
 }
 
 // RawWireUpstreamRefusal reports the configured chained proxy when it cannot
@@ -428,9 +476,10 @@ func (s *Sender) dialContext(ctx context.Context, network, addr string) (net.Con
 // forward it, which would defeat the verbatim path. Callers answer 4xx with the
 // returned proxy instead of sending something the operator did not type.
 func (s *Sender) RawWireUpstreamRefusal() string {
-	up := s.upstream.Load()
-	if up == nil || senderSOCKSUpstream(up) {
-		return ""
+	rt := s.curRoute()
+	up := rt.up
+	if up == nil || senderSOCKSUpstream(up) || rt.pinned() {
+		return "" // pinned DNS tunnels the bytes through CONNECT untouched
 	}
 	return up.String()
 }
@@ -510,6 +559,12 @@ func (s *Sender) refuseOwnListener(_, address string, _ syscall.RawConn) error {
 
 // dialVia dials addr directly, or through up when up is a SOCKS proxy.
 func (s *Sender) dialVia(up *url.URL, ctx context.Context, network, addr string) (net.Conn, error) {
+	return s.dialViaRoute(&route{up: up}, ctx, network, addr)
+}
+
+// dialViaRoute is dialVia under the DNS mode of rt (rt.up is the proxy).
+func (s *Sender) dialViaRoute(rt *route, ctx context.Context, network, addr string) (net.Conn, error) {
+	up := rt.up
 	if up == nil || !senderSOCKSUpstream(up) {
 		d := senderNetDialer()
 		d.Control = s.refuseOwnListener
@@ -518,10 +573,11 @@ func (s *Sender) dialVia(up *url.URL, ctx context.Context, network, addr string)
 	// The Control hook above only sees the address this process connects to,
 	// which here is the SOCKS proxy: vet the destination itself, as the
 	// HTTP-proxy hop does in proxyForRequest.
-	if err := s.checkSOCKSOwnPort(ctx, addr); err != nil {
+	delegate := rt.delegated()
+	if err := s.checkSOCKSOwnPort(ctx, addr, delegate); err != nil {
 		return nil, err
 	}
-	if up.Scheme == "socks5" {
+	if up.Scheme == "socks5" && !delegate {
 		host, port, err := net.SplitHostPort(addr)
 		if err != nil {
 			return nil, err
@@ -553,7 +609,7 @@ func (s *Sender) dialVia(up *url.URL, ctx context.Context, network, addr string)
 
 // checkSOCKSOwnPort refuses a SOCKS-proxied destination that lands on one of
 // the tool's own listener ports on a loopback, unspecified or local address.
-func (s *Sender) checkSOCKSOwnPort(ctx context.Context, addr string) error {
+func (s *Sender) checkSOCKSOwnPort(ctx context.Context, addr string, delegate bool) error {
 	host, portStr, err := net.SplitHostPort(addr)
 	if err != nil {
 		return nil // the dial reports the malformed address
@@ -562,17 +618,17 @@ func (s *Sender) checkSOCKSOwnPort(ctx context.Context, addr string) error {
 	if err != nil {
 		return nil
 	}
-	return checkProxiedOwnPort(ctx, s.ownPortList(), nil, host, port)
+	return checkProxiedOwnPortMode(ctx, s.ownPortList(), nil, host, port, delegate)
 }
 
-func (s *Sender) dialTLSContext(ctx context.Context, network, addr string) (net.Conn, error) {
-	raw, err := s.dialContext(ctx, network, addr)
+func (s *Sender) dialTLSRoute(rt *route, ctx context.Context, network, addr string) (net.Conn, error) {
+	raw, err := s.dialContextRoute(rt, ctx, network, addr)
 	if err != nil {
 		return nil, err
 	}
 	cfg := &tls.Config{InsecureSkipVerify: true} //nolint:gosec // target origins are intentionally permissive
-	if up := s.upstream.Load(); up != nil && up.Scheme == "https" && addr == senderUpstreamAddress(up) {
-		cfg = &tls.Config{ServerName: up.Hostname(), RootCAs: s.upstreamProxyRoots.Load()}
+	if up := rt.up; up != nil && up.Scheme == "https" && !rt.pinned() && addr == senderUpstreamAddress(up) {
+		cfg = &tls.Config{ServerName: up.Hostname(), RootCAs: rt.roots}
 	} else if host, _, splitErr := net.SplitHostPort(addr); splitErr == nil {
 		cfg.ServerName = host
 	}

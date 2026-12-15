@@ -2,7 +2,7 @@
 layout: landing
 permalink: /
 title: Interseptor — an intercepting proxy that makes you prove it
-description: An HTTP/HTTPS intercepting proxy and pentest workbench in one static Go binary. Intercept, replay and fuzz, then export a report that will not go final until the evidence is real. MIT licensed, with a 137-tool MCP server for agent-assisted testing.
+description: Pause, edit and replay HTTP and API requests, then keep the exchange as proof you can put in a report. A proxy and pentest workspace in one static Go binary, with a 138-tool MCP server for agent-assisted testing. MIT licensed.
 image: /website/assets/img/social-card.png
 image_alt: "Interseptor: the interception workspace for web and API pentests, beside a screenshot of captured requests and a decoded response."
 css: [css/landing.css]
@@ -14,39 +14,102 @@ sections:
     id: workflow
   - title: What it does
     id: capabilities
-  - title: Copy Abilities
+  - title: Copy abilities
     id: abilities
   - title: For agents
     id: agents
-  - title: Honestly
+  - title: Compare
     id: honestly
-  - title: Questions
+  - title: FAQ
     id: questions
 ---
+<nav class="hopper" id="place-hopper" aria-label="Places on this page">
+  <button class="hopper-arrow" type="button" data-hopper-prev aria-label="Previous place" hidden>{{icon "arrow-left"}}</button>
+  <ol class="hopper-list" data-hopper-list>
+    <li><a class="hopper-chip" href="#hero" data-hopper-chip="overview" aria-keyshortcuts="1"><span class="hopper-star" aria-hidden="true">{{icon "star"}}</span><span class="hopper-label">Overview</span><span class="hopper-n" aria-hidden="true">1</span></a></li>
+    <li><a class="hopper-chip" href="#demo" data-hopper-chip="demo" aria-keyshortcuts="2"><span class="hopper-star" aria-hidden="true">{{icon "star"}}</span><span class="hopper-label">Demo</span><span class="hopper-n" aria-hidden="true">2</span></a></li>
+    <li><a class="hopper-chip" href="#try" data-hopper-chip="install" aria-keyshortcuts="3"><span class="hopper-star" aria-hidden="true">{{icon "star"}}</span><span class="hopper-label">Install</span><span class="hopper-n" aria-hidden="true">3</span></a></li>
+    <li><a class="hopper-chip" href="#capabilities" data-hopper-chip="capabilities" aria-keyshortcuts="4"><span class="hopper-star" aria-hidden="true">{{icon "star"}}</span><span class="hopper-label">Capabilities</span><span class="hopper-n" aria-hidden="true">4</span></a></li>
+    <li><a class="hopper-chip" href="#honestly" data-hopper-chip="compare" aria-keyshortcuts="5"><span class="hopper-star" aria-hidden="true">{{icon "star"}}</span><span class="hopper-label">Compare &amp; FAQ</span><span class="hopper-n" aria-hidden="true">5</span></a></li>
+    <li><a class="hopper-chip" href="#install" data-hopper-chip="finale" aria-keyshortcuts="6"><span class="hopper-star" aria-hidden="true">{{icon "star"}}</span><span class="hopper-label">Finale</span><span class="hopper-n" aria-hidden="true">6</span></a></li>
+  </ol>
+  <button class="hopper-arrow" type="button" data-hopper-next aria-label="Next place" hidden>{{icon "arrow-right"}}</button>
+  <span class="hopper-hint" aria-hidden="true">1–6 · Esc</span>
+  <p class="sr-only">Press 1 to 6, or the left and right arrow keys, to hop between places. Press Escape to return to Overview.</p>
+</nav>
+<div class="lp-place lp-place-overview" data-place="overview" data-cam="overview" style="--cam-x:0px;--cam-y:0px;--cam-z:0px;--cam-ry:0deg">
 <section class="lp-hero" id="hero" aria-labelledby="hero-title">
-  <div class="lp-scenery" aria-hidden="true"><i class="cloud c1"></i><i class="cloud c2"></i><i class="hill h1"></i><i class="hill h2"></i></div>
-  <div class="stars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-  <div class="wrap lp-hero-grid">
-    <div class="lp-hero-copy">
-      <p class="mono-label">One static binary · v{{.Site.Release.Version}} · MIT</p>
-      <h1 class="lp-hero-title" id="hero-title">Finding the bug is the easy half.</h1>
-      <p class="lede lp-hero-lede">Interseptor intercepts, replays and fuzzes the way you would expect. Then it refuses to call a report final until the evidence is attached. One Go binary, no JVM, no licence tier.</p>
-      <div class="lp-actions">
-        <a class="btn-primary btn-lg" href="{{url "/getting-started/"}}">Get started</a>
-        <a class="btn-ghost btn-lg" href="{{url "/compare/"}}">Compare with Burp and ZAP</a>
-      </div>
-      <div class="window lp-cmd">
+  <div class="stars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="lp-hero-sky wrap">
+    <h1 class="lp-hero-title" id="hero-title"><span class="lp-hero-line">Catch the request.</span> <span class="lp-hero-line lp-hero-berry">Keep the proof.</span></h1>
+    <p class="lede lp-hero-lede">Pause, edit and replay HTTP and API requests, then keep each exchange as proof you can put in a report.</p>
+    <div class="lp-actions lp-hero-actions">
+      <a class="lp-hero-btn lp-hero-btn-go" href="{{url "/getting-started/"}}">Get started</a>
+      <a class="lp-hero-btn lp-hero-btn-alt" href="#demo">Watch the demo</a>
+    </div>
+  </div>
+  <div class="isle-map">
+    <img class="isle-img isle-img-day" src="{{asset "img/isles/day.webp"}}" width="2172" height="724" alt="" decoding="async" fetchpriority="high">
+    <img class="isle-img isle-img-night" src="{{asset "img/isles/night.webp"}}" width="2172" height="724" alt="" decoding="async" loading="lazy">
+    <nav class="isle-signs" aria-label="Start here">
+      <ol>
+        <li class="isle-sign isle-sign-1"><a href="{{url "/getting-started/"}}"><span class="isle-sign-n" aria-hidden="true">1</span><span class="isle-sign-board"><b>Setup</b><small>Install, run, trust the CA</small></span></a></li>
+        <li class="isle-sign isle-sign-2"><a href="{{url "/proxy-and-tls/"}}"><span class="isle-sign-n" aria-hidden="true">2</span><span class="isle-sign-board"><b>Proxy &amp; TLS</b><small>The :8080 listener and HTTPS</small></span></a></li>
+        <li class="isle-sign isle-sign-3"><a href="{{url "/api-and-mcp/"}}"><span class="isle-sign-n" aria-hidden="true">3</span><span class="isle-sign-board"><b>API &amp; MCP</b><small>REST and MCP for agents</small></span></a></li>
+      </ol>
+    </nav>
+  </div>
+</section>
+</div>
+
+<div class="lp-place lp-place-demo" data-place="demo" data-cam="demo" style="--cam-x:6vw;--cam-y:0px;--cam-z:-40px;--cam-ry:-4deg">
+<section class="lp-section lp-demo" id="demo" aria-labelledby="demo-title">
+  <div class="wrap lp-demo-wrap">
+    <div class="lp-head">
+      <h2 id="demo-title">Watch it work.</h2>
+      <p class="lede">A silent 35-second recording of the real app against a demo shop on example.com. One request gets held, its order id changes from 1042 to 1043, and the reply brings back someone else's order. Every click is real; the pointer is drawn on top so you can follow along.</p>
+    </div>
+    <div class="demo-frame">
+      <span class="ribbon">Real recording</span>
+      <div class="window demo-window">
         <div class="window-bar">
           <span class="window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-          <span class="window-title">install</span>
-          <button class="copy-button chip" type="button" data-copy="#hero-install" aria-label="Copy the install command">Copy</button>
+          <span class="window-title">interseptor · example-shop</span>
         </div>
-        <div class="lp-cmd-body"><code id="hero-install"><span class="lp-prompt" data-copy-skip aria-hidden="true">$ </span>git clone https://github.com/<wbr>Veyal/<wbr>interseptor.git &amp;&amp; cd interseptor &amp;&amp; make build</code></div>
+        <div class="window-body demo-body">
+          <video class="demo-video" data-demo-video controls muted playsinline loop preload="none" width="1440" height="900" poster="{{asset "media/demo-light-poster.webp"}}" aria-label="Screen recording of Interseptor: a captured HTTP history, a request held in Intercept and edited from order 1042 to 1043, the forwarded response returning another customer's order, and that flow attached as evidence to a High-severity IDOR finding." data-poster-light="{{asset "media/demo-light-poster.webp"}}" data-poster-dark="{{asset "media/demo-dark-poster.webp"}}" data-webm-light="{{asset "media/demo-light.webm"}}" data-mp4-light="{{asset "media/demo-light.mp4"}}" data-webm-dark="{{asset "media/demo-dark.webm"}}" data-mp4-dark="{{asset "media/demo-dark.mp4"}}">
+            <source src="{{asset "media/demo-light.webm"}}" type="video/webm">
+            <source src="{{asset "media/demo-light.mp4"}}" type="video/mp4">
+          </video>
+        </div>
+        <div class="demo-controls" data-demo-controls hidden>
+          <button class="btn-ghost btn-sm demo-toggle" type="button" data-demo-toggle data-state="paused">{{icon "play" "demo-icon-play"}}{{icon "pause" "demo-icon-pause"}}<span data-demo-toggle-label>Play</span></button>
+          <span class="demo-progress" aria-hidden="true"><span data-demo-progress></span></span>
+          <span class="demo-clock" data-demo-clock>0:00 / 0:35</span>
+        </div>
       </div>
-      <p class="lp-hero-meta">Needs Go 1.26 or later to build from source. Or grab a <a href="https://github.com/Veyal/interseptor/releases/latest">prebuilt binary</a> for macOS, Linux or Windows (no Go needed).</p>
     </div>
+    <h3 class="demo-chapters-title" id="demo-chapters-title">Chapters</h3>
+    <ol class="demo-chapters" data-demo-chapters aria-labelledby="demo-chapters-title">
+      <li data-start="0"><span class="demo-time">0:00</span><span class="demo-text">History holds 28 flows captured from a demo shop on example.com.</span></li>
+      <li data-start="3"><span class="demo-time">0:03</span><span class="demo-text">GET /api/v1/orders/1042 opens: the customer's own order, sent with her bearer token.</span></li>
+      <li data-start="7"><span class="demo-time">0:07</span><span class="demo-text">Intercept goes on, and the next request is held before it leaves.</span></li>
+      <li data-start="11"><span class="demo-time">0:11</span><span class="demo-text">The raw path is edited from 1042 to 1043.</span></li>
+      <li data-start="17"><span class="demo-time">0:17</span><span class="demo-text">Forward sends the edited request on.</span></li>
+      <li data-start="19"><span class="demo-time">0:19</span><span class="demo-text">A new History row: 200 OK with another customer's order, cust_8812.</span></li>
+      <li data-start="24"><span class="demo-time">0:24</span><span class="demo-text">Attach as evidence puts that flow on the IDOR finding.</span></li>
+      <li data-start="29"><span class="demo-time">0:29</span><span class="demo-text">The finding: setup, control and action steps, each with the flow that proves it.</span></li>
+    </ol>
+  </div>
+</section>
 
-    <div class="lp-hero-toy">
+<section class="lp-section lp-tray-section" id="tray" aria-labelledby="tray-title">
+  <div class="wrap lp-tray-wrap">
+    <div class="lp-head lp-head-center">
+      <h2 id="tray-title">Now hold one yourself.</h2>
+      <p class="lede">Flip Intercept on, change an order id, forward it. This toy runs the same hold-edit-forward loop as the recording above, and nothing leaves your browser.</p>
+    </div>
+    <div class="lp-try-toy">
       <div class="tray-frame">
         <span class="ribbon">Try it</span>
         <div class="window tray" data-tray data-phase="idle" data-intercept="off" data-result="none" data-finding="off">
@@ -60,7 +123,7 @@ sections:
                 <span class="tray-switch-track" aria-hidden="true"><span class="tray-switch-knob"></span></span>
                 <span class="tray-switch-text">Intercept <span class="tray-switch-state" aria-hidden="true" data-tray-switch-state>off</span></span>
               </button>
-              <p class="tray-note">A toy version of the real flow <a href="#demo">recorded below</a>. Nothing leaves your browser.</p>
+              <p class="tray-note">A toy version of the real flow <a href="#demo">recorded above</a>. Nothing leaves your browser.</p>
             </div>
 
             <div class="tray-wire" aria-hidden="true" data-tray-wire>
@@ -121,7 +184,7 @@ sections:
               </div>
             </div>
 
-            <p class="tray-nojs">This toy needs JavaScript. The <a href="#demo">recording below</a> shows the real flow, from this held request to the finding.</p>
+            <p class="tray-nojs">This toy needs JavaScript. The <a href="#demo">recording above</a> shows the real flow, from this held request to the finding.</p>
             <p class="sr-only" role="status" aria-live="polite" aria-atomic="true" data-tray-live></p>
           </div>
         </div>
@@ -130,52 +193,11 @@ sections:
   </div>
 </section>
 
-<section class="lp-section lp-demo lp-night on-night" id="demo" aria-labelledby="demo-title">
-  <div class="stars stars-twinkle" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-  <div class="wrap">
-    <div class="lp-head">
-      <h2 id="demo-title">Now the real thing.</h2>
-      <p class="lede">The same catch in the real app: a silent 35-second recording of Interseptor against a demo shop on example.com. Every click is real; the pointer is drawn on top so you can follow it.</p>
-    </div>
-    <div class="demo-frame">
-      <span class="ribbon">Real recording</span>
-      <div class="window demo-window">
-        <div class="window-bar">
-          <span class="window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-          <span class="window-title">interseptor · example-shop</span>
-        </div>
-        <div class="window-body demo-body">
-          <video class="demo-video" data-demo-video controls muted playsinline loop preload="none" width="1440" height="900" poster="{{asset "media/demo-light-poster.webp"}}" aria-label="Screen recording of Interseptor: a captured HTTP history, a request held in Intercept and edited from order 1042 to 1043, the forwarded response returning another customer's order, and that flow attached as evidence to a High-severity IDOR finding." data-poster-light="{{asset "media/demo-light-poster.webp"}}" data-poster-dark="{{asset "media/demo-dark-poster.webp"}}" data-webm-light="{{asset "media/demo-light.webm"}}" data-mp4-light="{{asset "media/demo-light.mp4"}}" data-webm-dark="{{asset "media/demo-dark.webm"}}" data-mp4-dark="{{asset "media/demo-dark.mp4"}}">
-            <source src="{{asset "media/demo-light.webm"}}" type="video/webm">
-            <source src="{{asset "media/demo-light.mp4"}}" type="video/mp4">
-          </video>
-        </div>
-        <div class="demo-controls" data-demo-controls hidden>
-          <button class="btn-ghost btn-sm demo-toggle" type="button" data-demo-toggle data-state="paused">{{icon "play" "demo-icon-play"}}{{icon "pause" "demo-icon-pause"}}<span data-demo-toggle-label>Play</span></button>
-          <span class="demo-progress" aria-hidden="true"><span data-demo-progress></span></span>
-          <span class="demo-clock" data-demo-clock>0:00 / 0:35</span>
-        </div>
-      </div>
-    </div>
-    <h3 class="demo-chapters-title" id="demo-chapters-title">Chapters</h3>
-    <ol class="demo-chapters" data-demo-chapters aria-labelledby="demo-chapters-title">
-      <li data-start="0"><span class="demo-time">0:00</span><span class="demo-text">History holds 28 flows captured from a demo shop on example.com.</span></li>
-      <li data-start="3"><span class="demo-time">0:03</span><span class="demo-text">GET /api/v1/orders/1042 opens: the customer's own order, sent with her bearer token.</span></li>
-      <li data-start="7"><span class="demo-time">0:07</span><span class="demo-text">Intercept goes on, and the next request is held before it leaves.</span></li>
-      <li data-start="11"><span class="demo-time">0:11</span><span class="demo-text">The raw path is edited from 1042 to 1043.</span></li>
-      <li data-start="17"><span class="demo-time">0:17</span><span class="demo-text">Forward sends the edited request on.</span></li>
-      <li data-start="19"><span class="demo-time">0:19</span><span class="demo-text">A new History row: 200 OK with another customer's order, cust_8812.</span></li>
-      <li data-start="24"><span class="demo-time">0:24</span><span class="demo-text">Attach as evidence puts that flow on the IDOR finding.</span></li>
-      <li data-start="29"><span class="demo-time">0:29</span><span class="demo-text">The finding: setup, control and action steps, each with the flow that proves it.</span></li>
-    </ol>
-  </div>
-</section>
-
 <section class="lp-section lp-band" id="workflow" aria-labelledby="workflow-title">
-  <div class="wrap">
+  <div class="wrap lp-workflow-wrap">
     <div class="lp-head">
-      <h2 id="workflow-title">One process, from first request to final report.</h2>
-      <p class="lede">Nothing to install alongside it. No JVM, no Python, no Node at runtime, and nothing phoning home except a release check you can switch off.</p>
+      <h2 id="workflow-title">From first capture to final report.</h2>
+      <p class="lede">Nothing to install alongside it. No JVM, no Python, no Node at runtime — and nothing phones home except a release check you can switch off.</p>
     </div>
     <div class="stages" data-stages>
       <ol class="stage-path" data-stage-list aria-label="Workflow stages">
@@ -197,7 +219,7 @@ sections:
           <div class="stage-copy">
             <p class="stage-step">Stage 1 of 5</p>
             <h3 id="stage-capture-title">Capture</h3>
-            <p>Point a browser, a phone or a CLI at the proxy and every exchange lands in History. Metadata goes to SQLite and bodies stream to disk, so you can search headers, tags and bodies, or save a Starlark predicate for the next engagement.</p>
+            <p>Point a browser, phone or CLI at the proxy and every exchange lands in History. Headers and metadata go to SQLite, bodies stream to disk, so you can search all of it or save a Starlark predicate for the next engagement.</p>
             <a class="stage-link" href="{{url "/proxy-and-tls/"}}">Proxy and TLS guide</a>
           </div>
         </section>
@@ -212,7 +234,7 @@ sections:
           <div class="stage-copy">
             <p class="stage-step">Stage 2 of 5</p>
             <h3 id="stage-replay-title">Replay</h3>
-            <p>Send any captured request to Repeater, change it and send it again. Every tab keeps its own send history, and a response opens as raw, pretty, decoded or a sandboxed HTML render.</p>
+            <p>Send any captured request to Repeater, change it and send it again. Each tab keeps its own send history, and a response opens raw, pretty, decoded or as a sandboxed HTML render.</p>
             <a class="stage-link" href="{{url "/workspace/#repeater-response-views"}}">Repeater in the workspace guide</a>
           </div>
         </section>
@@ -227,7 +249,7 @@ sections:
           <div class="stage-copy">
             <p class="stage-step">Stage 3 of 5</p>
             <h3 id="stage-fuzz-title">Fuzz</h3>
-            <p>Mark positions, load payloads and run Sniper, Pitchfork or Race with your own threads and delays. There is no throttle, because there is no tier to upsell. Anomalies are flagged, and a recorded run renders as a report-ready PNG.</p>
+            <p>Mark positions, load payloads and run Sniper, Pitchfork or Race with your own thread count and delay. Nothing is throttled — there is no paid tier to unlock. Odd responses are flagged, and a recorded run renders as a report-ready PNG.</p>
             <a class="stage-link" href="{{url "/workspace/#other-workspace-tools"}}">Intruder in the workspace guide</a>
           </div>
         </section>
@@ -242,7 +264,7 @@ sections:
           <div class="stage-copy">
             <p class="stage-step">Stage 4 of 5</p>
             <h3 id="stage-prove-title">Prove</h3>
-            <p>Attach the captured flow to a finding, and each reproduction step carries the exchange that proves it. Only a real browser or device screenshot counts as visual proof: generated previews carry a marker, and the store refuses them as screenshots.</p>
+            <p>Attach the captured flow to a finding and every reproduction step carries the exchange that proves it. Only a real browser or device screenshot counts as visual proof; generated previews are marked, and the store refuses them as screenshots.</p>
             <a class="stage-link" href="{{url "/findings-and-reporting/#evidence-rules"}}">Evidence rules</a>
           </div>
         </section>
@@ -257,7 +279,7 @@ sections:
           <div class="stage-copy">
             <p class="stage-step">Stage 5 of 5</p>
             <h3 id="stage-report-title">Report</h3>
-            <p>Preflight names every blocker before you export. Ask for a final report with a gap still open and you get a 409 listing the failing checks, not a polished document with a hole in it. Out come Markdown, self-contained HTML or JSON.</p>
+            <p>Preflight lists every blocker before you export. Ask for a final report with a gap still open and you get a 409 naming the failed checks, not a tidy document with a hole in it. Export as Markdown, self-contained HTML or JSON.</p>
             <a class="stage-link" href="{{url "/findings-and-reporting/#export-and-close-out"}}">Export and close-out</a>
           </div>
         </section>
@@ -265,36 +287,66 @@ sections:
     </div>
   </div>
 </section>
+</div>
 
+<div class="lp-place lp-place-install" data-place="install" data-cam="install" style="--cam-x:-5vw;--cam-y:1vh;--cam-z:-30px;--cam-ry:3deg">
+<section class="lp-section lp-try" id="try" aria-labelledby="try-title">
+  <div class="wrap lp-try-wrap">
+    <div class="lp-try-grid">
+      <div class="lp-try-copy">
+        <h2 id="try-title">Build it in one command.</h2>
+        <p class="lede">Clone it, build it, run it. Or skip Go and grab a prebuilt binary for macOS, Linux or Windows.</p>
+      <div class="window lp-cmd">
+        <div class="window-bar">
+          <span class="window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="window-title">install</span>
+          <button class="copy-button chip" type="button" data-copy="#hero-install" aria-label="Copy the install command">Copy</button>
+        </div>
+        <div class="lp-cmd-body"><code id="hero-install"><span class="lp-prompt" data-copy-skip aria-hidden="true">$ </span>git clone https://github.com/<wbr>Veyal/<wbr>interseptor.git &amp;&amp; cd interseptor &amp;&amp; make build</code></div>
+      </div>
+        <p class="lp-hero-meta">Needs Go 1.26 or later to build from source. Or grab a <a href="https://github.com/Veyal/interseptor/releases/latest">prebuilt binary</a> for macOS, Linux or Windows (no Go needed).</p>
+        <div class="lp-actions">
+          <a class="btn-primary" href="{{url "/getting-started/"}}">{{icon "book-open"}}Setup guide</a>
+        </div>
+      </div>
+      <div class="lp-try-art" aria-hidden="true">
+        <img src="{{asset "img/isles/capsule.svg"}}" width="160" height="300" alt="" loading="lazy" decoding="async">
+      </div>
+    </div>
+  </div>
+</section>
+</div>
+
+<div class="lp-place lp-place-capabilities" data-place="capabilities" data-cam="capabilities" style="--cam-x:5vw;--cam-y:2vh;--cam-z:-60px;--cam-ry:-3deg">
 <section class="lp-section" id="capabilities" aria-labelledby="capabilities-title">
-  <div class="wrap">
+  <div class="wrap lp-capabilities-wrap">
     <div class="lp-head">
-      <h2 id="capabilities-title">Collected abilities</h2>
-      <p class="lede">What the one binary does today. Each card opens its guide.</p>
+      <h2 id="capabilities-title">What one binary does.</h2>
+      <p class="lede">Everything it does today, in one binary. Each card opens its guide.</p>
     </div>
     <ul class="lp-abilities">
       <li class="lp-ability card-surface card-hover">
         <span class="lp-ability-icon lp-fill-pink" aria-hidden="true">{{icon "hand"}}</span>
-        <h3 class="lp-ability-title">Intercepting proxy</h3>
-        <p class="lp-ability-text">Hold, edit, forward or drop requests and responses through a local CA, with ordered match-and-replace rules.</p>
+        <h3 class="lp-ability-title">Hold, edit and replay</h3>
+        <p class="lp-ability-text">Pause requests and responses, change them, then forward or drop. HTTPS works through a local CA, and match-and-replace rules run in order.</p>
         <a class="lp-ability-link" href="{{url "/proxy-and-tls/"}}">Proxy and TLS guide</a>
       </li>
       <li class="lp-ability card-surface card-hover">
         <span class="lp-ability-icon lp-fill-sky" aria-hidden="true">{{icon "history"}}</span>
         <h3 class="lp-ability-title">History you can search</h3>
-        <p class="lp-ability-text">Metadata in SQLite, bodies content-addressed on disk. Search headers, tags and bodies, or save a Starlark predicate.</p>
+        <p class="lp-ability-text">Headers and metadata live in SQLite, bodies on disk. Search headers, tags and bodies, or save a Starlark predicate for the next job.</p>
         <a class="lp-ability-link" href="{{url "/history-search/"}}">History search guide</a>
       </li>
       <li class="lp-ability card-surface card-hover">
         <span class="lp-ability-icon lp-fill-yellow" aria-hidden="true">{{icon "repeat"}}</span>
-        <h3 class="lp-ability-title">Repeater and Intruder</h3>
-        <p class="lp-ability-text">Hand-replay anything, then fuzz it with Sniper, Pitchfork and Race, payload processing and anomaly flagging.</p>
+        <h3 class="lp-ability-title">Replay and fuzz</h3>
+        <p class="lp-ability-text">Send any request by hand, then fuzz it with Sniper, Pitchfork or Race, payload processing and anomaly flagging.</p>
         <a class="lp-ability-link" href="{{url "/workspace/"}}">Workspace guide</a>
       </li>
       <li class="lp-ability card-surface card-hover">
         <span class="lp-ability-icon lp-fill-mint" aria-hidden="true">{{icon "flag"}}</span>
-        <h3 class="lp-ability-title">Findings and reports</h3>
-        <p class="lp-ability-text">Evidence required and graded by provenance. CVSS v4, immutable revisions, and Markdown, self-contained HTML or JSON out.</p>
+        <h3 class="lp-ability-title">Findings with receipts</h3>
+        <p class="lp-ability-text">Evidence is required and graded by where it came from. CVSS v4 scores, immutable revisions, and Markdown, self-contained HTML or JSON out.</p>
         <a class="lp-ability-link" href="{{url "/findings-and-reporting/"}}">Findings guide</a>
       </li>
       <li class="lp-ability card-surface card-hover">
@@ -305,20 +357,20 @@ sections:
       </li>
       <li class="lp-ability card-surface card-hover">
         <span class="lp-ability-icon lp-fill-pink" aria-hidden="true">{{icon "smartphone"}}</span>
-        <h3 class="lp-ability-title">Mobile devices</h3>
-        <p class="lp-ability-text">Android CA and proxy over <code>adb</code>, iOS Simulator via <code>simctl</code>, physical devices by profile. It detects pinning; it does not defeat it.</p>
+        <h3 class="lp-ability-title">Phones and simulators</h3>
+        <p class="lp-ability-text">Set up the Android CA and proxy over <code>adb</code>, the iOS Simulator via <code>simctl</code>, and physical devices by profile. It spots pinning; it does not defeat it.</p>
         <a class="lp-ability-link" href="{{url "/mobile-testing/"}}">Mobile testing guide</a>
       </li>
       <li class="lp-ability card-surface card-hover">
         <span class="lp-ability-icon lp-fill-grape" aria-hidden="true">{{icon "bot"}}</span>
-        <h3 class="lp-ability-title">MCP server</h3>
-        <p class="lp-ability-text">137 tools over stdio and Streamable HTTP, built into the binary. Nothing to install, nothing to keep in version lockstep.</p>
+        <h3 class="lp-ability-title">138 tools for agents</h3>
+        <p class="lp-ability-text">138 MCP tools over stdio and Streamable HTTP, built into the binary. Nothing to install, nothing to keep in version lockstep.</p>
         <a class="lp-ability-link" href="{{url "/api-and-mcp/"}}">API and MCP guide</a>
       </li>
       <li class="lp-ability card-surface card-hover">
         <span class="lp-ability-icon lp-fill-sky" aria-hidden="true">{{icon "shield-check"}}</span>
-        <h3 class="lp-ability-title">Scope and safety rails</h3>
-        <p class="lp-ability-text">Collection runs block out-of-scope hosts by default, imported scripts stay quarantined until you trust their exact hash, and a run that changes state asks you to type RUN.</p>
+        <h3 class="lp-ability-title">Scope and guard rails</h3>
+        <p class="lp-ability-text">Collection runs block hosts outside scope by default, imported scripts stay quarantined until you trust their exact hash, and a run that changes state asks you to type RUN.</p>
         <a class="lp-ability-link" href="{{url "/collections/#quarantine-and-trust"}}">Quarantine and trust</a>
       </li>
     </ul>
@@ -328,7 +380,7 @@ sections:
         <div class="ca-head-copy">
           <p class="mono-label">Copy abilities</p>
           <h3 class="ca-title" id="abilities-title">Eat a package, gain a surface.</h3>
-          <p class="lede">Install a local folder or archive and Interseptor picks up new sidebar menus, inspector tabs, context actions, command-palette entries, Starlark hooks and MCP tools. Imported abilities stay quarantined until a human approves their exact hash.</p>
+          <p class="lede">Drop in a local folder or archive and Interseptor picks up new sidebar menus, inspector tabs, right-click actions, command-palette entries, Starlark hooks and MCP tools. Imported packages wait in quarantine until a human approves their exact hash.</p>
         </div>
         <a class="btn-ghost" href="{{url "/abilities/"}}">Copy Abilities guide</a>
       </div>
@@ -433,10 +485,10 @@ sections:
 </section>
 
 <section class="lp-section lp-band" id="agents" aria-labelledby="agents-title">
-  <div class="wrap lp-agents">
+  <div class="wrap lp-agents lp-agents-wrap">
     <div class="lp-agents-main">
       <h2 id="agents-title">Point your agent at one URL.</h2>
-      <p class="lede">Paste this line into any MCP client. The file covers install, the REST and MCP surfaces, the hard rules, and how to write a finding, so every agent files the same kind of report. It is generated from these docs, and CI fails if it drifts.</p>
+      <p class="lede">Paste this line into any MCP client. It covers install, the REST and MCP surfaces, the hard rules and how to write a finding, so every agent files the same kind of report. It is generated from these docs, and CI fails if it drifts.</p>
       <div class="window lp-cmd lp-prompt-window">
         <div class="window-bar">
           <span class="window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
@@ -460,7 +512,7 @@ sections:
       <img class="lp-agents-art" src="{{asset "img/kirby/kirby-laptop.webp"}}" width="640" height="575" alt="" loading="lazy" decoding="async">
       <div class="lp-belt card-surface">
         <h3 class="lp-belt-title">On its tool belt</h3>
-        <p class="lp-belt-note">15 of the 137 MCP tools, by their real names, in the order an engagement uses them.</p>
+        <p class="lp-belt-note">15 of the 138 MCP tools, by their real names, in the order an engagement uses them.</p>
         <ul class="lp-belt-list">
           <li><code>check_readiness</code></li>
           <li><code>list_flows</code></li>
@@ -482,9 +534,11 @@ sections:
     </div>
   </div>
 </section>
+</div>
 
+<div class="lp-place lp-place-compare" data-place="compare" data-cam="compare" style="--cam-x:-5vw;--cam-y:-1vh;--cam-z:-20px;--cam-ry:3deg">
 <section class="lp-section" id="honestly" aria-labelledby="honestly-title">
-  <div class="wrap">
+  <div class="wrap lp-honestly-wrap">
     <div class="lp-head">
       <h2 id="honestly-title">What it does not do.</h2>
       <p class="lede">Worth knowing before you download it rather than after.</p>
@@ -496,7 +550,7 @@ sections:
           <div>
             <p class="lp-product-name">Interseptor</p>
             <p class="lp-product-handle">v{{.Site.Release.Version}}, MIT</p>
-            <p class="lp-product-tag">an intercepting proxy</p>
+            <p class="lp-product-tag">an HTTP/HTTPS proxy</p>
           </div>
         </div>
         <div class="lp-stats">
@@ -504,7 +558,7 @@ sections:
           <ul class="lp-stat-rows">
             <li class="lp-stat"><span class="lp-stat-name">Intercept and replay<small>requests and responses, no throttle</small></span><span class="lp-stars" aria-hidden="true">{{icon "star" "on"}}{{icon "star" "on"}}{{icon "star" "on"}}{{icon "star" "on"}}{{icon "star" "on"}}</span><span class="sr-only">Rated 5 of 5.</span></li>
             <li class="lp-stat"><span class="lp-stat-name">Evidence discipline<small>final export returns 409 until it is proven</small></span><span class="lp-stars" aria-hidden="true">{{icon "star" "on"}}{{icon "star" "on"}}{{icon "star" "on"}}{{icon "star" "on"}}{{icon "star" "on"}}</span><span class="sr-only">Rated 5 of 5.</span></li>
-            <li class="lp-stat"><span class="lp-stat-name">Agent tooling<small>137 MCP tools in the binary</small></span><span class="lp-stars" aria-hidden="true">{{icon "star" "on"}}{{icon "star" "on"}}{{icon "star" "on"}}{{icon "star" "on"}}{{icon "star" "on"}}</span><span class="sr-only">Rated 5 of 5.</span></li>
+            <li class="lp-stat"><span class="lp-stat-name">Agent tooling<small>138 MCP tools in the binary</small></span><span class="lp-stars" aria-hidden="true">{{icon "star" "on"}}{{icon "star" "on"}}{{icon "star" "on"}}{{icon "star" "on"}}{{icon "star" "on"}}</span><span class="sr-only">Rated 5 of 5.</span></li>
             <li class="lp-stat"><span class="lp-stat-name">Extension ecosystem<small>Local Copy Abilities and Starlark, no store</small></span><span class="lp-stars" aria-hidden="true">{{icon "star" "on"}}{{icon "star" "on"}}{{icon "star"}}{{icon "star"}}{{icon "star"}}</span><span class="sr-only">Rated 2 of 5.</span></li>
             <li class="lp-stat"><span class="lp-stat-name">Maturity<small>first commit June 2026</small></span><span class="lp-stars" aria-hidden="true">{{icon "star" "on"}}{{icon "star" "on"}}{{icon "star"}}{{icon "star"}}{{icon "star"}}</span><span class="sr-only">Rated 2 of 5.</span></li>
             <li class="lp-stat"><span class="lp-stat-name">Active scanning<small>passive checks only; use ZAP</small></span><span class="lp-stars" aria-hidden="true">{{icon "star"}}{{icon "star"}}{{icon "star"}}{{icon "star"}}{{icon "star"}}</span><span class="sr-only">Rated 0 of 5.</span></li>
@@ -519,7 +573,7 @@ sections:
           <li><strong>It is new.</strong> First commit June 2026. Burp's lineage goes back to 2003, ZAP's to 2010. It is MIT, so read the code: roughly 100k lines of source against 88k of tests.</li>
           <li><strong>No extension marketplace.</strong> Local or archived <a href="{{url "/abilities/"}}">Copy Abilities</a> add UI menus, inspector tabs, context actions, Starlark hooks and MCP tools (quarantined until approved), alongside Starlark checks and rule packs. There is no central store or auto-updating marketplace; Burp has 300+ BApps from 250+ authors, and that gap is real.</li>
           <li><strong>No hosted out-of-band service.</strong> There is a self-hosted catcher, off by default, and it needs your own tunnel to be reachable. It is not Burp Collaborator.</li>
-          <li><strong>No HTTP/3.</strong> HTTP/2 upstream with an HTTP/1.1 client leg on the MITM path. mitmproxy does HTTP/3 today.</li>
+          <li><strong>No HTTP/3.</strong> HTTP/2 upstream with an HTTP/1.1 client leg on the HTTPS interception path. mitmproxy does HTTP/3 today.</li>
           <li><strong>Data at rest is not encrypted.</strong> Captured traffic sits unencrypted under your data directory, by design. Secure the machine it runs on.</li>
         </ul>
         <p class="lp-weak-note">The architecture page also lists where the build deviates from its own spec, including a control left out of the UI because it could not be honest about what the server would do.</p>
@@ -530,7 +584,7 @@ sections:
 </section>
 
 <section class="lp-section lp-band" id="questions" aria-labelledby="questions-title">
-  <div class="wrap lp-faq-grid">
+  <div class="wrap lp-faq-grid lp-faq-wrap">
     <div class="lp-head">
       <h2 id="questions-title">The ones worth asking first.</h2>
       <p class="lede">The rest is in <a href="{{url "/troubleshooting/"}}">Troubleshooting</a> and the <a href="{{url "/features/"}}">feature list</a>.</p>
@@ -542,7 +596,7 @@ sections:
       </details>
       <details class="lp-faq-item">
         <summary><span>Burp and ZAP have MCP too. Why does yours matter?</span>{{icon "plus" "lp-faq-icon"}}</summary>
-        <div class="lp-faq-body"><p>They do, and anyone saying otherwise is selling you something. There are three honest differences. Ours is in the binary rather than an extension you install and version-match. It is 137 first-party tools covering the workflow end to end, including findings and reporting. And <code>create_finding</code> makes the agent attach evidence before the finding counts. None of the tools on the comparison page has an equivalent of that last one.</p></div>
+        <div class="lp-faq-body"><p>They do, and anyone saying otherwise is selling you something. There are three honest differences. Ours is in the binary rather than an extension you install and version-match. It is 138 first-party tools covering the workflow end to end, including findings and reporting. And <code>create_finding</code> makes the agent attach evidence before the finding counts. None of the tools on the comparison page has an equivalent of that last one.</p></div>
       </details>
       <details class="lp-faq-item">
         <summary><span>Is my captured traffic going anywhere?</span>{{icon "plus" "lp-faq-icon"}}</summary>
@@ -559,9 +613,11 @@ sections:
     </div>
   </div>
 </section>
+</div>
 
+<div class="lp-place lp-place-finale" data-place="finale" data-cam="finale" style="--cam-x:0px;--cam-y:3vh;--cam-z:-80px;--cam-ry:0deg">
 <section class="lp-section lp-install-section" id="install" aria-labelledby="install-title">
-  <div class="wrap">
+  <div class="wrap lp-finale-wrap">
     <div class="lp-install">
       <img class="lp-install-art" src="{{asset "img/kirby/kirby-warpstar.webp"}}" width="640" height="597" alt="" loading="lazy" decoding="async">
       <h2 id="install-title">Install it and point a browser at it.</h2>
@@ -592,3 +648,4 @@ sections:
     </div>
   </div>
 </section>
+</div>

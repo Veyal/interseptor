@@ -225,10 +225,14 @@ export function systemProxyView(s, pending = null) {
 const UPSTREAM_DEFAULT_PORTS = { http: '80', https: '443', socks5: '1080', socks5h: '1080' };
 function describeUpstream(v) {
   const scheme = (v && v.scheme) || 'direct';
-  if (scheme === 'direct') return 'Direct connection · no upstream proxy';
+  const server = String((v && v.dnsServer) || '').trim();
+  if (scheme === 'direct') return server ? 'Direct connection · no upstream proxy · DNS ' + server : 'Direct connection · no upstream proxy';
   const host = String(v.host || '').trim() || 'host required';
   const port = String(v.port || '').trim() || UPSTREAM_DEFAULT_PORTS[scheme] || 'port required';
-  const dns = scheme === 'socks5h' ? ' · remote DNS' : scheme === 'socks5' ? ' · local DNS' : '';
+  let dns = scheme === 'socks5h' ? ' · remote DNS' : scheme === 'socks5' ? ' · local DNS' : '';
+  if (server || v.dnsViaProxy) {
+    dns = v.dnsViaProxy ? (server ? ' · DNS ' + server + ' over proxy TCP' : ' · DNS via proxy') : ' · DNS ' + server;
+  }
   return scheme.toUpperCase() + ' · ' + host + ':' + port + dns;
 }
 const sameUpstream = (a, b) => describeUpstream(a) === describeUpstream(b);
@@ -239,6 +243,45 @@ const sameUpstream = (a, b) => describeUpstream(a) === describeUpstream(b);
 export function upstreamSummaryText(saved, draft) {
   const text = describeUpstream(saved);
   return !draft || sameUpstream(saved, draft) ? text : 'Unsaved changes · saved: ' + text;
+}
+
+const DNS_ERR = 'DNS server must be an IP address, optionally with a port (IPv6 with a port needs brackets, e.g. [2001:db8::1]:53)';
+const validPort = (p) => /^\d{1,5}$/.test(p) && Number(p) >= 1 && Number(p) <= 65535;
+const isIPv4 = (h) => /^\d{1,3}(\.\d{1,3}){3}$/.test(h) && h.split('.').every((n) => Number(n) <= 255);
+function isIPv6(h) {
+  if (!h.includes(':') || !/^[0-9a-fA-F:.]+$/.test(h)) return false;
+  try { new URL('http://[' + h + ']/'); return true; } catch (_) { return false; }
+}
+// parseDNSServer validates the optional custom DNS server: blank, IP or
+// IP:port (default 53), IPv6 bracketed when a port is given.
+export function parseDNSServer(raw) {
+  const value = String(raw == null ? '' : raw).trim();
+  const fail = { ok: false, value, error: DNS_ERR };
+  if (!value) return { ok: true, value: '' };
+  const br = /^\[([^\]]+)\]:(.*)$/.exec(value);
+  if (br) return isIPv6(br[1]) && validPort(br[2]) ? { ok: true, value } : fail;
+  if (value.includes('[') || value.includes(']')) return fail;
+  const colons = (value.match(/:/g) || []).length;
+  if (colons === 0) return isIPv4(value) ? { ok: true, value } : fail;
+  if (colons === 1) {
+    const [h, p] = value.split(':');
+    return isIPv4(h) && validPort(p) ? { ok: true, value } : fail;
+  }
+  return isIPv6(value) ? { ok: true, value } : fail;
+}
+
+// dnsHelpText states exactly what the DNS fields do for the chosen connection.
+export function dnsHelpText({ scheme, via, server }) {
+  const s = String(server || '').trim();
+  const socks = scheme === 'socks5' || scheme === 'socks5h';
+  if (via && s) return 'DNS queries are tunnelled over TCP through the upstream proxy to ' + s + '. No fallback if that fails.' + (socks ? '' : ' The HTTP(S) proxy must allow CONNECT to the DNS server and to the resolved target.');
+  if (scheme === 'direct') return s ? 'Interseptor resolves target hostnames with ' + s + ', with no fallback to system DNS. Resolving through a proxy needs an upstream proxy.' : 'Blank uses system DNS. Resolving through a proxy needs an upstream proxy.';
+  if (via) return 'The upstream proxy resolves the target hostname' + (socks ? ' (SOCKS5 domain-name request)' : '') + '.';
+  if (s) {
+    return 'Interseptor resolves target hostnames with ' + s + ', with no fallback to system DNS.' +
+      (socks ? '' : ' The HTTP(S) proxy must allow CONNECT to the resolved target.');
+  }
+  return 'Blank uses the normal defaults for the connection type.';
 }
 
 /* ---- project import / restore results ---- */

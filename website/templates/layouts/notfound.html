@@ -1,15 +1,21 @@
 {{- /*
-  The 404 page: Kirby asleep under a nightcap, the h1, one sentence, search and the popular
-  pages. It uses the wide page shell and no sidebar or outline; the menu drawer in base.html
-  still gives the full navigation. The art is decorative, so it is hidden from assistive
-  technology and the page reads the same without it.
+  The 404 page: a small "lost among the isles" scene over the day/night Packet Isles backdrop,
+  the h1, one friendly line, a clear way home, search and the popular pages. It uses the wide
+  page shell and no sidebar or outline; the menu drawer in base.html still gives the full
+  navigation. The art is decorative, so it is hidden from assistive technology and the page
+  reads the same without it.
 */ -}}
 {{define "main" -}}
 <div class="page-shell wrap">
   <main id="main" class="page-main not-found" tabindex="-1">
     <div class="nf-stage">
       <div class="nf-art" aria-hidden="true">
-        <img class="nf-kirby" src="{{asset "img/kirby/kirby-sleep.webp"}}" width="640" height="565" alt="" decoding="async">
+        <div class="nf-isle-vista">
+          <img class="nf-star nf-star-a" src="{{asset "img/isles/star.svg"}}" width="40" height="40" alt="" decoding="async">
+          <img class="nf-star nf-star-b" src="{{asset "img/isles/star.svg"}}" width="24" height="24" alt="" decoding="async">
+          <img class="nf-star nf-star-c" src="{{asset "img/isles/star.svg"}}" width="30" height="30" alt="" decoding="async">
+          <img class="nf-kirby" src="{{asset "img/kirby/kirby-sleep.webp"}}" width="640" height="565" alt="" decoding="async">
+        </div>
       </div>
       <div class="nf-copy">
         {{template "page-heading" .}}

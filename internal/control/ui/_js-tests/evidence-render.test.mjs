@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { KINDS, familyKinds, renderRequest, downloadName, attachRequest, toolbarState, hasTiming, decodeHeader, DEFAULT_OPTS, optionControls, chainPreview, waterfallPreview, diffPreview, authzPreview } from '../js/evidence-render.js';
+import { KINDS, familyKinds, renderRequest, downloadName, attachRequest, toolbarState, hasTiming, decodeHeader, DEFAULT_OPTS, optionControls, chainPreview, waterfallPreview, diffPreview, comparePreview, COMPARE_LABEL_MAX, authzPreview } from '../js/evidence-render.js';
 
 test('intruder kinds map to the attack render endpoint and keep tab order', () => {
   assert.deepEqual(familyKinds('intruder-race'), ['intruder-timeline', 'intruder-distribution', 'intruder-race', 'intruder-strip']);
@@ -64,15 +64,18 @@ test('every kind has a label and a family', () => {
 test('masking is on by default and unmasking is an explicit opt-in for the kinds that show values', () => {
   assert.equal(DEFAULT_OPTS.mask, true);
   assert.equal(DEFAULT_OPTS.includeBody, false);
+  assert.equal(DEFAULT_OPTS.ignoreVolatile, true);
+  assert.equal(DEFAULT_OPTS.side, 'both');
   assert.equal(renderRequest('intruder-strip', { runId: 'r1' }).url, '/api/intruder/attacks/r1/render.png?kind=strip');
   assert.equal(renderRequest('intruder-strip', { runId: 'r1' }, { mask: false }).url, '/api/intruder/attacks/r1/render.png?kind=strip&unmask=1');
   assert.equal(renderRequest('intruder-race', { runId: 'r1' }, { mask: false }).url.endsWith('&unmask=1'), true);
   // timeline and distribution never show payloads, so the option is not sent
   assert.equal(renderRequest('intruder-timeline', { runId: 'r1' }, { mask: false }).url, '/api/intruder/attacks/r1/render.png?kind=timeline');
-  assert.deepEqual(optionControls('intruder-strip'), { mask: true, body: false, focus: false });
-  assert.deepEqual(optionControls('flow-diff'), { mask: false, body: true, focus: false });
-  assert.deepEqual(optionControls('finding-chain'), { mask: false, body: false, focus: false });
-  assert.deepEqual(optionControls('flow-focus'), { mask: false, body: false, focus: true });
+  assert.deepEqual(optionControls('intruder-strip'), { mask: true, body: false, focus: false, compare: false });
+  assert.deepEqual(optionControls('flow-diff'), { mask: false, body: true, focus: false, compare: false });
+  assert.deepEqual(optionControls('finding-chain'), { mask: false, body: false, focus: false, compare: false });
+  assert.deepEqual(optionControls('flow-focus'), { mask: false, body: false, focus: true, compare: false });
+  assert.deepEqual(optionControls('flow-compare'), { mask: false, body: false, focus: false, compare: true });
 });
 
 test('flow diff body lines are opt-in on both the GET and the attach body', () => {
@@ -106,4 +109,63 @@ test('authz runs render through the captured run id', () => {
   assert.equal(a.params.url, '/api/render/authz/abc123def4567890.png');
   assert.equal(attachRequest(5, a.kind, a.params, 'm').body.runId, 'abc123def4567890');
   assert.throws(() => authzPreview(''), /no id/);
+});
+
+test('flow compare renders the 2x2 grid for two different flows', () => {
+  const p = comparePreview(4, 9).params;
+  assert.deepEqual(p, { id: '4-9', a: 4, b: 9, url: '/api/render/flow-compare.png?a=4&b=9', attach: { flowIdA: 4, flowIdB: 9 } });
+  assert.equal(KINDS['flow-compare'].label, 'Compare');
+  assert.equal(KINDS['flow-compare'].family, 'flow-compare');
+  assert.deepEqual(familyKinds('flow-compare'), ['flow-compare']);
+  assert.equal(downloadName('flow-compare', p), 'interseptor-flow-compare-4-9.png');
+  // Two different positive ids are required; anything else is refused, not guessed.
+  assert.throws(() => comparePreview(3, 3), /two different/);
+  assert.throws(() => comparePreview(0, 3), /two different/);
+  assert.throws(() => comparePreview(3, -1), /two different/);
+  assert.throws(() => comparePreview(3), /two different/);
+  assert.throws(() => comparePreview('x', 3), /two different/);
+  assert.throws(() => renderRequest('flow-compare', { a: 3, b: 3 }), /two different/);
+  assert.throws(() => renderRequest('flow-compare', {}), /two different/);
+});
+
+test('flow compare URL encodes the labels and only sends the options that differ from the defaults', () => {
+  const p = comparePreview(4, 9, { labelA: 'User A (owner)', labelB: 'B & <x>' }).params;
+  assert.equal(p.labelA, 'User A (owner)');
+  assert.equal(p.url, '/api/render/flow-compare.png?a=4&b=9&labelA=User%20A%20(owner)&labelB=B%20%26%20%3Cx%3E');
+  // Ignoring volatile values and "both" sides are the server defaults: no query.
+  assert.equal(renderRequest('flow-compare', p).url, p.url);
+  assert.equal(renderRequest('flow-compare', p, { ignoreVolatile: true, side: 'both' }).url, p.url);
+  assert.equal(renderRequest('flow-compare', p, { ignoreVolatile: false }).url, p.url + '&ignore=0');
+  assert.equal(renderRequest('flow-compare', p, { side: 'req' }).url, p.url + '&side=req');
+  assert.equal(renderRequest('flow-compare', p, { side: 'res' }).url, p.url + '&side=res');
+  assert.equal(renderRequest('flow-compare', p, { side: 'bogus' }).url, p.url);
+  assert.equal(renderRequest('flow-compare', p, { ignoreVolatile: false, side: 'res' }).url, p.url + '&ignore=0&side=res');
+  // Labels are drawn on one line and capped at the server's 60 characters.
+  const long = comparePreview(1, 2, { labelA: 'x'.repeat(90), labelB: 'a  b' }).params;
+  assert.equal(long.labelA.length, COMPARE_LABEL_MAX);
+  assert.equal(long.labelB, 'a b');
+  assert.equal(comparePreview(1, 2, { labelA: '   ' }).params.labelA, undefined);
+  // params carries the same pair the URL names, so a stale url cannot render another pair.
+  assert.equal(renderRequest('flow-compare', { ...p, url: '/api/render/flow-compare.png?a=1&b=2' }).url, p.url);
+});
+
+test('flow compare attaches the pair, the labels, the volatile switch and the side', () => {
+  const p = comparePreview(4, 9, { labelA: 'User A', labelB: 'User B' }).params;
+  const r = attachRequest(3, 'flow-compare', p, 'IDOR: same response');
+  assert.equal(r.path, '/api/findings/3/evidence-render');
+  assert.equal(r.method, 'POST');
+  assert.deepEqual(r.body, {
+    flowIdA: 4, flowIdB: 9, kind: 'flow-compare', caption: 'IDOR: same response', role: 'result',
+    labelA: 'User A', labelB: 'User B', ignoreVolatile: true, side: 'both',
+  });
+  const off = attachRequest(3, 'flow-compare', p, 'c', { ignoreVolatile: false, side: 'res' }).body;
+  assert.equal(off.ignoreVolatile, false);
+  assert.equal(off.side, 'res');
+  // A fresh pair sends the defaults explicitly and omits labels the operator did not set.
+  const bare = attachRequest(3, 'flow-compare', comparePreview(1, 2).params, '').body;
+  assert.equal(bare.ignoreVolatile, true);
+  assert.equal(bare.side, 'both');
+  assert.equal(bare.labelA, undefined);
+  assert.equal(bare.labelB, undefined);
+  assert.throws(() => attachRequest(0, 'flow-compare', p, 'c'), /finding/);
 });

@@ -1009,6 +1009,29 @@ func (s *Store) SetSettings(values map[string]string) error {
 	return tx.Commit()
 }
 
+// GetSettings reads several settings in one read transaction, so related keys
+// come from a single consistent snapshot. Absent keys are omitted from the map.
+func (s *Store) GetSettings(keys ...string) (map[string]string, error) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	out := make(map[string]string, len(keys))
+	for _, key := range keys {
+		var v string
+		err := tx.QueryRow(`SELECT value FROM settings WHERE key = ?`, key).Scan(&v)
+		if err == sql.ErrNoRows {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		out[key] = v
+	}
+	return out, tx.Commit()
+}
+
 // GetSetting returns the value and whether it was present.
 func (s *Store) GetSetting(key string) (string, bool, error) {
 	var v string

@@ -1,0 +1,190 @@
+/* Interseptor 3D diorama world: a fixed, click-through, aria-hidden stage behind every page.
+   .world is the camera (perspective + perspective-origin); .world-stage is the scene root that
+   world.js moves (translate3d + rotateX/rotateY) for pointer tilt, scroll dolly and flyTo poses.
+   Every layer is its own plane inside the stage: translateZ(z) + scale((D - z) / D) with
+   D = --world-perspective, so depth changes parallax without changing the authored composition.
+   Depth planes, far to near: sky haze, far cloud, distant isles, far stars, mid clouds, cloud
+   bank, reading veil, mid stars, capsule, near stars, hill/cliff, foreground clouds. Far planes
+   are blurred, mid planes stay crisp, near art and the foreground clouds are soft focus.
+   world.js writes only --px/--py/--sy/--po-x/--po-y on .world and style.transform on
+   .world-stage. Without JS the same layered scene renders still. */
+:root {
+  --world-pano: url('../img/isles/day.webp');
+  --world-haze: #fff;
+  --world-cloud: 255 255 255;
+  --world-cloud-warm: 255 214 233;
+  --world-veil: 241 250 255;
+  --world-glow: 255 218 85;
+  --world-perspective: 1200px;
+}
+:root[data-theme='dark'] {
+  --world-pano: url('../img/isles/night.webp');
+  --world-haze: #8f96ff;
+  --world-cloud: 140 148 230;
+  --world-cloud-warm: 170 120 200;
+  --world-veil: 18 24 47;
+  --world-glow: 255 218 85;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --world-pano: url('../img/isles/night.webp');
+    --world-haze: #8f96ff;
+    --world-cloud: 140 148 230;
+    --world-cloud-warm: 170 120 200;
+    --world-veil: 18 24 47;
+    --world-glow: 255 218 85;
+  }
+}
+html { background: var(--isle-sky, #94d8ff); }
+body { background: transparent; }
+
+.world {
+  position: fixed; inset: 0; z-index: -1;
+  overflow: hidden; pointer-events: none;
+  contain: strict; user-select: none;
+  perspective: var(--world-perspective);
+  perspective-origin: calc(50% + var(--po-x, 0px)) calc(35% + var(--po-y, 0px));
+  background:
+    radial-gradient(120% 60% at 50% 105%, rgb(var(--world-cloud-warm) / .55), transparent 60%),
+    linear-gradient(180deg, var(--isle-sky) 0%, color-mix(in srgb, var(--isle-sky) 70%, var(--world-haze)) 70%, color-mix(in srgb, var(--isle-sky) 50%, var(--world-haze)) 100%);
+}
+.world * { pointer-events: none; }
+
+/* The scene root: preserve-3d keeps every layer on its own Z plane. */
+.world-stage {
+  position: absolute; inset: 0;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+.world-stage > * {
+  position: absolute;
+  --z: 0px; --s: 1; --kx: 0; --ky: 0; --ks: 0;
+  transform-origin: 50% 50%;
+  transform:
+    translate3d(
+      calc(var(--px, 0) * var(--kx) * 1px),
+      calc(var(--py, 0) * var(--ky) * 1px - var(--sy, 0) * var(--ks) * 1px),
+      var(--z))
+    scale(var(--s));
+}
+
+/* ---------- Plane 1: far sky haze (blurred sun glow + mist, no image) ---------- */
+.w-sky {
+  inset: -10%; opacity: .9;
+  --z: -780px; --s: 1.65;
+  filter: blur(16px);
+  background:
+    radial-gradient(32% 28% at 74% 15%, rgb(var(--world-glow) / .38), transparent 72%),
+    radial-gradient(52% 44% at 22% 8%, rgb(var(--world-cloud) / .34), transparent 72%),
+    linear-gradient(180deg, transparent 35%, color-mix(in srgb, var(--world-haze) 32%, transparent) 100%);
+}
+
+/* ---------- Planes 2-3: far cloud + distant island crops from the panorama ---------- */
+.w-isle, .w-bank {
+  background-image: var(--world-pano); background-repeat: no-repeat;
+}
+.w-isle { --h: clamp(380px, 66vh, 700px); height: var(--h); top: 7vh; opacity: .92;
+  --z: -360px; --s: 1.3; --kx: 8; --ky: 5; --ks: .012;
+  background-size: auto 100%;
+  filter: blur(2.6px) saturate(.96);
+  -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 62%, transparent 100%);
+  mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 62%, transparent 100%); }
+.w-isle-l { left: -4vw; width: calc(var(--h) * .82); background-position: left center; }
+.w-isle-r { right: -4vw; width: calc(var(--h) * .88); top: 15vh; background-position: right center;
+  --z: -400px; --s: 1.333; --kx: -9; --ks: .014; }
+
+/* ---------- Plane 4: sea of clouds along the bottom, from the panorama's lower band ---------- */
+.w-bank { left: -8vw; right: -8vw; bottom: -12vh; height: 42vh; background-size: cover; background-position: center bottom;
+  --z: -70px; --s: 1.058; --kx: 5; --ky: 2; --ks: .006; opacity: .95;
+  filter: blur(.7px);
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 55%), linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+  mask-image: linear-gradient(180deg, transparent, #000 55%), linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+  -webkit-mask-composite: source-in; mask-composite: intersect; }
+
+/* ---------- Planes 5+: soft-focus clouds, built from gradients so they cost no image ---------- */
+.w-cloud { border-radius: 50%; filter: blur(var(--b, 14px)); opacity: var(--o, .7);
+  background:
+    radial-gradient(closest-side at 30% 60%, rgb(var(--world-cloud) / .95), transparent 72%),
+    radial-gradient(closest-side at 62% 45%, rgb(var(--world-cloud) / .9), transparent 70%),
+    radial-gradient(closest-side at 78% 68%, rgb(var(--world-cloud-warm) / .8), transparent 70%); }
+.w-cloud.far { width: 38vw; height: 14vh; top: 3vh; left: 30vw; --z: -440px; --s: 1.367; --kx: 4; --ks: .004; --o: .5; --b: 10px; }
+.w-cloud.mid { width: 34vw; height: 13vh; top: 46vh; left: -8vw; --z: -150px; --s: 1.125; --kx: 12; --ks: .018; --o: .7; --b: 8px; }
+.w-cloud.mid2 { width: 30vw; height: 12vh; top: 30vh; right: -8vw; --z: -100px; --s: 1.083; --kx: -13; --ks: .022; --o: .65; --b: 8px; }
+/* Foreground: large, soft focus, they pass the fastest. */
+.w-cloud.near { width: 44vw; height: 22vh; bottom: -6vh; left: -14vw; --z: 350px; --s: .708; --kx: 26; --ky: 9; --ks: .045; --o: .8; --b: 22px; }
+.w-cloud.near2 { width: 40vw; height: 20vh; top: 58vh; right: -16vw; --z: 430px; --s: .642; --kx: -30; --ky: 9; --ks: .06; --o: .76; --b: 26px; }
+
+/* ---------- Scattered gold stars at varied depth (far small and soft, near large and bright) ---------- */
+.w-art { display: block; max-width: none; height: auto; }
+.w-star {
+  width: clamp(44px, 6vw, 84px); top: 17vh; left: 5vw;
+  --z: 140px; --s: .883; --kx: 18; --ky: 10; --ks: .035;
+  rotate: -12deg; opacity: .96;
+  filter: blur(.6px) drop-shadow(0 0 16px rgb(var(--world-glow) / .65)); }
+.w-star-2 { width: clamp(26px, 3.2vw, 44px); top: 63vh; right: 5vw; left: auto;
+  --z: 60px; --s: .95; --kx: -12; --ky: 6; --ks: .022; rotate: 14deg; opacity: .92;
+  filter: blur(.5px) drop-shadow(0 0 12px rgb(var(--world-glow) / .55)); }
+.w-star-3 { width: clamp(16px, 1.8vw, 26px); top: 8vh; left: 25vw;
+  --z: -300px; --s: 1.25; --kx: 5; --ks: .006; rotate: 10deg; opacity: .8;
+  filter: blur(1.4px) drop-shadow(0 0 10px rgb(var(--world-glow) / .5)); }
+.w-star-4 { width: clamp(20px, 2.2vw, 32px); top: 12vh; right: 20vw; left: auto;
+  --z: -250px; --s: 1.208; --kx: -5; --ks: .008; rotate: -16deg; opacity: .76;
+  filter: blur(1.4px) drop-shadow(0 0 10px rgb(var(--world-glow) / .48)); }
+.w-star-5 { width: clamp(22px, 2.6vw, 38px); top: 47vh; left: 9vw;
+  --z: 230px; --s: .808; --kx: 22; --ky: 11; --ks: .042; rotate: 18deg; opacity: .9;
+  filter: blur(1.6px) drop-shadow(0 0 14px rgb(var(--world-glow) / .55)); }
+.w-star-6 { width: clamp(14px, 1.6vw, 22px); top: 37vh; right: 12vw; left: auto;
+  --z: 20px; --s: .983; --kx: -10; --ky: 5; --ks: .016; rotate: -8deg; opacity: .85;
+  filter: blur(.4px) drop-shadow(0 0 10px rgb(var(--world-glow) / .5)); }
+.w-star-7 { width: clamp(12px, 1.3vw, 18px); top: 27vh; left: 39vw;
+  --z: -170px; --s: 1.142; --kx: 7; --ky: 4; --ks: .01; rotate: 24deg; opacity: .7;
+  filter: blur(1.2px) drop-shadow(0 0 8px rgb(var(--world-glow) / .45)); }
+
+/* ---------- Capsule and the near island art (soft focus, 2-4px depth-of-field blur) ---------- */
+.w-capsule { width: clamp(54px, 7vw, 100px); top: 14vh; right: 2vw;
+  --z: 120px; --s: .9; --kx: -18; --ky: 7; --ks: .035; rotate: 8deg;
+  filter: blur(.5px) drop-shadow(0 8px 14px rgb(25 41 84 / .22)); }
+.w-hill { width: min(46vw, 560px); bottom: -5vh; right: -8vw;
+  --z: 220px; --s: .817; --kx: -22; --ky: 7; --ks: .045;
+  filter: blur(2.2px) drop-shadow(0 -6px 14px rgb(25 41 84 / .18)); }
+.w-cliff { width: min(30vw, 340px); bottom: -4vh; left: -7vw;
+  --z: 280px; --s: .767; --kx: 24; --ky: 6; --ks: .055;
+  filter: blur(3px) drop-shadow(0 -6px 14px rgb(25 41 84 / .2)); }
+
+/* Reading haze: a faint wash toward the centre at Z = 0 so text keeps its calm even when a page
+   is transparent. Near planes paint above it, far planes behind it. */
+.w-veil { inset: 0; --z: 0px; --s: 1;
+  background: radial-gradient(90% 100% at 50% 40%, rgb(var(--world-veil) / .5), rgb(var(--world-veil) / .12) 70%, transparent); }
+
+@media (max-width: 720px) {
+  .w-isle { --h: 58vh; opacity: .85; top: 12vh; }
+  .w-isle-l { left: -10vw; } .w-isle-r { right: -10vw; top: 38vh; }
+  .w-hill { width: 70vw; right: -16vw; } .w-cliff { width: 44vw; left: -14vw; } .w-capsule { top: 52vh; right: -2vw; width: 52px; }
+  .w-cloud.near2 { top: 62vh; }
+  .w-star-3 { left: 30vw; top: 6vh; } .w-star-4 { right: 8vw; top: 9vh; }
+  .w-star-5 { left: 4vw; top: 50vh; } .w-star-6 { right: 6vw; top: 30vh; }
+  .w-star-7 { left: 46vw; top: 24vh; }
+  .w-veil { background: linear-gradient(180deg, rgb(var(--world-veil) / .22), rgb(var(--world-veil) / .38)); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .w-star { animation: world-bob 9s ease-in-out infinite; }
+  .w-star-2 { animation: world-bob 12s ease-in-out -4s infinite; }
+  .w-star-5 { animation: world-bob 11s ease-in-out -6s infinite; }
+  .w-capsule { animation: world-bob 14s ease-in-out -7s infinite; }
+  .w-cloud.far { animation: world-drift 90s ease-in-out infinite alternate; }
+  .w-cloud.mid { animation: world-drift 120s ease-in-out -30s infinite alternate-reverse; }
+}
+@keyframes world-bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -10px; } }
+@keyframes world-drift { from { translate: -2vw 0; } to { translate: 3vw 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .world, .world * { animation: none !important; transition: none !important; }
+  .world-stage > * { --px: 0 !important; --py: 0 !important; --sy: 0 !important; }
+}
+@media (forced-colors: active) {
+  .world { display: none !important; }
+  html { background: Canvas; }
+}
+@media print {
+  .world { display: none !important; }
+  html, body { background: #fff !important; }
+}

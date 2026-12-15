@@ -971,6 +971,12 @@ Content-Type: application/json
                 </div>
               </details>
             </div>
+            <div class="field settings-field-wide" id="upstreamDNSField">
+              <label for="setUpstreamDNSServer">Target DNS server <span class="hint">(optional, IP or IP:port, default port 53)</span></label>
+              <input id="setUpstreamDNSServer" placeholder="192.0.2.53 or [2001:db8::53]:53" spellcheck="false" autocomplete="off" aria-describedby="upstreamDNSHelp">
+              <label class="chk-row u-mt-2" id="upstreamDNSViaWrap"><input type="checkbox" id="setUpstreamDNSViaProxy" aria-describedby="upstreamDNSHelp"> Resolve through the upstream proxy</label>
+              <p class="hint" id="upstreamDNSHelp"></p>
+            </div>
             <div class="settings-save-row">
               <button class="btn btn-primary" id="saveUpstreamBtn">Save upstream proxy</button>
               <span class="settings-status" id="upstreamProxySummary" role="status" aria-live="polite">Direct connection</span>

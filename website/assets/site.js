@@ -10,6 +10,10 @@
 (() => {
   'use strict';
   const root = document.documentElement;
+  // The header scrim (css/chrome.css) appears once the page has scrolled.
+  const markScrolled = () => root.classList.toggle('is-scrolled', window.scrollY > 8);
+  markScrolled();
+  window.addEventListener('scroll', markScrolled, { passive: true });
   // Smooth in-page scrolling only after the browser's own jump to a #section on arrival.
   const smooth = () => requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add('smooth-scroll')));
   if (document.readyState === 'complete') smooth(); else window.addEventListener('load', smooth, { once: true });
@@ -354,7 +358,7 @@
     const update = () => {
       queued = false;
       const offset = (parseFloat(getComputedStyle(root).scrollPaddingTop) || 80) + 16;
-      let active = null;
+      let active = headings[0];
       for (const heading of headings) {
         if (heading.getBoundingClientRect().top <= offset) active = heading;
         else break;

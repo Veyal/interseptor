@@ -1,19 +1,23 @@
 ---
 layout: notfound
 title: Page not found
-heading: This request was dropped.
+heading: Lost among the isles
 eyebrow: Error 404
-description: This link moved or never existed. Search documentation or return to the overview.
+description: This link drifted off the map. Take the path home, search the docs or hop to a known shore.
 permalink: /404.html
 noindex: true
 css: [css/pages.css]
 js: [js/pages.js]
 ---
-<p class="lede">The link you followed has moved, or it never existed.</p>
+<p class="lede">This link drifted off the map. It moved, or it never existed.</p>
+<div class="nf-actions nf-actions-home">
+  <a class="btn-primary btn-lg" href="{{ url "/" }}">{{ icon "house" }}Take me home</a>
+  <a class="btn-ghost" href="{{ .Site.Parent }}">{{ icon "arrow-left" }}Back to veyal</a>
+</div>
 <p class="nf-request" data-request-line hidden><span class="nf-method">GET</span> <code data-request-path></code> <span class="nf-status">404 dropped</span></p>
-<a class="nf-search" href="{{ url "/features/" }}" data-search-open aria-keyshortcuts="/ Control+K Meta+K">{{ icon "search" }}<span>Search the documentation</span><kbd aria-hidden="true">/</kbd></a>
+<a class="nf-search" href="{{ url "/features/" }}" data-search-open aria-keyshortcuts="/ Control+K Meta+K">{{ icon "search" }}<span>Search the docs</span><kbd aria-hidden="true">/</kbd></a>
 <div class="nf-popular">
-  <p class="nf-popular-title" id="nf-popular">Popular pages</p>
+  <p class="nf-popular-title" id="nf-popular">Hop to a known shore</p>
   <ul class="nf-chips" aria-labelledby="nf-popular">
     <li><a class="chip chip-pink" href="{{ url "/getting-started/" }}">{{ icon "rocket" }}Getting started</a></li>
     <li><a class="chip chip-yellow" href="{{ url "/proxy-and-tls/" }}">{{ icon "lock" }}Proxy and TLS</a></li>
@@ -22,8 +26,4 @@ js: [js/pages.js]
     <li><a class="chip chip-grape" href="{{ url "/features/" }}">{{ icon "layout-grid" }}All features</a></li>
     <li><a class="chip chip-pink" href="{{ url "/compare/" }}">{{ icon "scale" }}Compare</a></li>
   </ul>
-</div>
-<div class="nf-actions">
-  <a class="btn-primary" href="{{ url "/" }}">{{ icon "house" }}Home</a>
-  <a class="btn-ghost" href="{{ .Site.Parent }}">{{ icon "arrow-left" }}Back to veyal</a>
 </div>

@@ -6,6 +6,7 @@ package control
 
 import (
 	"bytes"
+	"context"
 	"database/sql"
 	"embed"
 	"encoding/json"
@@ -21,6 +22,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -31,12 +33,14 @@ import (
 	"github.com/Veyal/interseptor/internal/abilities"
 	"github.com/Veyal/interseptor/internal/bind"
 	"github.com/Veyal/interseptor/internal/capture"
+	"github.com/Veyal/interseptor/internal/dnsroute"
 	"github.com/Veyal/interseptor/internal/intercept"
 	"github.com/Veyal/interseptor/internal/intruder"
 	"github.com/Veyal/interseptor/internal/mcp"
 	"github.com/Veyal/interseptor/internal/oob"
 	"github.com/Veyal/interseptor/internal/proc"
 	"github.com/Veyal/interseptor/internal/proxy"
+	"github.com/Veyal/interseptor/internal/renderbrowser"
 	"github.com/Veyal/interseptor/internal/scope"
 	"github.com/Veyal/interseptor/internal/scriptworker"
 	"github.com/Veyal/interseptor/internal/sender"
@@ -86,6 +90,26 @@ type Hub struct {
 	Upstream func(string) error
 	// SetUpstreamProxyCA applies PEM trust roots for the chained upstream proxy. Set by cmd.
 	SetUpstreamProxyCA func([]byte) error
+	// DNS applies the custom DNS route to the proxy. Set by cmd; the Sender is
+	// updated by the settings API itself.
+	DNS func(dnsroute.Config)
+	// PrepareRoute validates an upstream proxy, its CA and the DNS route as one
+	// unit on the proxy and returns a publish func that cannot fail. Set by cmd.
+	// The settings API publishes it (and the Sender's) only after persistence.
+	// When nil, the standalone Upstream/SetUpstreamProxyCA/DNS hooks are used
+	// (tests only; cmd always wires PrepareRoute).
+	PrepareRoute func(raw string, ca []byte, cfg dnsroute.Config) (func(), error)
+	// settingsMu serializes PUT /api/settings plan+commit so the combined
+	// upstream/DNS validation reads and writes one consistent snapshot.
+	settingsMu sync.Mutex
+	// protMu guards prot: listener addresses that are treated as this tool's own
+	// during a live rebind (old and new), so a listener that is already serving
+	// is never missing from the self-guard sets. selfDrainGrace is how long a
+	// protection outlives the rebind (the old listener drains for 5s).
+	protMu             sync.Mutex
+	prot               map[uint64][]string
+	protSeq            uint64
+	selfDrainGrace     time.Duration
 	setSetting         func(string, string) error
 	setSettings        func(map[string]string) error
 	sysProxyEnable     func(string, int) error
@@ -98,6 +122,11 @@ type Hub struct {
 	// handler is testable without launching a real browser.
 	launchTestBrowser    func(proxy string) (testbrowser.LaunchResult, error)
 	testBrowserAvailable func() bool
+	// renderBrowserFunc renders a captured response in a real headless Chrome
+	// (internal/renderbrowser). Nil means renderbrowser.Render; tests override it
+	// so the handler runs without a browser and launch/discovery failures can be
+	// produced deliberately.
+	renderBrowserFunc func(context.Context, renderbrowser.Options) (renderbrowser.Evidence, error)
 	// SetCaptureScopeOnly toggles persisting only in-scope traffic. Set by cmd.
 	SetCaptureScopeOnly func(bool)
 	// SetSuppressBrowserTelemetry toggles suppression of known Chrome/Firefox
@@ -441,6 +470,8 @@ type settingsJSON struct {
 	UpstreamProxy              string   `json:"upstreamProxy"` // password removed; see UpstreamProxyPasswordSet
 	UpstreamProxyPasswordSet   bool     `json:"upstreamProxyPasswordSet"`
 	UpstreamProxyCA            string   `json:"upstreamProxyCA"`
+	DNSServer                  string   `json:"dnsServer"`
+	DNSViaProxy                bool     `json:"dnsViaProxy"`
 	OobEnabled                 bool     `json:"oobEnabled"`
 	CaptureScopeOnly           bool     `json:"captureScopeOnly"`
 	SuppressBrowserTelemetry   bool     `json:"suppressBrowserTelemetry"`
@@ -1810,6 +1841,62 @@ func (h *Hub) SetSelfAddr(addr string) {
 	h.selfAddr.Store(&addr)
 }
 
+// protectSelfAddrs marks addrs as own listeners until the returned release is
+// called. SyncSelfPorts, when set, is invoked so the proxy's set widens first.
+func (h *Hub) protectSelfAddrs(addrs []string) (release func(after time.Duration)) {
+	h.protMu.Lock()
+	if h.prot == nil {
+		h.prot = map[uint64][]string{}
+	}
+	h.protSeq++
+	id := h.protSeq
+	h.prot[id] = append([]string(nil), addrs...)
+	h.protMu.Unlock()
+	if h.SyncSelfPorts != nil {
+		h.SyncSelfPorts()
+	}
+	return func(after time.Duration) {
+		drop := func() {
+			h.protMu.Lock()
+			delete(h.prot, id)
+			h.protMu.Unlock()
+			if h.SyncSelfPorts != nil {
+				h.SyncSelfPorts()
+			}
+		}
+		if after <= 0 {
+			drop()
+			return
+		}
+		time.AfterFunc(after, drop)
+	}
+}
+
+// ProtectedSelfAddrs lists listener addresses currently protected by a live
+// rebind. cmd folds them into the proxy's own-port set.
+func (h *Hub) ProtectedSelfAddrs() []string { return h.protectedSelfAddrs() }
+
+func (h *Hub) protectedSelfAddrs() []string {
+	h.protMu.Lock()
+	defer h.protMu.Unlock()
+	var out []string
+	for _, a := range h.prot {
+		out = append(out, a...)
+	}
+	return out
+}
+
+func (h *Hub) isOwnListenerPort(port int) bool {
+	return slices.Contains(h.ownListenerPorts(), port)
+}
+
+func (h *Hub) drainGrace() time.Duration {
+	if h.selfDrainGrace > 0 {
+		return h.selfDrainGrace
+	}
+	return 6 * time.Second
+}
+
 func (h *Hub) GetSelfAddr() string {
 	if p := h.selfAddr.Load(); p != nil {
 		return *p
@@ -1879,6 +1966,8 @@ func (h *settingsAPI) getSettings(w http.ResponseWriter, r *http.Request) {
 	proxyAuthPassword, _, _ := h.st.GetSetting(proxyAuthPasswordKey)
 	upPasswordRemoved, _, _ := h.st.GetSetting(upstreamPasswordRemovedKey)
 	up, upPasswordSet := redactUpstreamPassword(up)
+	dnsServer, _, _ := h.st.GetSetting(dnsServerKey)
+	dnsVia, _, _ := h.st.GetSetting(dnsViaProxyKey)
 	proxyAddrs := h.currentProxyAddrs()
 	deviceEP := h.resolveDeviceEndpoint()
 	passwordSet := proxyAuthPassword != ""
@@ -1886,7 +1975,7 @@ func (h *settingsAPI) getSettings(w http.ResponseWriter, r *http.Request) {
 		ProxyAddr: displayProxyAddrs(proxyAddrs), ProxyAddrs: proxyAddrs,
 		DeviceProxy: deviceEP.Endpoint, DeviceProxyMode: loadDeviceProxyMode(h.st),
 		ControlAddr: h.currentControlAddr(), InterceptEnabled: h.eng != nil && h.eng.Enabled(),
-		UpstreamProxy: up, UpstreamProxyPasswordSet: upPasswordSet, UpstreamProxyCA: upCA, OobEnabled: h.oobEnabled(),
+		UpstreamProxy: up, UpstreamProxyPasswordSet: upPasswordSet, UpstreamProxyCA: upCA, DNSServer: dnsServer, DNSViaProxy: dnsVia == "1", OobEnabled: h.oobEnabled(),
 		CaptureScopeOnly: ResolveCaptureScopeOnly(scopeOnly, scopeOnlySet, h.sc.HasIncludes()), SuppressBrowserTelemetry: suppressTelemetryOn,
 		SuppressAndroidTelemetry: suppressAndroidOn, InvisibleProxy: invisibleProxy == "1",
 		FindingsUIEditing: findingsUIEditing != "0",
@@ -1922,6 +2011,94 @@ func (h *Hub) ConfigureSenderUpstreamProxyCA(value []byte) error {
 	return h.snd.SetUpstreamProxyCA(value)
 }
 
+const (
+	dnsServerKey   = "upstream.dnsServer"
+	dnsViaProxyKey = "upstream.dnsViaProxy"
+)
+
+// SavedRoute is the persisted second-hop route: upstream proxy, its CA, and
+// the DNS route. It is always read as one snapshot and validated together.
+type SavedRoute struct {
+	Upstream string
+	CA       []byte
+	DNS      dnsroute.Config
+}
+
+var savedRouteKeys = []string{"upstream.proxy", "upstream.proxyCA", dnsServerKey, dnsViaProxyKey}
+
+// LoadSavedRoute reads the four related settings in one query and validates
+// them. Read and validation errors are returned: callers must not fall back to
+// direct routing or system DNS.
+func LoadSavedRoute(st *store.Store) (SavedRoute, error) {
+	m, err := st.GetSettings(savedRouteKeys...)
+	if err != nil {
+		return SavedRoute{}, fmt.Errorf("read saved route settings: %w", err)
+	}
+	via, err := parseStoredFlag(m[dnsViaProxyKey], hasKey(m, dnsViaProxyKey))
+	if err != nil {
+		return SavedRoute{}, fmt.Errorf("saved %s: %w", dnsViaProxyKey, err)
+	}
+	cfg, err := validateDNSRoute(m[dnsServerKey], via, m["upstream.proxy"])
+	if err != nil {
+		return SavedRoute{}, err
+	}
+	return SavedRoute{Upstream: m["upstream.proxy"], CA: []byte(strings.TrimSpace(m["upstream.proxyCA"])), DNS: cfg}, nil
+}
+
+func hasKey(m map[string]string, k string) bool { _, ok := m[k]; return ok }
+
+// LoadDNSRoute is LoadSavedRoute's DNS part for callers with a plain getter.
+func LoadDNSRoute(get func(string) (string, bool, error)) (dnsroute.Config, error) {
+	m := map[string]string{}
+	for _, k := range savedRouteKeys {
+		v, ok, err := get(k)
+		if err != nil {
+			return dnsroute.Config{}, err
+		}
+		if ok {
+			m[k] = v
+		}
+	}
+	via, err := parseStoredFlag(m[dnsViaProxyKey], hasKey(m, dnsViaProxyKey))
+	if err != nil {
+		return dnsroute.Config{}, fmt.Errorf("saved %s: %w", dnsViaProxyKey, err)
+	}
+	return validateDNSRoute(m[dnsServerKey], via, m["upstream.proxy"])
+}
+
+// parseStoredFlag accepts only the values settingFlag writes. A missing key is
+// off; a present key must be exactly "0" or "1". A malformed or empty value is
+// an error, never "off", so a corrupt dnsViaProxy cannot silently send lookups
+// around the upstream proxy.
+func parseStoredFlag(v string, present bool) (bool, error) {
+	if !present {
+		return false, nil
+	}
+	switch v {
+	case "0":
+		return false, nil
+	case "1":
+		return true, nil
+	}
+	return false, fmt.Errorf("malformed value %q", v)
+}
+
+func validateDNSRoute(server string, via bool, upstream string) (dnsroute.Config, error) {
+	cfg, err := dnsroute.Parse(server, via)
+	if err != nil {
+		return dnsroute.Config{}, fmt.Errorf("dns: %w", err)
+	}
+	if cfg.ViaProxy && strings.TrimSpace(upstream) == "" {
+		return dnsroute.Config{}, errors.New("dnsViaProxy requires an upstream proxy; clear dnsViaProxy before removing the upstream proxy")
+	}
+	return cfg, nil
+}
+
+// PrepareSenderRoute validates a route for the Sender without publishing it.
+func (h *Hub) PrepareSenderRoute(raw string, ca []byte, c dnsroute.Config) (func(), error) {
+	return h.snd.PrepareRoute(raw, ca, c)
+}
+
 func validateProxyBasicAuth(enabled bool, user, password string) error {
 	if strings.ContainsAny(user, "\r\n\x00:") || strings.ContainsAny(password, "\r\n\x00") {
 		return errors.New("proxy authentication rejects newlines and a colon in the username")
@@ -1947,6 +2124,8 @@ type settingsPut struct {
 	// GET returned, possibly with the username edited).
 	UpstreamProxyKeepPassword  bool      `json:"upstreamProxyKeepPassword"`
 	UpstreamProxyCA            *string   `json:"upstreamProxyCA"`
+	DNSServer                  *string   `json:"dnsServer"`
+	DNSViaProxy                *bool     `json:"dnsViaProxy"`
 	OobEnabled                 *bool     `json:"oobEnabled"`
 	CaptureScopeOnly           *bool     `json:"captureScopeOnly"`
 	SuppressBrowserTelemetry   *bool     `json:"suppressBrowserTelemetry"`
@@ -2035,13 +2214,11 @@ func (h *settingsAPI) planSettingsUpdate(in *settingsPut, agentCaller bool) (*se
 	if err := h.planProxyBasicAuth(u, in.ProxyAuthEnabled, in.ProxyAuthUser, in.ProxyAuthPassword); err != nil {
 		return nil, err
 	}
-	if err := h.planUpstreamProxyCA(u, in.UpstreamProxyCA); err != nil {
-		return nil, err
-	}
-	// The agent channel gets the masked upstream URL back and may replay it
-	// verbatim; that must never erase the stored password. The UI states its
-	// intent explicitly through upstreamProxyKeepPassword.
-	if err := h.planUpstreamProxy(u, in.UpstreamProxy, in.UpstreamProxyKeepPassword, agentCaller); err != nil {
+	if h.PrepareRoute != nil {
+		if err := h.planRoute(u, in, agentCaller); err != nil {
+			return nil, err
+		}
+	} else if err := h.planLegacyRoute(u, in, agentCaller); err != nil {
 		return nil, err
 	}
 	if err := h.planProxyAddrs(u, in.ProxyAddrs, in.ProxyAddr); err != nil {
@@ -2051,6 +2228,20 @@ func (h *settingsAPI) planSettingsUpdate(in *settingsPut, agentCaller bool) (*se
 		return nil, err
 	}
 	return u, nil
+}
+
+// planLegacyRoute is the hook-based path used when Hub.PrepareRoute is unset.
+func (h *settingsAPI) planLegacyRoute(u *settingsUpdate, in *settingsPut, agentCaller bool) error {
+	if err := h.planUpstreamProxyCA(u, in.UpstreamProxyCA); err != nil {
+		return err
+	}
+	// The agent channel gets the masked upstream URL back and may replay it
+	// verbatim; that must never erase the stored password. The UI states its
+	// intent explicitly through upstreamProxyKeepPassword.
+	if err := h.planUpstreamProxy(u, in.UpstreamProxy, in.UpstreamProxyKeepPassword, agentCaller); err != nil {
+		return err
+	}
+	return h.planDNS(u, in.DNSServer, in.DNSViaProxy, in.UpstreamProxy != nil)
 }
 
 func (h *settingsAPI) planProxyBasicAuth(u *settingsUpdate, enabled *bool, user, password *string) error {
@@ -2124,14 +2315,13 @@ func (h *settingsAPI) planUpstreamProxyCA(u *settingsUpdate, raw *string) error 
 	return nil
 }
 
-func (h *settingsAPI) planUpstreamProxy(u *settingsUpdate, raw *string, keepPassword, preserveMasked bool) error {
-	if raw == nil {
-		return nil
-	}
-	value := *raw
-	previous, _, err := h.st.GetSetting("upstream.proxy")
+// resolveUpstream returns the upstream URL a request would store, plus the
+// stored one.
+func (h *settingsAPI) resolveUpstream(raw string, keepPassword, preserveMasked bool) (value, previous string, err error) {
+	value = raw
+	previous, _, err = h.st.GetSetting("upstream.proxy")
 	if err != nil {
-		return err
+		return "", "", err
 	}
 	if keepPassword {
 		value = keepUpstreamPassword(value, previous)
@@ -2141,6 +2331,17 @@ func (h *settingsAPI) planUpstreamProxy(u *settingsUpdate, raw *string, keepPass
 	// password. Only the exact emitted mask is treated this way.
 	if preserveMasked && value != previous && value == maskUpstreamUserInfo(previous) {
 		value = previous
+	}
+	return value, previous, nil
+}
+
+func (h *settingsAPI) planUpstreamProxy(u *settingsUpdate, raw *string, keepPassword, preserveMasked bool) error {
+	if raw == nil {
+		return nil
+	}
+	value, previous, err := h.resolveUpstream(*raw, keepPassword, preserveMasked)
+	if err != nil {
+		return err
 	}
 	u.values["upstream.proxy"] = value
 	u.values[upstreamPasswordRemovedKey] = "" // an explicit save settles the backup gap
@@ -2165,6 +2366,144 @@ func (h *settingsAPI) planUpstreamProxy(u *settingsUpdate, raw *string, keepPass
 		},
 	})
 	return nil
+}
+
+// planDNS validates the DNS route against the effective upstream proxy (the
+// value in this request, else the stored one) and applies it to the Sender and
+// proxy. It runs when either DNS field or the upstream proxy changes, so
+// removing the proxy while dnsViaProxy stays on is rejected.
+func (h *settingsAPI) planDNS(u *settingsUpdate, server *string, via *bool, upstreamChanged bool) error {
+	if server == nil && via == nil && !upstreamChanged {
+		return nil
+	}
+	prevServer, _, err := h.st.GetSetting(dnsServerKey)
+	if err != nil {
+		return err
+	}
+	prevVia, prevViaOK, err := h.st.GetSetting(dnsViaProxyKey)
+	if err != nil {
+		return err
+	}
+	upstream, hasUp := u.values["upstream.proxy"]
+	if !hasUp {
+		if upstream, _, err = h.st.GetSetting("upstream.proxy"); err != nil {
+			return err
+		}
+	}
+	curVia := false
+	if via == nil { // an explicit value in the request replaces a bad stored one
+		if curVia, err = parseStoredFlag(prevVia, prevViaOK); err != nil {
+			return settingsBadRequest(fmt.Errorf("saved %s: %w", dnsViaProxyKey, err))
+		}
+	}
+	curServer := prevServer
+	if server != nil {
+		curServer = *server
+	}
+	if via != nil {
+		curVia = *via
+	}
+	cfg, err := validateDNSRoute(curServer, curVia, upstream)
+	if err != nil {
+		return settingsBadRequest(err)
+	}
+	if server == nil && via == nil {
+		return nil // upstream-only change that keeps the stored route valid
+	}
+	u.values[dnsServerKey] = cfg.Server
+	u.values[dnsViaProxyKey] = settingFlag(cfg.ViaProxy)
+	// Applied only after the batch is persisted (SetDNS cannot fail), so a
+	// rejected request never exposes a half-applied route.
+	u.apply = append(u.apply, func() {
+		h.snd.SetDNS(cfg)
+		if h.DNS != nil {
+			h.DNS(cfg)
+		}
+	})
+	return nil
+}
+
+// planRoute validates the merged upstream proxy, CA and DNS route without
+// publishing anything, then queues one publish step that runs only after the
+// settings batch is persisted. A rejected or failed request therefore never
+// changes live routing, and traffic never sees a mixed upstream/DNS state.
+func (h *settingsAPI) planRoute(u *settingsUpdate, in *settingsPut, agentCaller bool) error {
+	if in.UpstreamProxy == nil && in.UpstreamProxyCA == nil && in.DNSServer == nil && in.DNSViaProxy == nil {
+		return nil
+	}
+	upstream, _, err := h.st.GetSetting("upstream.proxy")
+	if err != nil {
+		return err
+	}
+	if in.UpstreamProxy != nil {
+		if upstream, _, err = h.resolveUpstream(*in.UpstreamProxy, in.UpstreamProxyKeepPassword, agentCaller); err != nil {
+			return err
+		}
+		u.values["upstream.proxy"] = upstream
+		u.values[upstreamPasswordRemovedKey] = "" // an explicit save settles the backup gap
+	}
+	ca, _, err := h.st.GetSetting("upstream.proxyCA")
+	if err != nil {
+		return err
+	}
+	if in.UpstreamProxyCA != nil {
+		ca = strings.TrimSpace(*in.UpstreamProxyCA)
+		u.values["upstream.proxyCA"] = ca
+	}
+	cfg, err := h.mergedDNS(u, in.DNSServer, in.DNSViaProxy, upstream)
+	if err != nil {
+		return err
+	}
+	redact := func(err error) error {
+		msg := err.Error()
+		if u, perr := url.Parse(upstream); perr == nil && u.User != nil {
+			if pw, ok := u.User.Password(); ok && pw != "" {
+				msg = strings.ReplaceAll(msg, pw, "***")
+			}
+		}
+		return settingsBadRequest(errors.New(msg))
+	}
+	sndApply, err := h.snd.PrepareRoute(upstream, []byte(ca), cfg)
+	if err != nil {
+		return redact(err)
+	}
+	proxyApply, err := h.PrepareRoute(upstream, []byte(ca), cfg)
+	if err != nil {
+		return redact(err)
+	}
+	u.apply = append(u.apply, func() { proxyApply(); sndApply() })
+	return nil
+}
+
+// mergedDNS merges the request's DNS fields over the stored ones (strictly
+// parsed), validates them against the effective upstream, and records the
+// values to persist.
+func (h *settingsAPI) mergedDNS(u *settingsUpdate, server *string, via *bool, upstream string) (dnsroute.Config, error) {
+	m, err := h.st.GetSettings(dnsServerKey, dnsViaProxyKey)
+	if err != nil {
+		return dnsroute.Config{}, err
+	}
+	curServer := m[dnsServerKey]
+	curVia := false
+	if via == nil { // an explicit value replaces a bad stored one
+		if curVia, err = parseStoredFlag(m[dnsViaProxyKey], hasKey(m, dnsViaProxyKey)); err != nil {
+			return dnsroute.Config{}, settingsBadRequest(fmt.Errorf("saved %s: %w", dnsViaProxyKey, err))
+		}
+	} else {
+		curVia = *via
+	}
+	if server != nil {
+		curServer = *server
+	}
+	cfg, err := validateDNSRoute(curServer, curVia, upstream)
+	if err != nil {
+		return dnsroute.Config{}, settingsBadRequest(err)
+	}
+	if server != nil || via != nil {
+		u.values[dnsServerKey] = cfg.Server
+		u.values[dnsViaProxyKey] = settingFlag(cfg.ViaProxy)
+	}
+	return cfg, nil
 }
 
 func (h *settingsAPI) rebindProxyAddrs(addrs []string) error {
@@ -2194,18 +2533,33 @@ func (h *settingsAPI) planProxyAddrs(u *settingsUpdate, addrs []string, addr str
 	}
 	u.values["proxy.addrs"] = formatProxyAddrs(addrs)
 	u.values["proxy.addr"] = addrs[0]
+	var release func(time.Duration)
 	u.runtime = append(u.runtime, settingsRuntimeStep{
 		do: func() error {
+			// Old and new addresses are own listeners before the new one serves.
+			release = h.protectSelfAddrs(append(append([]string(nil), previous...), addrs...))
 			if err := h.rebindProxyAddrs(addrs); err != nil {
+				release(0)
+				release = nil
 				return fmt.Errorf("rebind failed: %w", err)
 			}
 			return nil
 		},
-		undo: func() { _ = h.rebindProxyAddrs(previous) },
+		undo: func() {
+			_ = h.rebindProxyAddrs(previous)
+			if release != nil {
+				release(h.drainGrace()) // the new listener drains after rollback
+			}
+		},
 	})
-	if h.SyncSelfPorts != nil {
-		u.apply = append(u.apply, h.SyncSelfPorts)
-	}
+	u.apply = append(u.apply, func() {
+		if h.SyncSelfPorts != nil {
+			h.SyncSelfPorts()
+		}
+		if release != nil {
+			release(h.drainGrace()) // the old listener drains
+		}
+	})
 	return nil
 }
 
@@ -2221,21 +2575,35 @@ func (h *settingsAPI) planControlAddr(u *settingsUpdate, addr string) error {
 		return settingsBadRequest(errors.New("control bind address must be loopback (127.0.0.1/localhost/::1); external bind is disabled (INTERSEPTOR_ALLOW_EXTERNAL_BIND=0)"))
 	}
 	u.values["control.addr"] = addr
+	var release func(time.Duration)
 	if h.ctrlRebind != nil {
 		u.runtime = append(u.runtime, settingsRuntimeStep{
 			do: func() error {
+				release = h.protectSelfAddrs([]string{previous, addr})
 				if err := h.ctrlRebind.Rebind(addr); err != nil {
+					release(0)
+					release = nil
 					return fmt.Errorf("control rebind failed: %w", err)
 				}
 				return nil
 			},
-			undo: func() { _ = h.ctrlRebind.Rebind(previous) },
+			undo: func() {
+				_ = h.ctrlRebind.Rebind(previous)
+				if release != nil {
+					release(h.drainGrace())
+				}
+			},
 		})
 	}
-	u.apply = append(u.apply, func() { h.SetSelfAddr(addr) })
-	if h.SyncSelfPorts != nil {
-		u.apply = append(u.apply, h.SyncSelfPorts)
-	}
+	u.apply = append(u.apply, func() {
+		h.SetSelfAddr(addr)
+		if h.SyncSelfPorts != nil {
+			h.SyncSelfPorts()
+		}
+		if release != nil {
+			release(h.drainGrace())
+		}
+	})
 	return nil
 }
 
@@ -2289,10 +2657,12 @@ func (h *settingsAPI) putSettings(w http.ResponseWriter, r *http.Request) {
 	if !decodeLimitedJSON(w, r, maxRequestBody, &in) {
 		return
 	}
+	h.settingsMu.Lock()
 	u, err := h.planSettingsUpdate(&in, isAISource(r) || bearerToken(r) != "")
 	if err == nil {
 		err = h.commitSettingsUpdate(u)
 	}
+	h.settingsMu.Unlock()
 	if err != nil {
 		writeSettingsUpdateErr(w, err)
 		return

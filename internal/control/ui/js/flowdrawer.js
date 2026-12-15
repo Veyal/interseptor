@@ -77,6 +77,8 @@ const bodyDeps = {
   isBinaryMime,
   headerText: (detail, side, variant = cur.variant) => headerBlockText(detail, side, variant),
   renderHTML: (raw, url) => renderHTMLResponse(raw, url),
+  // Enables the response view's "Browser render" action (browserrender.js).
+  browserRender: true,
 };
 const rawStore = () => (cur.variant === 'original' ? cur.rawOrig : cur.raw);
 const flowView = () => ({ resView: cur.resView, id: cur.id, detail: cur.detail, variant: cur.variant, raw: rawStore(), ws: cur.ws, timeline: cur.timeline, auth: cur.auth });
@@ -110,8 +112,19 @@ function paintBody() {
   if (finder.isOpen()) finder.refresh(); // marks died with the old markup
 }
 
-// The HTML Response Raw/Render toggle lives inside the body markup.
+// The HTML Response Raw/Render toggle lives inside the body markup, and the
+// Browser render action opens the real-browser evidence panel.
 $('#fdBody').addEventListener('click', (e) => {
+  const render = e.target.closest && e.target.closest('button[data-fd-browser-render]');
+  if (render) {
+    if (!cur.id) return;
+    render.disabled = true;
+    import('./browserrender.js')
+      .then((m) => m.openBrowserRender(cur.id, { opener: render }))
+      .catch((err) => toastError('Browser render', err))
+      .finally(() => { render.disabled = false; });
+    return;
+  }
   const b = e.target.closest && e.target.closest('button[data-fd-res-view]');
   if (!b || cur.tab !== 'response') return;
   cur.resView = b.dataset.fdResView === 'render' ? 'render' : 'raw';

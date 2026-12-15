@@ -62,7 +62,7 @@ func TestEvidenceRenderToolsListed(t *testing.T) {
 		}
 	}
 	props = toolProperties(t, s, "render_evidence")
-	for _, k := range []string{"kind", "findingId", "caption", "runId", "flowIdA", "flowIdB", "flowIds", "findingIds"} {
+	for _, k := range []string{"kind", "findingId", "caption", "runId", "flowIdA", "flowIdB", "labelA", "labelB", "ignoreVolatile", "side", "flowIds", "findingIds"} {
 		if props[k] == nil {
 			t.Errorf("render_evidence missing %s", k)
 		}
@@ -232,5 +232,88 @@ func TestRenderEvidenceForwardsIncludeBody(t *testing.T) {
 	}
 	if got[1].body["includeBody"] != true {
 		t.Fatalf("body %+v", got[1].body)
+	}
+}
+
+func TestRenderEvidenceFlowCompare(t *testing.T) {
+	var got []evReq
+	s := evidenceServer(t, &got, func(r *http.Request) string {
+		if r.Method == http.MethodGet {
+			return evJSON()
+		}
+		return `{"id":9}`
+	})
+	out, err := s.Call("render_evidence", map[string]any{
+		"kind": "flow_compare", "flowIdA": 4, "flowIdB": 5,
+		"labelA": "User A (owner)", "labelB": "User B (attacker)", "side": "both",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := got[0].query
+	for _, want := range []string{"kind=flow_compare", "flowIdA=4", "flowIdB=5", "labelA=User+A+%28owner%29", "labelB=User+B+%28attacker%29", "side=both"} {
+		if !strings.Contains(q, want) {
+			t.Fatalf("query %q lacks %q", q, want)
+		}
+	}
+	if strings.Contains(q, "ignore=") {
+		t.Fatalf("ignore must be omitted unless asked for: %q", q)
+	}
+	if !strings.Contains(out, "Timeline of 5 requests.") {
+		t.Fatalf("alt missing: %s", out)
+	}
+
+	// ignoreVolatile is forwarded both ways: false asks the server to compare
+	// volatile values instead of ignoring them.
+	if _, err := s.Call("render_evidence", map[string]any{"kind": "flow_compare", "flowIdA": 4, "flowIdB": 5, "ignoreVolatile": false}); err != nil {
+		t.Fatal(err)
+	}
+	if q := got[1].query; !strings.Contains(q, "ignore=false") {
+		t.Fatalf("ignoreVolatile=false query = %q", q)
+	}
+	if _, err := s.Call("render_evidence", map[string]any{"kind": "flow_compare", "flowIdA": 4, "flowIdB": 5, "ignoreVolatile": true, "findingId": 9, "caption": "c"}); err != nil {
+		t.Fatal(err)
+	}
+	g := got[2]
+	if g.method != http.MethodPost || g.path != "/api/findings/9/evidence-render" || g.body["kind"] != "flow_compare" {
+		t.Fatalf("attach request = %+v", g)
+	}
+	if g.body["labelA"] != nil || g.body["ignoreVolatile"] != true {
+		t.Fatalf("attach body = %+v", g.body)
+	}
+	if _, err := s.Call("render_evidence", map[string]any{"kind": "flow_compare", "flowIdA": 4, "flowIdB": 5, "labelA": "A", "labelB": "B", "side": "req", "findingId": 9}); err != nil {
+		t.Fatal(err)
+	}
+	g = got[3]
+	if g.body["labelA"] != "A" || g.body["labelB"] != "B" || g.body["side"] != "req" {
+		t.Fatalf("attach compare fields = %+v", g.body)
+	}
+}
+
+func TestRenderEvidenceFlowCompareForwardsScale(t *testing.T) {
+	var got []evReq
+	s := evidenceServer(t, &got, func(r *http.Request) string {
+		if r.Method == http.MethodGet {
+			return evJSON()
+		}
+		return `{"id":9}`
+	})
+	if _, err := s.Call("render_evidence", map[string]any{"kind": "flow_compare", "flowIdA": 4, "flowIdB": 5, "scale": 2}); err != nil {
+		t.Fatal(err)
+	}
+	if q := got[0].query; !strings.Contains(q, "scale=2") {
+		t.Fatalf("query %q lacks scale=2", q)
+	}
+	if _, err := s.Call("render_evidence", map[string]any{"kind": "flow_compare", "flowIdA": 4, "flowIdB": 5}); err != nil {
+		t.Fatal(err)
+	}
+	if q := got[1].query; strings.Contains(q, "scale=") {
+		t.Fatalf("scale must be omitted unless asked for: %q", q)
+	}
+	if _, err := s.Call("render_evidence", map[string]any{"kind": "flow_compare", "flowIdA": 4, "flowIdB": 5, "scale": 3, "findingId": 9}); err != nil {
+		t.Fatal(err)
+	}
+	if v, ok := got[2].body["scale"].(float64); !ok || v != 3 {
+		t.Fatalf("attach body scale = %#v", got[2].body["scale"])
 	}
 }

@@ -1,17 +1,46 @@
-/* Landing page. Composes the tokens and primitives in site.css and never introduces a
-   colour, radius, shadow or font. Bands carry the hierarchy: Sky hero, Dream Night product
-   band, Blush and Cloud reading bands. The one bold moment is Kirby inhaling a request in
-   the hero tray; every other section stays still unless the reader touches it.
-   Fallbacks for readers without JavaScript key on html:not(.js); the head
-   partial adds the js class before first paint. Section order: DESIGN.md §5. */
+/* Landing page, Packet Isles. A map-first hero (sky, headline, painted floating-island map with
+   three signs), then every chapter is a floating place: a raised, translucent panel at its own
+   depth over the fixed world scene, reached through the island hopper. Composes the tokens in site.css.
+   Fallbacks for readers without JavaScript key on html:not(.js); the head partial adds the js
+   class before first paint. Section order: DESIGN.md §5. */
 
 /* ---------- Section frame ---------- */
 .lp { display: block; }
-.lp-hero,
-.lp-section { padding-block: clamp(var(--space-8), 2.5rem + 6vw, var(--space-9)); }
-.lp-band { background-color: var(--bg-band); }
-.lp-night { position: relative; overflow: hidden; }
-.lp-night > .wrap { position: relative; z-index: 1; }
+.lp-section { padding-block: clamp(var(--space-5), 1rem + 3vw, var(--space-8)); }
+.lp-band { background: none; }
+
+/* Floating panel: the content of every section sits on a raised, slightly see-through slab. */
+.lp-section > .wrap {
+  position: relative;
+  width: calc(100% - 2 * var(--gutter));
+  max-width: var(--sheet-w, 1040px);
+  padding: clamp(var(--space-5), 1rem + 3.5vw, var(--space-8)) clamp(var(--space-4), 0.5rem + 4vw, var(--space-8));
+  border: 4px solid var(--isle-panel-edge);
+  border-radius: clamp(28px, 4vw, 44px);
+  /* A lighter sheet: the world shows through the edges and the gaps between places. */
+  background: color-mix(in srgb, var(--isle-raise) 86%, transparent);
+  box-shadow: 0 10px 0 var(--isle-drop), 0 36px 60px -24px rgb(25 41 84 / 0.4);
+  -webkit-backdrop-filter: blur(14px) saturate(1.25);
+  backdrop-filter: blur(14px) saturate(1.25);
+}
+:root { --isle-panel-edge: #fff; }
+:root[data-theme='dark'] { --isle-panel-edge: color-mix(in srgb, #fff 24%, transparent); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --isle-panel-edge: color-mix(in srgb, #fff 24%, transparent); } }
+.lp-section > .wrap:is(.lp-agents, .lp-faq-grid) { display: grid; }
+/* Every place floats its panels in a local perspective on the way to the world scene. */
+.lp-section { perspective: 1500px; perspective-origin: 50% 32%; }
+.lp-section > .wrap { transform: translate3d(var(--sheet-x, 0px), 0, var(--sheet-z, 24px)); }
+/* Raised tiles inside a slab: a flat ledge under each, like the header pills. */
+.lp-ability, .lp-faq-item, .lp-stats, .lp-belt, .lp-agents-core, .ca-preview, .ca-arena, .demo-chapters > li, .tray-hold {
+  box-shadow: 0 4px 0 var(--isle-drop);
+}
+.lp-section :is(h2, h3) { color: var(--fg); }
+.lp-head h2, .lp-install h2, .lp-agents-main h2 { font-weight: 700; letter-spacing: -0.015em; }
+.lp-head h2::after {
+  content: ''; display: block; width: 4.5rem; height: 12px; margin-top: var(--space-3);
+  background: radial-gradient(circle, var(--isle-sun) 0 4px, transparent 4.5px) 0 50% / 18px 12px repeat-x; /* dotted route */
+}
+.lp-install h2::after { margin-inline: auto; }
 .lp-head { max-width: 46rem; margin-bottom: var(--space-7); }
 .lp-head .lede { margin-top: var(--space-3); }
 .lp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
@@ -51,52 +80,200 @@
 .lp-prompt { color: var(--tok-prompt); user-select: none; }
 .lp-cmd-body .tok-comment { color: var(--tok-comment); }
 
-/* ---------- Hero ---------- */
+/* ---------- Hero: sky, headline, painted map ---------- */
 .lp-hero {
+  --hero-straw: #e11d5a;
   position: relative; isolation: isolate; overflow: hidden;
-  padding-block: clamp(var(--space-7), 1.5rem + 3vw, 4.5rem) clamp(7rem, 6rem + 6vw, 10rem);
-  background: var(--sky);
-  color: var(--plum);
+  margin-top: calc(-1 * var(--header-h));
+  padding-top: calc(var(--header-h) + clamp(var(--space-3), 2.4vh, var(--space-5)));
+  /* Flat --isle-sky behind the header, then deepening to the map's own sky so the two meet. */
+  --hero-deep: #33a9fc;
+  background: linear-gradient(180deg, var(--isle-sky) 0, var(--isle-sky) 12%, var(--hero-deep) 62%, var(--hero-deep) 100%);
+  /* The cloud bank dissolves into the world scene instead of ending on a straight line. */
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 45px), transparent 100%);
+  mask-image: linear-gradient(180deg, #000 calc(100% - 45px), transparent 100%);
+  padding-bottom: 0;
+  color: var(--isle-ink);
+  display: flex; flex-direction: column;
 }
-:root[data-theme='dark'] .lp-hero { background: var(--bg); --fg: var(--moon); --fg-muted: var(--lilac); --edge: var(--moon); --focus: var(--warp); color: var(--moon); }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .lp-hero { background: var(--bg); --fg: var(--moon); --fg-muted: var(--lilac); --edge: var(--moon); --focus: var(--warp); color: var(--moon); }
-}
-/* Hero scenery: soft clouds and two Meadow hills, solid shapes with no gradients. */
-.lp-scenery { position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
-.lp-scenery .cloud { position: absolute; height: 34px; border-radius: 999px; background: #fff; opacity: 0.85; }
-.lp-scenery .cloud::before, .lp-scenery .cloud::after { content: ''; position: absolute; bottom: 12px; border-radius: 50%; background: #fff; }
-.lp-scenery .cloud::before { left: 22%; width: 44%; aspect-ratio: 1; }
-.lp-scenery .cloud::after { right: 14%; width: 30%; aspect-ratio: 1; }
-.lp-scenery .c1 { left: 4%; top: 12%; width: 120px; }
-.lp-scenery .c2 { right: 6%; top: 8%; width: 168px; height: 40px; }
-.lp-scenery .hill { position: absolute; bottom: -2px; border-radius: 50% 50% 0 0 / 100% 100% 0 0; }
-.lp-scenery .h1 { left: -8%; width: 62%; height: clamp(70px, 9vw, 120px); background: var(--meadow-shade); }
-.lp-scenery .h2 { right: -10%; width: 70%; height: clamp(54px, 7vw, 96px); background: var(--meadow); }
-:root[data-theme='dark'] .lp-scenery .cloud, :root[data-theme='dark'] .lp-scenery .hill { display: none; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .lp-scenery .cloud, :root:not([data-theme='light']) .lp-scenery .hill { display: none; } }
-.lp-hero > .stars { display: none; z-index: -1; }
+:root[data-theme='dark'] .lp-hero { --focus: var(--warp); --hero-deep: #0b1d64; --hero-straw: #ffadd4; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .lp-hero { --focus: var(--warp); --hero-deep: #0b1d64; --hero-straw: #ffadd4; } }
+.lp-hero > .stars { display: none; z-index: 0; height: 52%; bottom: auto; }
 :root[data-theme='dark'] .lp-hero > .stars { display: block; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .lp-hero > .stars { display: block; } }
-.lp-hero-grid { display: grid; gap: var(--space-7); align-items: center; }
-.lp-hero-copy > * + * { margin-top: var(--space-5); }
-.lp-hero-title { font-size: var(--text-5xl); line-height: 1.02; letter-spacing: -0.015em; }
-.lp-hero-lede { max-width: 36rem; color: var(--plum); }
-:root[data-theme='dark'] .lp-hero-lede { color: var(--lilac); }
-.lp-hero-meta { font-size: var(--text-sm); color: var(--fg-muted); }
-.lp-hero .mono-label { background: rgb(255 255 255 / 0.7); }
-:root[data-theme='dark'] .lp-hero .mono-label { background: var(--night-raised); color: var(--moon); }
-@media (min-width: 960px) {
-  .lp-hero-grid { grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr); gap: clamp(var(--space-6), 4vw, var(--space-8)); }
+.lp-hero > .stars i { width: 12px; height: 12px; }
+.lp-hero > .stars i:nth-child(6) { left: 35%; top: 30%; width: 16px; height: 16px; }
+.lp-hero > .stars i:nth-child(7) { right: 38%; top: 40%; width: 8px; height: 8px; }
+.lp-hero > .stars i:nth-child(8) { left: 14%; top: 52%; width: 10px; height: 10px; }
+
+.lp-hero-sky { position: relative; z-index: 3; display: grid; justify-items: center; gap: 18px; text-align: center; }
+.lp-hero-title {
+  font: 700 clamp(2.5rem, 1.2rem + 4.6vw, 5rem) / 0.98 var(--font-display);
+  letter-spacing: -0.01em;
+  color: #192954;
+  -webkit-text-stroke: 0.2em #fff; paint-order: stroke fill;
+  filter: drop-shadow(0 0.07em 0 rgb(25 41 84 / 0.32));
+  text-wrap: balance;
+  max-width: 14em;
+  margin-bottom: 14px; /* the stroke and ledge hang below the glyphs */
 }
-@media (min-width: 960px) and (max-width: 1199px) {
-  .lp-hero-title { font-size: var(--text-4xl); }
+.lp-hero-line { display: block; }
+.lp-hero-berry { color: var(--hero-straw); }
+/* Phones in light mode show this line over brighter sky art, so deepen the fill locally.
+   Large display text: keep >=3:1 against the sampled sky without touching desktop or dark. */
+@media (max-width: 390px) {
+  :root[data-theme='light'] .lp-hero-berry { color: #c1124a; }
+}
+@media (max-width: 390px) and (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']) .lp-hero-berry { color: #c1124a; }
+}
+/* Dark sky: the title carries its own light fill and a dark keyline, so it never relies on a white stroke. */
+:root[data-theme='dark'] .lp-hero-title { color: #fff7f9; -webkit-text-stroke-color: #10153a; filter: drop-shadow(0 0.07em 0 rgb(0 0 0 / 0.45)); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .lp-hero-title { color: #fff7f9; -webkit-text-stroke-color: #10153a; filter: drop-shadow(0 0.07em 0 rgb(0 0 0 / 0.45)); }
+}
+@media (min-width: 560px) { .lp-hero-line { display: inline; } .lp-hero-title { max-width: 16em; } }
+@media (min-width: 560px) and (max-width: 900px) { .lp-hero-line { display: block; } }
+.lp-hero-lede {
+  max-width: 44rem; margin: 0;
+  padding: 10px 24px 12px;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--isle-raise) 90%, transparent);
+  box-shadow: 0 4px 0 var(--isle-drop);
+  color: var(--isle-ink);
+  font-size: clamp(1rem, 0.9rem + 0.45vw, 1.2rem); line-height: 1.45; font-weight: 500;
+  text-wrap: balance;
+}
+.lp-hero-actions { justify-content: center; gap: var(--space-4); margin-top: var(--space-1); }
+.lp-hero-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 56px; padding: 0 30px;
+  border-radius: 20px;
+  font: 700 1.25rem var(--font-display); color: #192954; text-decoration: none;
+  transition: transform 0.25s var(--spring), box-shadow 0.25s var(--spring);
+}
+.lp-hero-btn-go { background: #ffda55; box-shadow: 0 6px 0 #d49b00; }
+.lp-hero-btn-alt { background: #fff; box-shadow: 0 6px 0 rgb(25 41 84 / 0.28); }
+.lp-hero-btn:hover { text-decoration: none; transform: translateY(-4px) scale(1.04); }
+.lp-hero-btn:active { transform: translateY(5px); box-shadow: 0 1px 0 rgb(25 41 84 / 0.3); }
+.lp-hero-btn:focus-visible { outline: 3px solid #192954; outline-offset: 4px; }
+:root[data-theme='dark'] .lp-hero-btn:focus-visible { outline-color: #ffda55; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .lp-hero-btn:focus-visible { outline-color: #ffda55; } }
+
+/* The map: a 3:1 painted panorama that melts into the sky above it. */
+.isle-map { position: relative; z-index: 2; width: 100%; max-width: 2172px; margin: clamp(-60px, -3.5vw, -16px) auto 0; aspect-ratio: 3 / 1; flex: none; }
+.isle-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 16%); mask-image: linear-gradient(180deg, transparent 0, #000 16%); }
+.isle-img-night { display: none; }
+:root[data-theme='dark'] .isle-img-day { display: none; }
+:root[data-theme='dark'] .isle-img-night { display: block; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .isle-img-day { display: none; }
+  :root:not([data-theme='light']) .isle-img-night { display: block; }
+}
+.isle-signs ol { list-style: none; margin: 0; padding: 0; }
+.isle-sign { position: absolute; top: 58%; z-index: 3; transform: translate(-50%, -50%); }
+.isle-sign-1 { left: 13%; } .isle-sign-2 { left: 50%; } .isle-sign-3 { left: 84%; }
+.isle-sign a { position: relative; display: block; color: #192954; text-decoration: none; transition: transform 0.3s var(--spring); }
+.isle-sign a:hover { text-decoration: none; transform: translateY(-8px) rotate(-1.5deg) scale(1.05); }
+.isle-sign-2 a:hover { transform: translateY(-8px) rotate(1.5deg) scale(1.05); }
+.isle-sign a:focus-visible { outline: 4px solid #192954; outline-offset: 6px; border-radius: 22px; }
+:root[data-theme='dark'] .isle-sign a:focus-visible { outline-color: #ffda55; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .isle-sign a:focus-visible { outline-color: #ffda55; } }
+.isle-sign-board {
+  position: relative; display: block;
+  min-width: clamp(130px, 14vw, 210px);
+  padding: 9px clamp(12px, 1.2vw, 20px) 11px;
+  border: 4px solid #fff; border-radius: 22px;
+  background: #fff7dc;
+  box-shadow: 0 6px 0 #d49b00, 0 14px 18px -8px rgb(25 41 84 / 0.4);
+  text-align: center;
+}
+.isle-sign-board::after { /* the post */
+  content: ''; position: absolute; left: 50%; top: 100%; z-index: -1;
+  width: 14px; height: clamp(26px, 4.2vw, 62px); margin: 6px 0 0 -7px; border-radius: 0 0 6px 6px;
+  background: #d4903a; box-shadow: inset -4px 0 0 #b3742a;
+}
+.isle-sign-board b { display: block; font: 700 clamp(1rem, 0.55rem + 1.1vw, 1.5rem) / 1.1 var(--font-display); letter-spacing: -0.005em; }
+.isle-sign-board small { display: block; margin-top: 3px; font: 500 clamp(0.7rem, 0.55rem + 0.35vw, 0.875rem) / 1.25 var(--font-body); color: #44527f; }
+.isle-sign-n {
+  position: absolute; z-index: 2; top: -17px; left: -14px;
+  display: grid; place-items: center; width: 36px; height: 36px;
+  border-radius: 50%; background: #ffda55; box-shadow: 0 3px 0 #d49b00, 0 0 0 3px #fff;
+  font: 700 1.05rem var(--font-display); color: #192954;
+}
+
+/* Phone: a short banner of the world, then a vertical dotted trail with all three stops. */
+@media (max-width: 719px) {
+  /* The hopper is fixed at the bottom of the phone viewport: keep the headline and map
+     compact so the sign trail clears it, and keep padding-bottom for the last sign. */
+  .lp-hero { padding-top: calc(var(--header-h) + 8px); padding-bottom: 84px; }
+  .lp-hero-sky { gap: 12px; }
+  .lp-hero-title { font-size: 2.25rem; margin-bottom: 10px; }
+  .lp-hero-lede { padding: 8px 16px 10px; font-size: 0.95rem; }
+  .lp-hero-actions { gap: 10px; margin-top: 0; }
+  .lp-hero-btn { min-height: 50px; padding: 0 22px; font-size: 1.1rem; }
+  .isle-map { aspect-ratio: auto; margin-top: -20px; }
+  .isle-img { position: relative; display: block; inset: auto; width: 100%; height: clamp(100px, 32vw, 170px); object-fit: cover; object-position: 50% 62%;
+    -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 16%, #000 80%, transparent 100%); mask-image: linear-gradient(180deg, transparent 0, #000 16%, #000 80%, transparent 100%); }
+  .isle-img-night, .isle-img-day { display: block; }
+  :root:not([data-theme='dark']) .isle-img-night { display: none; }
+  :root[data-theme='dark'] .isle-img-day { display: none; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) .isle-img-night { display: block; }
+    :root:not([data-theme='light']) .isle-img-day { display: none; }
+  }
+  .isle-signs ol { position: relative; display: grid; gap: 14px; width: min(100% - 2 * var(--gutter) - 24px, 360px); margin: 2px auto 0; padding: 8px 0 4px; }
+  .isle-signs ol::before { /* dotted route */
+    content: ''; position: absolute; left: 28px; top: -6px; bottom: 18px; width: 12px;
+    background: radial-gradient(circle, #fff 0 4px, transparent 4.5px) 50% 0 / 12px 22px repeat-y;
+    filter: drop-shadow(0 2px 0 rgb(25 41 84 / 0.25));
+  }
+  .isle-sign { position: relative; top: auto; left: auto !important; transform: none; padding-left: 56px; }
+  .isle-sign:nth-child(2) { margin-left: 18px; }
+  .isle-sign-board { min-width: 0; text-align: left; padding: 8px 12px 9px 38px; }
+  .isle-sign-board::after { display: none; }
+  .isle-sign-n { top: 50%; left: -20px; margin-top: -22px; width: 44px; height: 44px; font-size: 1.25rem; z-index: 3; }
+  .isle-sign a:hover, .isle-sign-2 a:hover { transform: translateY(-4px) scale(1.02); }
+  .isle-sign-board b { font-size: 1.15rem; } .isle-sign-board small { font-size: 0.78rem; }
+  .isle-sign { padding-left: 24px; }
+}
+@media (max-width: 359px) {
+  .lp-hero-title { font-size: 1.8rem; }
+  .lp-hero-sky { gap: 10px; }
+  .isle-img { height: 28vw; }
+  .isle-sign-board b { font-size: 1.08rem; }
+  /* Narrower phones: tighten the demo header so the player toggle clears the hopper. */
+  .lp-place-demo .lp-head { margin-bottom: var(--space-3); }
+  .lp-place-demo .lp-head h2::after { margin-top: 5px; }
+}
+/* On phones the closing section is taller than the visible band, so put the action
+   buttons above the two command windows: they land above the hopper instead of under it. */
+@media (max-width: 719px) {
+  .lp-install-actions { order: 3; }
+  .lp-install-steps { order: 4; }
+}
+
+/* ---------- Hold-it-yourself section ---------- */
+.lp-try-grid { display: grid; gap: var(--space-6); align-items: start; }
+.lp-try-copy > * + * { margin-top: var(--space-4); }
+.lp-try-copy h2 { font-size: var(--text-3xl); }
+.lp-try-toy .tray-frame { max-width: none; }
+@media (min-width: 1000px) { .lp-try-grid { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-hero-btn, .isle-sign a { transition: none; }
+  .lp-hero-btn:hover, .lp-hero-btn:active, .isle-sign a:hover, .isle-sign-2 a:hover { transform: none; }
+}
+@media (forced-colors: active) {
+  .isle-sign-board, .lp-hero-btn, .lp-hero-lede { border: 2px solid CanvasText; box-shadow: none; }
+  .lp-hero-title { -webkit-text-stroke: 0; filter: none; color: CanvasText; }
+  .lp-hero-berry { color: LinkText; }
 }
 
 /* ---------- The hold tray (a toy of the real Intercept flow) ---------- */
 .tray-frame { position: relative; max-width: 38rem; margin-inline: auto; }
 .tray-frame > .ribbon { right: -8px; }
-@media (min-width: 960px) { .tray-frame { max-width: none; } }
 .tray { box-shadow: var(--shadow-xl); }
 .tray-body { display: grid; gap: var(--space-3); padding: var(--space-4); }
 @media (max-width: 479px) { .tray-body { padding: var(--space-3); } }
@@ -415,13 +592,24 @@ html:not(.js) :is(.tray-switch, .tray-actions, .tray-status, .tray-report, .tray
 .demo-video.is-scripted { cursor: pointer; }
 /* Player strip under the recording: a visible Pause/Play (WCAG 2.2.2), progress, clock. */
 .demo-controls {
+  /* The player strip is a night surface in both themes, so the controls inside it
+     take the night tokens (like .window-bar / .on-night) rather than the page's. */
+  --fg: var(--code-bar-fg);
+  --fg-muted: var(--lilac);
+  --card: var(--night-raised);
+  --card-alt: var(--night-raised);
+  --muted: #262f63;
+  --edge: var(--moon);
+  --focus: var(--warp);
+  --hair: color-mix(in srgb, var(--moon) 14%, transparent);
+  --line: color-mix(in srgb, var(--moon) 30%, transparent);
   display: flex; align-items: center; gap: var(--space-3);
   min-height: 52px;
   padding: var(--space-2) var(--space-4);
   background: var(--code-bar);
   color: var(--code-bar-fg);
 }
-.demo-toggle { flex: none; min-width: 6.5rem; }
+.demo-toggle { flex: none; min-width: 6.5rem; color: var(--code-bar-fg); }
 .demo-toggle .icon { width: 14px; height: 14px; }
 .demo-toggle[data-state='paused'] .demo-icon-pause,
 .demo-toggle[data-state='playing'] .demo-icon-play { display: none; }
@@ -568,11 +756,11 @@ html:not(.js) :is(.tray-switch, .tray-actions, .tray-status, .tray-report, .tray
   :root:not([data-theme='light']) .lp-shot > .lp-theme-dark { display: block; }
 }
 
-/* ---------- Collected abilities: 4 x 2, 2 x 4, then one column ---------- */
-.lp-abilities { display: grid; gap: var(--space-5); margin: 0; padding: 0; list-style: none; }
-@media (min-width: 640px) { .lp-abilities { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (min-width: 1200px) { .lp-abilities { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.lp-ability { position: relative; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-5); }
+/* ---------- Collected abilities: four staggered shelves, not a uniform 4-up grid ---------- */
+.lp-abilities { display: grid; gap: 28px 22px; margin: 0; padding: 0; list-style: none; }
+@media (min-width: 640px) { .lp-abilities { grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); } }
+@media (min-width: 1200px) { .lp-abilities { grid-template-columns: 1.08fr 0.92fr 1.05fr 0.95fr; } }
+.lp-ability { position: relative; isolation: isolate; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-5); }
 .lp-ability-icon {
   display: grid; place-items: center;
   width: 48px; height: 48px;
@@ -841,7 +1029,8 @@ html:not(.js) :is(.ca-toolbar-head, .ca-picker, .ca-status) { display: none; }
 }
 
 /* ---------- Scorecard and weak points ---------- */
-.lp-honest { display: grid; gap: var(--space-7); }
+.lp-honest { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-7); }
+.lp-honest > * { min-width: 0; }
 @media (min-width: 960px) { .lp-honest { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); align-items: start; } }
 .lp-product { padding: var(--space-5); }
 .lp-product-id { display: flex; align-items: center; gap: var(--space-4); }
@@ -910,8 +1099,6 @@ html:not(.js) :is(.ca-toolbar-head, .ca-picker, .ca-status) { display: none; }
   position: relative;
   display: grid; justify-items: center; gap: var(--space-5);
   padding: var(--space-7) clamp(var(--space-4), 4vw, var(--space-7));
-  border-radius: var(--radius-xl);
-  background: var(--bg-band);
   text-align: center;
 }
 .lp-install-art { display: block; width: 112px; height: auto; }
@@ -949,3 +1136,289 @@ html:not(.js) :is(.ca-toolbar-head, .ca-picker, .ca-status) { display: none; }
 @media (min-width: 640px) { .lp-url { white-space: nowrap; } }
 /* Room for the copy chip's 46px hit box inside the bar on touch screens. */
 @media (pointer: coarse) { .lp-cmd .window-bar { min-height: 48px; } }
+
+/* =====================================================================
+   3D places hub: every chapter is its own floating place, and a compact
+   island hopper at the bottom flies between them. All depth is done with
+   translateZ inside a local perspective (transform/opacity only); the
+   world scene stays the fixed backdrop behind the whole page.
+   ===================================================================== */
+
+/* Room for the fixed hopper at the very bottom of the page. */
+[data-page-kind='landing'] .site-footer { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+html { scroll-padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+/* Landing on a place pulls its top 40px above the header line. The sections open with
+   generous padding, so the heading still clears the header while the first controls
+   (player toggle, install buttons, copy chips) stay above the fixed hopper. */
+.lp-place { position: relative; }
+.lp-place > .lp-section { scroll-margin-top: -40px; }
+/* The closing install section is short enough that its action buttons would otherwise
+   sit under the hopper on arrival; pull it up further (its heading still clears the dock). */
+.lp-place > #install { scroll-margin-top: -144px; }
+
+/* Each slab has its own width, horizontal offset and depth, so the hub reads as a
+   stack of floating places rather than a column of identical panels. */
+.lp-demo-wrap         { --sheet-w: 1060px; --sheet-x: -56px; --sheet-z: 128px; }
+.lp-tray-wrap         { --sheet-w:  980px; --sheet-x:  74px; --sheet-z: 104px; }
+.lp-workflow-wrap     { --sheet-w: 1080px; --sheet-x: -40px; --sheet-z:  70px; }
+.lp-try-wrap          { --sheet-w: 1000px; --sheet-x:  60px; --sheet-z: 120px; }
+.lp-capabilities-wrap { --sheet-w: 1100px; --sheet-x: -72px; --sheet-z:  96px; }
+.lp-agents-wrap       { --sheet-w: 1040px; --sheet-x:  64px; --sheet-z: 136px; }
+.lp-honestly-wrap     { --sheet-w: 1000px; --sheet-x: -60px; --sheet-z:  88px; }
+.lp-faq-wrap          { --sheet-w: 1000px; --sheet-x:  52px; --sheet-z:  60px; }
+.lp-finale-wrap       { --sheet-w: 1020px; --sheet-x:   0px; --sheet-z: 110px; }
+/* Below 1360 the slabs keep a small depth cue but no x offset or scale that could overflow. */
+@media (max-width: 1359.98px) {
+  .lp-section { perspective: 2200px; }
+  .lp-section > .wrap { --sheet-x: 0px; --sheet-z: 20px; max-width: min(var(--sheet-w, 1040px), 100%); }
+}
+
+/* Hero: headline, lede, actions and map hang at different depths in the sky. */
+.lp-place-overview .lp-hero { perspective: 2000px; perspective-origin: 50% 26%; }
+.lp-hero-sky { perspective: 1100px; perspective-origin: 50% 42%; transform: translateZ(34px); }
+.lp-hero-title { transform: translateZ(16px); }
+.lp-hero-lede { transform: translateZ(38px); }
+.lp-hero-actions { transform: translateZ(54px); }
+.isle-map { transform: translateZ(14px); }
+
+/* Cards float on their own shelves: staggered depth (behind and in front), varied
+   widths from the grid tracks, and shadows that grow with the card's height. */
+.lp-abilities { perspective: 900px; perspective-origin: 50% 0%; padding-bottom: 36px; }
+.lp-ability {
+  --zn: 24;
+  --z: calc(var(--zn) * 1px);
+  transform: translateZ(var(--z));
+  box-shadow:
+    0 calc(4px + var(--zn) * 0.06px) 0 var(--isle-drop),
+    0 calc(14px + var(--zn) * 0.2px) calc(24px + var(--zn) * 0.35px) calc(-14px - var(--zn) * 0.12px) rgb(25 41 84 / 0.4);
+  transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease), background-color var(--dur) var(--ease);
+}
+/* A soft platform under each shelf, scaled with its depth. */
+.lp-ability::before {
+  content: '';
+  position: absolute; z-index: -1; left: 7%; right: 7%;
+  bottom: calc(-11px - var(--zn) * 0.1px);
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgb(25 41 84 / 0.34), transparent 70%);
+  filter: blur(3px);
+  pointer-events: none;
+}
+.lp-ability:nth-child(1) { --zn: -22; }
+.lp-ability:nth-child(2) { --zn: 58; }
+.lp-ability:nth-child(3) { --zn: -36; }
+.lp-ability:nth-child(4) { --zn: 38; }
+.lp-ability:nth-child(5) { --zn: 56; }
+.lp-ability:nth-child(6) { --zn: -28; }
+.lp-ability:nth-child(7) { --zn: 44; }
+.lp-ability:nth-child(8) { --zn: -20; }
+.lp-ability:hover, .lp-ability:focus-within {
+  transform: translateZ(calc(var(--z) + 14px)) translateY(-4px);
+  box-shadow:
+    0 calc(6px + var(--zn) * 0.06px) 0 var(--isle-drop),
+    0 calc(24px + var(--zn) * 0.25px) calc(34px + var(--zn) * 0.4px) calc(-18px - var(--zn) * 0.15px) rgb(25 41 84 / 0.48);
+}
+@media (min-width: 640px) {
+  .lp-abilities { row-gap: 44px; }
+  .lp-ability:nth-child(even) { margin-top: 26px; }
+  .lp-ability:nth-child(4n + 2), .lp-ability:nth-child(4n + 3) { margin-top: 32px; }
+}
+
+.lp-faq { perspective: 1400px; perspective-origin: 50% 8%; gap: 22px; }
+.lp-faq-item { --z: 14px; transform: translateZ(var(--z)); transition: transform var(--dur) var(--ease), background-color var(--dur) var(--ease); }
+.lp-faq-item:nth-child(2n) { --z: 44px; }
+.lp-faq-item:nth-child(3n) { --z: 60px; }
+.lp-faq-item:hover { transform: translateZ(calc(var(--z) + 14px)) translateY(-2px); }
+@media (min-width: 960px) {
+  .lp-faq-item:nth-child(2n) { margin-left: 22px; }
+  .lp-faq-item:nth-child(3n) { margin-right: 18px; }
+}
+
+/* Scorecard rows are little records pinned at their own depths. */
+.lp-stats { perspective: 1100px; perspective-origin: 50% 0%; }
+.lp-stat-rows { gap: 12px; }
+.lp-stat { --z: 8px; padding: 7px 10px; border-radius: 14px; background: color-mix(in srgb, var(--card) 64%, transparent); transform: translateZ(var(--z)); }
+.lp-stat:nth-child(2) { --z: 36px; }
+.lp-stat:nth-child(3) { --z: 18px; }
+.lp-stat:nth-child(4) { --z: 48px; }
+.lp-stat:nth-child(5) { --z: 28px; }
+.lp-stat:nth-child(6) { --z: 58px; }
+.lp-stat:nth-child(7) { --z: 22px; }
+.lp-honest { perspective: 1600px; perspective-origin: 50% 0%; }
+.lp-product { transform: translateZ(44px); transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease); }
+.lp-product:hover, .lp-product:focus-within { transform: translateZ(58px) translateY(-3px); }
+.lp-weak { padding: var(--space-5); border: 3px solid var(--isle-panel-edge); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--card) 74%, transparent); box-shadow: 0 4px 0 var(--isle-drop); transform: translateZ(22px); transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease); }
+.lp-weak:hover, .lp-weak:focus-within { transform: translateZ(38px) translateY(-3px); }
+
+/* Demo chapters and the tool-belt card get their own shelf. */
+.demo-chapters { perspective: 1400px; perspective-origin: 50% 0%; }
+.demo-chapters > li { --z: 12px; transform: translateZ(var(--z)); }
+.demo-chapters > li:nth-child(4n + 2) { --z: 38px; }
+.demo-chapters > li:nth-child(4n + 3) { --z: 26px; }
+.demo-chapters > li:nth-child(4n + 4) { --z: 50px; }
+.lp-agents-side { perspective: 1400px; perspective-origin: 50% 10%; }
+.lp-belt { transform: translateZ(34px); transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease); }
+.lp-belt:hover, .lp-belt:focus-within { transform: translateZ(48px) translateY(-3px); }
+.lp-agents-art { transform: translateZ(16px); }
+
+/* Install: the extra column keeps the command window and a floating package. */
+@media (min-width: 1000px) {
+  .lp-try-grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr); align-items: center; }
+}
+.lp-try-art { display: grid; place-items: center; min-height: 220px; justify-items: center; }
+.lp-try-art img { width: clamp(120px, 14vw, 180px); height: auto; filter: drop-shadow(0 16px 20px rgb(25 41 84 / 0.28)); transform: translateZ(40px); }
+.lp-tray-section .lp-tray-wrap .tray-frame { max-width: 40rem; margin-inline: auto; }
+.lp-head-center { margin-inline: auto; text-align: center; }
+.lp-head-center h2::after { margin-inline: auto; }
+.lp-head-center .lede { margin-inline: auto; }
+.lp-install { perspective: 1600px; perspective-origin: 50% 0%; }
+.lp-install-art { transform: translateZ(52px); filter: drop-shadow(0 18px 20px rgb(25 41 84 / 0.3)); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .lp-try-art img { animation: lp-float 5.6s ease-in-out infinite; }
+  .lp-install-art { animation: lp-float 6.4s ease-in-out infinite; }
+  @keyframes lp-float {
+    50% { transform: translateZ(48px) translateY(-9px); }
+  }
+}
+
+/* ---------- The island hopper (fixed bottom-centre place switcher) ---------- */
+.hopper {
+  position: fixed;
+  z-index: 45;
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  max-width: calc(100vw - 16px);
+  padding: 5px;
+  border: 3px solid var(--isle-panel-edge);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--isle-raise) 94%, transparent);
+  box-shadow: 0 5px 0 var(--isle-drop), 0 18px 36px -16px rgb(25 41 84 / 0.55);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  backdrop-filter: blur(14px) saturate(1.2);
+  color: var(--fg);
+  font-family: var(--font-display);
+  isolation: isolate;
+}
+.hopper-list {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  max-width: min(72vw, 760px);
+  margin: 0;
+  padding: 2px;
+  overflow-x: auto;
+  list-style: none;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.hopper-list::-webkit-scrollbar { display: none; }
+.hopper-list > li { flex: none; }
+.hopper-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 11px 6px 9px;
+  border-radius: var(--radius-pill);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+  font-weight: 650;
+  line-height: 1.1;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+.hopper-chip:hover { background: var(--muted); color: var(--fg); }
+.hopper-chip:focus-visible { outline: 3px solid var(--focus); outline-offset: -2px; }
+.hopper-chip[aria-current] { background: var(--isle-sun); color: #192954; box-shadow: 0 3px 0 rgb(25 41 84 / 0.28); }
+.hopper-star { display: inline-flex; flex: none; width: 13px; height: 13px; opacity: 0.5; }
+.hopper-star .icon { width: 13px; height: 13px; fill: none; stroke-width: 2.4; }
+.hopper-chip[aria-current] .hopper-star { opacity: 1; }
+.hopper-chip[aria-current] .hopper-star .icon { fill: #192954; }
+.hopper-n {
+  display: inline-grid;
+  place-items: center;
+  min-width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+.hopper-chip[aria-current] .hopper-n { background: rgb(25 41 84 / 0.14); }
+.hopper-arrow {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--fg-muted);
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+.hopper-arrow:hover { background: var(--muted); color: var(--fg); }
+.hopper-arrow:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+.hopper-arrow[hidden] { display: none; }
+.hopper-arrow .icon { width: 18px; height: 18px; }
+.hopper-hint {
+  flex: none;
+  padding: 0 8px 0 4px;
+  color: var(--fg-muted);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+html:not(.js) .hopper-hint { display: none; }
+
+@media (max-width: 719.98px) {
+  .hopper { left: 8px; right: 8px; transform: none; max-width: none; justify-content: space-between; gap: 0; padding: 4px; }
+  .hopper-list { flex: 1 1 auto; max-width: none; }
+  .hopper-hint { display: none; }
+  .hopper-chip { padding: 6px 10px 6px 8px; font-size: 13px; }
+  .hopper-n { display: none; }
+  .hopper-star { width: 12px; height: 12px; }
+}
+/* At 390 the six chips must sit in one rail without a clipped label: drop the
+   decorative stars and tighten the chips; landing.js shortens Caps/Compare. */
+@media (max-width: 479.98px) {
+  .hopper-list { gap: 1px; }
+  .hopper-chip { justify-content: center; min-width: 44px; padding: 4px 5px; gap: 0; font-size: 11.5px; }
+  .hopper-star { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lp-ability, .lp-faq-item, .lp-belt, .lp-product, .lp-weak,
+  .hopper-arrow, .hopper-chip { transition: none; }
+  .lp-ability:hover, .lp-ability:focus-within { transform: translateZ(var(--z)); }
+  .lp-faq-item:hover { transform: translateZ(var(--z)); }
+  .lp-belt:hover, .lp-belt:focus-within { transform: translateZ(34px); }
+  .lp-product:hover, .lp-product:focus-within { transform: translateZ(44px); }
+  .lp-weak:hover, .lp-weak:focus-within { transform: translateZ(22px); }
+}
+@media (forced-colors: active) {
+  .hopper { border-color: CanvasText; background: Canvas; box-shadow: none; }
+  .hopper-chip[aria-current] { background: Highlight; color: HighlightText; forced-color-adjust: none; }
+  .hopper-chip:focus-visible, .hopper-arrow:focus-visible { outline: 3px solid CanvasText; }
+  .lp-weak { border-color: CanvasText; }
+}
+@media print {
+  .hopper { display: none !important; }
+  [data-page-kind='landing'] .site-footer { padding-bottom: 0; }
+  .lp-place, .lp-section, .lp-hero, .lp-hero-sky, .lp-abilities, .lp-faq, .lp-stats, .lp-honest, .lp-agents-side, .lp-install, .demo-chapters {
+    perspective: none !important;
+  }
+  .lp-section > .wrap, .lp-hero-sky, .lp-hero-title, .lp-hero-lede, .lp-hero-actions, .isle-map,
+  .lp-ability, .lp-faq-item, .lp-stat, .lp-product, .lp-weak, .lp-belt, .demo-chapters > li,
+  .lp-try-art img, .lp-install-art, .lp-agents-art { transform: none !important; animation: none !important; filter: none !important; }
+}

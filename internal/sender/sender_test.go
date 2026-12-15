@@ -34,10 +34,10 @@ func TestSenderHasNoRequestTimeout(t *testing.T) {
 	if snd.cl.Timeout != 0 {
 		t.Fatalf("Client.Timeout=%v; want 0 (no limit)", snd.cl.Timeout)
 	}
-	tr, ok := snd.cl.Transport.(*http.Transport)
-	if !ok {
-		t.Fatalf("Transport type %T; want *http.Transport", snd.cl.Transport)
+	if _, ok := snd.cl.Transport.(routedTransport); !ok {
+		t.Fatalf("Transport type %T; want routedTransport", snd.cl.Transport)
 	}
+	tr := snd.transportFor(snd.curRoute())
 	if tr.ResponseHeaderTimeout != 0 {
 		t.Fatalf("ResponseHeaderTimeout=%v; want 0 (no limit)", tr.ResponseHeaderTimeout)
 	}

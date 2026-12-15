@@ -14,9 +14,34 @@
 <html lang="en">
 <head>
 {{template "head" .}}
+  <link rel="stylesheet" href="{{asset "css/world.css"}}">
 {{- block "extra-head" .}}{{end}}
 </head>
 <body id="top" data-page-kind="{{.Page.Kind}}" data-baseurl="{{.Site.Base}}/"{{if eq .Page.Kind "landing"}} class="landing-page"{{end}}>
+<div class="world" aria-hidden="true">
+  <div class="world-stage">
+    <div class="w-sky"></div>
+    <div class="w-cloud far"></div>
+    <div class="w-isle w-isle-r"></div>
+    <div class="w-isle w-isle-l"></div>
+    <img class="w-art w-star w-star-3" src="{{asset "img/isles/star.svg"}}" alt="" width="120" height="120" decoding="async">
+    <img class="w-art w-star w-star-4" src="{{asset "img/isles/star.svg"}}" alt="" width="120" height="120" decoding="async">
+    <img class="w-art w-star w-star-7" src="{{asset "img/isles/star.svg"}}" alt="" width="120" height="120" decoding="async">
+    <div class="w-cloud mid"></div>
+    <div class="w-cloud mid2"></div>
+    <div class="w-bank"></div>
+    <div class="w-veil"></div>
+    <img class="w-art w-star w-star-6" src="{{asset "img/isles/star.svg"}}" alt="" width="120" height="120" decoding="async">
+    <img class="w-art w-star w-star-2" src="{{asset "img/isles/star.svg"}}" alt="" width="120" height="120" decoding="async">
+    <img class="w-art w-capsule" src="{{asset "img/isles/capsule.svg"}}" alt="" width="160" height="300" decoding="async">
+    <img class="w-art w-star" src="{{asset "img/isles/star.svg"}}" alt="" width="120" height="120" decoding="async">
+    <img class="w-art w-star w-star-5" src="{{asset "img/isles/star.svg"}}" alt="" width="120" height="120" decoding="async">
+    <img class="w-art w-hill" src="{{asset "img/isles/hill.svg"}}" alt="" width="400" height="220" decoding="async">
+    <img class="w-art w-cliff" src="{{asset "img/isles/cliff.svg"}}" alt="" width="280" height="300" decoding="async">
+    <div class="w-cloud near"></div>
+    <div class="w-cloud near2"></div>
+  </div>
+</div>
 <a class="skip-link" href="#main">Skip to content</a>
 {{template "header" .}}
 {{template "drawer" .}}

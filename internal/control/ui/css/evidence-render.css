@@ -29,6 +29,11 @@
 .evr-options[hidden],.evr-option[hidden]{display:none}
 .evr-option{display:inline-flex;align-items:center;gap:var(--sp-2);min-height:var(--hit-min);font-size:var(--fs-sm);color:var(--fg)}
 .evr-option input{width:16px;height:16px;margin:0}
+/* flow-compare options: which side to draw, and the two identity labels that
+   name each column of the grid. */
+.evr-compare{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--sp-2) var(--sp-3)}
+.evr-compare[hidden]{display:none}
+.evr-compare .btn{min-height:var(--hit-min)}
 .evr-foot{flex-wrap:wrap}
 .evr-foot .btn{min-height:var(--hit-min)}
 .evr-pick{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2)}

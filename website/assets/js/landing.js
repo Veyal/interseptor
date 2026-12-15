@@ -1189,8 +1189,255 @@
     reset({ speak: false });
   }
 
+  /* ------------------------------------------------------------------------
+     The island hopper. The chips are real anchors and the page reads fine
+     without this block; here we add the camera flight, the 1-6 / Esc / arrow
+     shortcuts and the current-place indicator. A hop is the only thing that
+     moves the camera — plain scrolling never calls flyTo.
+     ------------------------------------------------------------------------ */
+  function initHopper(hopper) {
+    if (!hopper) return;
+    const places = Array.from(doc.querySelectorAll('.lp-place'));
+    const chips = Array.from(hopper.querySelectorAll('[data-hopper-chip]'));
+    if (!places.length || !chips.length) return;
+
+    const chipFor = (placeId) => chips.find((chip) => chip.dataset.hopperChip === placeId) || null;
+    const placeFor = (placeId) => places.find((place) => place.dataset.place === placeId) || null;
+    const sectionFor = (place) => {
+      const chip = chipFor(place.dataset.place);
+      const href = chip ? chip.getAttribute('href') || '' : '';
+      const target = href.charAt(0) === '#' ? doc.getElementById(href.slice(1)) : null;
+      return target || place.querySelector('section[id]') || place;
+    };
+    const prev = hopper.querySelector('[data-hopper-prev]');
+    const next = hopper.querySelector('[data-hopper-next]');
+    let currentId = null;
+
+    // On phones the six chips have to fit one rail: shorten the two long names and
+    // keep the full name as the accessible label. Everything is restored on resize.
+    const SHORT_LABELS = { capabilities: 'Caps', compare: 'Compare' };
+    function syncLabels() {
+      const narrow = window.matchMedia('(max-width: 479.98px)').matches;
+      chips.forEach((chip) => {
+        const label = chip.querySelector('.hopper-label');
+        if (!label) return;
+        if (!chip.dataset.hopperFull) {
+          chip.dataset.hopperFull = label.textContent.trim();
+          chip.setAttribute('aria-label', chip.dataset.hopperFull);
+        }
+        const full = chip.dataset.hopperFull;
+        const short = SHORT_LABELS[chip.dataset.hopperChip] || full;
+        const want = narrow ? short : full;
+        if (label.textContent !== want) label.textContent = want;
+      });
+    }
+
+    // The world engine is optional: without it the hop is still just a scroll.
+    function fly(placeId) {
+      const world = window.InterseptorWorld;
+      if (!world || typeof world.flyTo !== 'function') return;
+      try { world.flyTo(placeId); } catch (_) { /* the scroll still happens */ }
+    }
+
+    // Never steal a key from a form field, an open dialog or a search box.
+    function blockedTarget(el) {
+      if (!el || typeof el.closest !== 'function') return false;
+      return Boolean(el.closest(
+        'input, textarea, select, [contenteditable=""], [contenteditable="true"], ' +
+        '[role="textbox"], [role="searchbox"], [role="combobox"], dialog[open]'
+      ));
+    }
+
+    function keyBlocked(event) {
+      if (event.defaultPrevented || event.isComposing) return true;
+      if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return true;
+      // While any element is fullscreen (e.g. the demo video), keys keep their native
+      // meaning: Escape exits fullscreen instead of hopping to Overview.
+      if (document.fullscreenElement) return true;
+      if (doc.querySelector('dialog[open]')) return true;
+      return blockedTarget(event.target) || blockedTarget(doc.activeElement);
+    }
+
+    // The chip rail is horizontally scrollable on phones: keep the current chip in view
+    // however it became current (a hop, a keyboard shortcut, an arrow, or plain scrolling).
+    function revealChip(chip) {
+      if (!chip) return;
+      const list = chip.closest('.hopper-list') || hopper.querySelector('.hopper-list');
+      if (!list || list.scrollWidth <= list.clientWidth + 1) return;
+      const box = list.getBoundingClientRect();
+      const item = chip.getBoundingClientRect();
+      if (item.left >= box.left + 2 && item.right <= box.right - 2) return;
+      const target = list.scrollLeft + (item.left - box.left) - (list.clientWidth - item.width) / 2;
+      const max = list.scrollWidth - list.clientWidth;
+      const left = Math.max(0, Math.min(max, target));
+      try {
+        if (typeof list.scrollTo === 'function') list.scrollTo({ left, behavior: reducedMotion() ? 'auto' : 'smooth' });
+        else list.scrollLeft = left;
+      } catch (_) {
+        list.scrollLeft = left;
+      }
+    }
+
+    function setCurrent(placeId) {
+      if (!placeId) return;
+      currentId = placeId;
+      let activeChip = null;
+      chips.forEach((chip) => {
+        const on = chip.dataset.hopperChip === placeId;
+        chip.classList.toggle('is-current', on);
+        if (on) {
+          chip.setAttribute('aria-current', 'true');
+          activeChip = chip;
+        } else {
+          chip.removeAttribute('aria-current');
+        }
+      });
+      revealChip(activeChip);
+      const index = places.findIndex((place) => place.dataset.place === placeId);
+      if (prev) prev.hidden = index <= 0;
+      if (next) next.hidden = index < 0 || index >= places.length - 1;
+    }
+
+    function hopTo(placeId, { updateHash = true, scroll = true } = {}) {
+      const place = placeFor(placeId);
+      if (!place) return;
+      const section = sectionFor(place);
+      if (updateHash && section.id) {
+        try { window.history.replaceState(null, '', `#${section.id}`); } catch (_) { /* URL is cosmetic */ }
+      }
+      // Register before fly: under reduced motion flyTo emits world:fly synchronously.
+      beginSettle();
+      fly(placeId);
+      setCurrent(placeId);
+      if (!scroll) return;
+      if (typeof section.scrollIntoView === 'function') {
+        section.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' });
+      }
+      if (reducedMotion()) syncCurrent();
+    }
+
+    // Suppresses observer-driven current-chip updates until a programmatic hop has
+    // settled: the camera flight is done (world:fly) AND the scroll has ended
+    // (scrollend), with a short timeout as the backstop for either missing event.
+    // One cancellable settle at a time; superseding or finishing cleans it up.
+    let settle = null;
+    function endSettle(active) {
+      if (!active) return;
+      if (settle === active) settle = null;
+      window.removeEventListener('world:fly', active.onFly);
+      window.removeEventListener('scrollend', active.onScrollEnd);
+      window.clearTimeout(active.timer);
+    }
+    function finishSettle(active) {
+      if (settle !== active) return;
+      endSettle(active);
+      // Reflect the real position once the hop is over (or was interrupted by a scroll).
+      syncCurrent();
+    }
+    function beginSettle() {
+      if (settle) endSettle(settle);
+      // Reduced motion: both the flight and the scroll are instant, so never suppress.
+      if (reducedMotion()) return;
+      const active = { fly: false, scroll: false, timer: 0, onFly: null, onScrollEnd: null };
+      const check = () => {
+        if (settle !== active) return;
+        if (active.fly && active.scroll) finishSettle(active);
+      };
+      active.onFly = () => { active.fly = true; check(); };
+      active.onScrollEnd = () => { active.scroll = true; check(); };
+      settle = active;
+      window.addEventListener('world:fly', active.onFly);
+      window.addEventListener('scrollend', active.onScrollEnd);
+      active.timer = window.setTimeout(() => finishSettle(active), 1100);
+    }
+
+    // The line near the top of the viewport that decides which place is current.
+    function currentPlace() {
+      const line = (window.innerHeight || root.clientHeight || 0) * 0.42;
+      let current = places[0];
+      for (const place of places) {
+        if (place.getBoundingClientRect().top <= line) current = place;
+        else break;
+      }
+      return current;
+    }
+
+    function syncCurrent() {
+      // While a programmatic hop is settling, the current chip stays on the destination:
+      // the observer must not repaint through every intermediate stop (chip flicker, and
+      // mid-flight arrow keys would otherwise target an intermediate stop).
+      if (settle) return;
+      const place = currentPlace();
+      if (place) setCurrent(place.dataset.place);
+    }
+
+    hopper.addEventListener('click', (event) => {
+      if (event.defaultPrevented || event.button !== 0) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const target = event.target;
+      const chip = target && typeof target.closest === 'function' ? target.closest('[data-hopper-chip]') : null;
+      if (!chip || !hopper.contains(chip)) return;
+      const placeId = chip.dataset.hopperChip;
+      if (!placeFor(placeId)) return;
+      // Let the anchor's own navigation scroll (and history); add flight and settle.
+      hopTo(placeId, { updateHash: false, scroll: false });
+    }, { passive: true });
+
+    function step(delta) {
+      const index = places.findIndex((place) => place.dataset.place === currentId);
+      if (index < 0) return;
+      const target = places[index + delta];
+      if (target) hopTo(target.dataset.place);
+    }
+    if (prev) prev.addEventListener('click', () => step(-1), { passive: true });
+    if (next) next.addEventListener('click', () => step(1), { passive: true });
+
+    doc.addEventListener('keydown', (event) => {
+      if (keyBlocked(event) || event.repeat) return;
+      const key = event.key;
+      if (/^[1-6]$/.test(key)) {
+        const place = places[Number(key) - 1];
+        if (!place) return;
+        event.preventDefault();
+        hopTo(place.dataset.place);
+        return;
+      }
+      if (key === 'Escape') {
+        const first = places[0];
+        if (!first) return;
+        event.preventDefault();
+        hopTo(first.dataset.place);
+        return;
+      }
+      if (key === 'ArrowLeft' || key === 'ArrowRight') {
+        const active = doc.activeElement;
+        const inHopper = !active || active === doc.body || active === root || hopper.contains(active);
+        if (!inHopper) return;
+        const index = places.findIndex((place) => place.dataset.place === currentId);
+        const target = index < 0 ? null : places[index + (key === 'ArrowLeft' ? -1 : 1)];
+        if (!target) return;
+        event.preventDefault();
+        hopTo(target.dataset.place);
+      }
+    }, { passive: false });
+
+    if ('IntersectionObserver' in window) {
+      const observer = new IntersectionObserver(syncCurrent, {
+        rootMargin: '-42% 0px -53% 0px',
+        threshold: 0,
+      });
+      places.forEach((place) => observer.observe(place));
+    } else {
+      window.addEventListener('scroll', syncCurrent, { passive: true });
+    }
+    window.addEventListener('resize', () => { syncLabels(); syncCurrent(); }, { passive: true });
+    syncLabels();
+    syncCurrent();
+  }
+
   initTray(doc.querySelector('[data-tray]'));
   initCopyAbilities(doc.querySelector('[data-ca]'));
   initDemo(doc.querySelector('[data-demo-video]'));
   initStages(doc.querySelector('[data-stages]'));
+  initHopper(doc.querySelector('#place-hopper'));
 })();

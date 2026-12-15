@@ -120,7 +120,7 @@ func TestUISettingsSavedPasswordsAreWriteOnly(t *testing.T) {
 	js := readUIAsset(t, "js/settings.js")
 	for _, want := range []string{
 		"proxyAuthPasswordSaved=!!s.proxyAuthPasswordSet;",
-		"parseUpstreamProxyURL(s.upstreamProxy||'',!!s.upstreamProxyPasswordSet);",
+		"parseUpstreamProxyURL(s.upstreamProxy||'',!!s.upstreamProxyPasswordSet,{dnsServer:typeof s.dnsServer==='string'?s.dnsServer:'',dnsViaProxy:s.dnsViaProxy===true});",
 		"upstreamProxyKeepPassword:true",
 		"el.placeholder=saved?'Saved — leave blank to keep':''",
 		// A keep the server could not honour (new proxy host, cleared username)

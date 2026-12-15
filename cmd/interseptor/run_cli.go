@@ -457,15 +457,12 @@ func ownListeners(st *store.Store) ([]int, []net.IP) {
 	return ports, ips
 }
 
-func (c *collCLI) newSender() *sender.Sender {
+func (c *collCLI) newSender() (*sender.Sender, error) {
 	snd := sender.New(c.st, capture.New(c.st))
-	if v, ok, _ := c.st.GetSetting("upstream.proxyCA"); ok && strings.TrimSpace(v) != "" {
-		_ = snd.SetUpstreamProxyCA([]byte(strings.TrimSpace(v)))
+	if err := restoreRoute(c.st, snd.PrepareRoute); err != nil {
+		return nil, err
 	}
-	if v, ok, _ := c.st.GetSetting("upstream.proxy"); ok && v != "" {
-		_ = snd.SetUpstreamProxy(v)
-	}
-	return snd
+	return snd, nil
 }
 
 func (c *collCLI) run(ref string) int {
@@ -524,8 +521,12 @@ func (c *collCLI) run(ref string) int {
 	}
 
 	ports, ips := ownListeners(c.st)
+	snd, err := c.newSender()
+	if err != nil {
+		return c.fail(collrun.ExitRuntime, "%v", err)
+	}
 	backend := collrun.NewStoreBackend(collrun.StoreConfig{
-		Store: c.st, Sender: c.newSender(), Scope: eng, OwnPorts: ports, OwnIPs: ips,
+		Store: c.st, Sender: snd, Scope: eng, OwnPorts: ports, OwnIPs: ips,
 		PinnedHashes: splitHashes(c.f.trust), Source: collexec.SourceCLI, Scripts: newScriptRouter(),
 	})
 	persist := collrun.PersistDiscard

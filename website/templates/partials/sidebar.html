@@ -2,6 +2,10 @@
   "sidebar" is the docs navigation column; "nav-groups" renders the groups for both the
   sidebar and the drawer. Each group carries its candy colour as data-color (pink, sky,
   mint, grape), which chrome.css maps to --group and --group-tint.
+
+  The trail is an island chain: every guide group is a collapsible <details> island and
+  every page is a stop on its dotted route. Keep the ids (nav-<id>, drawer-nav-<id>) and
+  hrefs stable: site.js reveals the current page and the acceptance checks rely on them.
 */ -}}
 {{define "sidebar" -}}
 <nav class="docs-sidebar docs-nav" id="docs-navigation" aria-label="Documentation">
@@ -13,12 +17,14 @@
 {{- $prefix := .Prefix}}
 {{- range .Nav}}
 <div class="nav-group" data-color="{{.Color}}"{{if .Current}} data-current="true"{{end}}>
-  <p class="nav-group-title" id="{{$prefix}}-{{.ID}}"><span class="chip chip-{{.Color}}">{{.Title}}</span></p>
-  <ul class="nav-list" aria-labelledby="{{$prefix}}-{{.ID}}">
-    {{- range .Links}}
-    <li><a class="nav-link" href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}><span class="nav-tile" aria-hidden="true">{{with .Icon}}{{icon .}}{{end}}</span><span class="nav-text">{{.Title}}</span></a></li>
-    {{- end}}
-  </ul>
+  <details class="nav-group-details" open>
+    <summary class="nav-group-title" id="{{$prefix}}-{{.ID}}"><span class="chip chip-{{.Color}}">{{.Title}}</span><span class="nav-group-count" aria-hidden="true">{{len .Links}}</span><span class="nav-group-chevron" aria-hidden="true">{{icon "chevron-down"}}</span></summary>
+    <ul class="nav-list" aria-labelledby="{{$prefix}}-{{.ID}}">
+      {{- range .Links}}
+      <li><a class="nav-link" href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}><span class="nav-tile" aria-hidden="true">{{with .Icon}}{{icon .}}{{end}}</span><span class="nav-text">{{.Title}}</span></a></li>
+      {{- end}}
+    </ul>
+  </details>
 </div>
 {{- end}}
 {{- end}}

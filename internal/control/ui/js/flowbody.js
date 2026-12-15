@@ -177,6 +177,22 @@ export function rawState(detail, side, deps = {}, explicitVariant) {
   return 'text';
 }
 
+// browserRenderButton is the "Browser render" action: that captured response is
+// served to a real headless Chrome. Only the drawer passes deps.browserRender,
+// and only a response with body has something to render.
+function browserRenderButton(flow, side, deps, variant) {
+  if (side !== 'res' || !deps.browserRender) return '';
+  if (!(lenOf(flow.detail, 'res', variant) > 0)) return '';
+  return '<button type="button" class="btn flow-browser-render" data-fd-browser-render title="Serve this response to a real headless Chrome and keep what the page does">Browser render</button>';
+}
+
+// toolRow lays the response view toggle and the browser-render action out on
+// one line above the body.
+function toolRow(seg, extra) {
+  if (!seg && !extra) return '';
+  return '<div class="flow-res-tools">' + seg + extra + '</div>';
+}
+
 function rawHTML(flow, side, deps) {
   const detail = flow.detail;
   const variant = activeVariant(deps, flow.variant);
@@ -189,7 +205,8 @@ function rawHTML(flow, side, deps) {
     return `${head}<p class="flow-note">${label} body is ${escapeHTML(mime)} (${sizeText(lenOf(detail, side, variant))}): binary, not rendered.${downloadLink(deps, flow.id, side, variant)}</p>`;
   }
   if (state === 'huge') {
-    return `<p class="flow-note">${label} body is ${sizeText(lenOf(detail, side, variant))}: not rendered to keep the browser responsive.${downloadLink(deps, flow.id, side, variant)}</p>`;
+    const tools = toolRow('', browserRenderButton(flow, side, deps, variant));
+    return `${tools}<p class="flow-note">${label} body is ${sizeText(lenOf(detail, side, variant))}: not rendered to keep the browser responsive.${downloadLink(deps, flow.id, side, variant)}</p>`;
   }
   const raw = flow.raw && flow.raw[sideKey(side)];
   if (typeof raw !== 'string') return '<p class="flow-note" role="status">Loading ' + label.toLowerCase() + '...</p>';
@@ -201,20 +218,23 @@ function rawHTML(flow, side, deps) {
     const view = flow.resView === 'render' ? 'render' : 'raw';
     const seg = '<div class="seg fd-res-seg" role="group" aria-label="Response view">' +
       [['raw', 'Raw'], ['render', 'Render']].map(([v, l]) => `<button type="button" data-fd-res-view="${v}" aria-pressed="${v === view}"${v === view ? ' class="on"' : ''}>${l}</button>`).join('') + '</div>';
+    const tools = toolRow(seg, browserRenderButton(flow, side, deps, variant));
     // The page shown in Render is cut at the same 1 MB, so it carries the same
     // notice: a partial document must never look like the whole response.
     const baseUrl = flowUrl({ ...detail, path: flowSidePath(detail, variant) || detail.path });
-    if (view === 'render') return seg + deps.renderHTML(text, baseUrl) + notice;
-    return seg + `<pre class="flow-raw">${deps.highlight ? deps.highlight(text, side, variant) : escapeHTML(text)}</pre>` + notice;
+    if (view === 'render') return tools + deps.renderHTML(text, baseUrl) + notice;
+    return tools + `<pre class="flow-raw">${deps.highlight ? deps.highlight(text, side, variant) : escapeHTML(text)}</pre>` + notice;
   }
   const body = deps.highlight ? deps.highlight(text, side, variant) : escapeHTML(text);
-  return `<pre class="flow-raw">${body}</pre>${notice}`;
+  return toolRow('', browserRenderButton(flow, side, deps, variant)) + `<pre class="flow-raw">${body}</pre>${notice}`;
 }
 
 // renderFlowBody(flow, tab, deps) -> HTML string. deps: highlight(raw, side),
 // downloadHref(id, side), mimeOf(detail, side), isBinaryMime(mime),
 // headerText(detail, side), renderHTML(raw, url) (enables the HTML Response
-// Raw/Render toggle; flow.resView selects the view). Unknown tabs and missing flows render nothing.
+// Raw/Render toggle; flow.resView selects the view), browserRender (enables the
+// "Browser render" action in the response view; the drawer wires its click).
+// Unknown tabs and missing flows render nothing.
 export function renderFlowBody(flow, tab, deps = {}) {
   if (!flow || !flow.detail) return '';
   switch (tab) {

@@ -18,6 +18,7 @@ test('only Interseptor own image URLs may be fetched', () => {
     // Server-rendered evidence images: the Comparer, the authz matrix and the
     // Intruder run charts all copy through the same clipboard path.
     '/api/render/flow-diff.png?a=1&b=2',
+    '/api/render/flow-compare.png?a=1&b=2&labelA=User%20A',
     '/api/render/authz/run-7.png',
     '/api/render/authz/run-7',
     '/api/render/flow-waterfall.png?ids=1,2',

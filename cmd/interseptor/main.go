@@ -315,18 +315,12 @@ func run() error {
 	}
 	hub.Upstream = prx.SetUpstreamProxy
 	hub.SetUpstreamProxyCA = prx.SetUpstreamProxyCA
-	if v, ok, _ := st.GetSetting("upstream.proxyCA"); ok {
-		value := []byte(strings.TrimSpace(v))
-		if err := prx.SetUpstreamProxyCA(value); err != nil {
-			log.Printf("upstream proxy CA (saved) ignored: %v", err)
-		} else if err := hub.ConfigureSenderUpstreamProxyCA(value); err != nil {
-			log.Printf("sender upstream proxy CA (saved) ignored: %v", err)
-		}
-	}
-	if v, ok, _ := st.GetSetting("upstream.proxy"); ok && v != "" {
-		if err := prx.SetUpstreamProxy(v); err == nil {
-			_ = hub.ConfigureSenderUpstreamProxy(v)
-		}
+	hub.DNS = prx.SetDNS
+	hub.PrepareRoute = prx.PrepareRoute
+	// Fail closed: an invalid saved upstream/CA/DNS route stops startup instead
+	// of falling back to direct routing or system DNS.
+	if err := restoreRoute(st, prx.PrepareRoute, hub.PrepareSenderRoute); err != nil {
+		return err
 	}
 	// Capture policy: persist all traffic, or only in-scope (saves DB space).
 	// With no explicit choice, default to dropping out-of-scope bodies whenever an
@@ -382,12 +376,13 @@ func run() error {
 	proxyAuth.SetExempt(st.AllowlistMatch)
 	pm.handler = proxyAuth.Handler(prx)
 	cm.handler = hub.Handler()
-	hub.SyncSelfPorts = func() {
+	hub.SyncSelfPorts = serializedSync(func() {
 		addrs := pm.Addrs()
 		all := append([]string{cm.Addr()}, addrs...)
+		all = append(all, hub.ProtectedSelfAddrs()...) // old+new during a live rebind
 		prx.SetSelfPorts(selfPorts(all...))
 		hub.SetSelfAddr(cm.Addr())
-	}
+	})
 
 	proxyAddrs := control.LoadProxyAddrs(st)
 	if v := os.Getenv("INTERSEPTOR_PROXY_ADDR"); v != "" {
@@ -406,8 +401,7 @@ func run() error {
 	if err := startRuntimeListeners(pm, cm, controlAddr, proxyAddrs); err != nil {
 		return err
 	}
-	prx.SetSelfPorts(selfPorts(append([]string{cm.Addr()}, pm.Addrs()...)...))
-	hub.SetSelfAddr(cm.Addr())
+	hub.SyncSelfPorts()
 	// One line when the listeners just started open to the network without a proxy
 	// credential (rebinds and credential changes log from the settings commit).
 	hub.LogProxyExposure()

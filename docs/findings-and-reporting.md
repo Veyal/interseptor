@@ -231,7 +231,7 @@ Image provenance is explicit:
 | `browser_screenshot` | Operator-declared capture of real browser state; not independently authenticated. |
 | `device_screenshot` | Operator-declared capture of real device state; not independently authenticated. |
 | `flow_preview` | Generated Interseptor rendering of HTTP evidence; retains `sourceFlowId`. |
-| `evidence_render` | Generated render of recorded Intruder, authz, diff, waterfall or chain data; carries `sourceRef` (for example `intruder:<runId>`), is labelled "generated evidence render from recorded data; not browser proof" in reports, and never qualifies as real visual proof. A render's PNG carries a generated-render marker, so it cannot be re-uploaded as a browser or device screenshot. |
+| `evidence_render` | Generated render of recorded Intruder, authz, diff, compare, waterfall or chain data; carries `sourceRef` (for example `intruder:<runId>`), is labelled "generated evidence render from recorded data; not browser proof" in reports, and never qualifies as real visual proof. A render's PNG carries a generated-render marker, so it cannot be re-uploaded as a browser or device screenshot. |
 | `generated_image` | Generated illustration or synthetic image; never qualifies as real visual proof. |
 | `operator_upload` | Operator-supplied image whose capture mechanism is not otherwise recorded. |
 | `tool_output` | Visual output produced by another local testing tool. |
@@ -239,6 +239,61 @@ Image provenance is explicit:
 
 A generated flow preview must never be presented as a browser screenshot. It improves report
 readability; the attached flow remains the raw evidence.
+
+### Same-response evidence (flow compare)
+
+The classic access-control proof is one request value changing while the response stays the same: a
+user id, a session cookie, a tenant or a role parameter. Attach two captured flows as one image with
+`POST /api/findings/{id}/evidence-render` and `kind=flow-compare`, plus `flowIdA`, `flowIdB`, and
+optionally `labelA`/`labelB` (for example "User A (owner)" and "User B (attacker)"), `side` and
+`ignoreVolatile`; the same render is available as `GET /api/render/flow-compare.png?a=&b=` and through
+the MCP `render_evidence` tool with `kind=flow_compare`.
+
+In the UI, select exactly two flows in **Proxy** History (the lower id becomes A, the higher id B) and
+choose **Render image → Compare: same response?**. The same render opens from **Render compare
+evidence** in the Diff modal and from the command palette ("Compare two flows as evidence"). The
+preview has the options **Ignore volatile values** (on by default), **Show** (requests and responses,
+requests only, responses only) and **Label A** / **Label B** (up to 60 characters each), then
+**Download PNG**, copy, or **+ Finding** to attach it as `evidence_render`.
+
+The image states one of:
+
+- `SAME RESPONSE` — same status and a byte-identical decoded body (the sha256 prefix of the body is
+  printed, and the stored body hash proves identity for the whole body). When both bodies are empty,
+  as for a 204 or a redirect, it says `empty body` instead of printing a hash.
+- `EQUIVALENT RESPONSE` — same status and a body equal once volatile values are ignored: `Date`,
+  `Expires`, `Last-Modified`, `Set-Cookie`, request-id and CSRF headers, CSRF JSON/form fields, ISO
+  timestamps and JSON canonicalization (key order and whitespace). The verdict names the rules that
+  actually fired; `ignoreVolatile=false` (`ignore=0`) compares them instead. JSON containing duplicate
+  keys is compared as text.
+- `DIFFERENT RESPONSE` — the status or the body differs; changed-line counts are shown. Two redirects
+  (3xx) with different `Location` headers are `DIFFERENT` with `Location differs`, even when both
+  bodies are empty.
+
+A flow with no response (still pending, or failed upstream) cannot be compared: the request returns
+`409` with `flow N has no response to compare`. Capture or replay the request again first.
+
+The grid shows both requests and both responses. Lines that differ carry a `~` marker (or `-`/`+` when a
+line exists on one side only) and only the differing span is highlighted, so an inserted header never
+marks the whole message. Request changes are listed with their location (`query id 1001 → 1002`,
+`header Cookie session [len 32 #digest]`, `json $.user.id 5 → 6`). Credential header values are masked in
+the panes, secrets in request bodies (form and JSON passwords, tokens, one-time codes) are masked in the
+request panes, and secret request values are shown as length and digest so two different tokens stay
+distinguishable without leaking either. A parameter counts as secret by the same name rules as the rest
+of Interseptor's redaction (for example `token`, `password`, `otp`, `code`, `sid`, `pin`, `access_key`,
+`X-Auth-User`). Response-header differences are reported in a note and never change the verdict;
+volatile ones are labelled as ignored. Bodies are compared up to 1 MiB each; when that limit applied,
+the verdict itself ends with `(first 1 MiB compared)`, and when only one body exceeds the limit the
+verdict is `DIFFERENT` (`body length differs`).
+
+For an IDOR, use the owner requesting their own object as flow A and the other identity requesting the
+same object as flow B, label the identities (for example `labelA=Owner`, `labelB=Other customer`), and
+attach it with role `result`. Keep a separate `control`
+flow (the denied or unauthenticated request) as the report-ready rules require; a `SAME RESPONSE`
+image is only proof when the response holds data the B identity must not read.
+
+This is generated evidence, not a screenshot: it proves what the recorded responses were, and the
+attached flows remain the raw evidence a reviewer can replay.
 
 ### Proof of impact (required for every finding)
 
@@ -316,7 +371,7 @@ behavior after remediation.
 3. Choose the reproduction preset that matches the vulnerability; do not force differential steps.
 4. Add a browser screenshot first when it visually proves the outcome. Paste, drop, or choose a file.
 5. Attach the relevant Interseptor flow and add its proof statement.
-6. Generate a labeled HTTP preview only when it improves the report.
+6. Generate a labeled HTTP preview only when it improves the report. When a claim is about execution (XSS, DOM sinks, content sniffing), render the flow's response in the real browser first (`render_flow_browser` with `findingId`, or the drawer's "Browser render" panel): an alert or console line from the payload is execution proof, while a preview is only a drawing of the bytes.
 7. Add remediation, expected secure behavior, confidence, and any human verification instructions.
 8. Resolve readiness gaps, preview the finding, and export Markdown, self-contained HTML, or JSON.
 
@@ -330,7 +385,7 @@ or image references remain visible rather than being silently removed.
 3. Use `create_finding` or `update_finding` with the report envelope, ordered `targets`, `proofReview`, and a structured `blocks` array.
 4. Use `add_finding_poc` for captured flows; set `role`, `note`, and `proof`.
 5. Use `add_finding_image` for real screenshots, choosing the accurate [image source classification](#evidence-rules).
-6. Use `render_evidence` for generated renders of recorded data (rate limit, lockout, race, authz, chain); they never replace a real screenshot. Use `render_flow_preview` with `findingId`, `role`, and `proof` for generated HTTP evidence; add `focus` (the exact proof text) or `lines` when the proof is past the first 80 lines of a side ([Focused flow previews](api-and-mcp.md#focused-flow-previews)).
+6. Use `render_evidence` for generated renders of recorded data (rate limit, lockout, race, authz, chain); they never replace a real screenshot. Use `render_flow_preview` with `findingId`, `role`, and `proof` for generated HTTP evidence; add `focus` (the exact proof text) or `lines` when the proof is past the first 80 lines of a side ([Focused flow previews](api-and-mcp.md#focused-flow-previews)). Use `render_flow_browser` with `findingId` when execution is the claim: it serves the captured response to a real headless Chrome, attaches the screenshot as `source=browser_screenshot`, and puts the dialog/console/exception/warning text in a text block ([Browser renders](api-and-mcp.md#browser-renders)).
 7. Read the returned `readiness` gaps and correct them before treating the record as complete.
 
 ### Rating what you proved

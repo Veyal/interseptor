@@ -5,7 +5,7 @@
 // either navigates, opens a dialog or performs a toggle that can be reversed from
 // the same place; nothing sends, deletes or scans: a panel action that would
 // (Run scan, Clear results) only takes you to its button and focuses it.
-import { $, state, toast, openModal, openFlow } from './core.js';
+import { $, state, toast, toastError, openModal, openFlow } from './core.js';
 import { getShellApi } from './shell-hooks.js';
 import { COPY_AS_KINDS, copyAs } from './copyas.js';
 import { LEGACY_MODALS, PANEL_ACTIONS, legacyModalSub } from './cmdk-logic.js';
@@ -120,6 +120,8 @@ export function selectionActions() {
     { t: 'Send to Intruder', kw: 'fuzz payloads', run: need((f) => import('./tools.js').then((m) => m.sendToIntruder(f[0]))) },
     { t: 'Attach to a finding', kw: 'evidence proof add finding', run: need(() => import('./findings.js').then((m) => m.pickFindingForSelection())) },
     { t: 'Compare two flows (diff)', kw: 'diff compare', run: () => { if ((state.selected ? state.selected.size : 0) !== 2) { toast('select exactly two flows to compare'); return; } import('./flow-diff.js').then((m) => m.openFlowDiff()); } },
+    // Evidence, not just a diff: "the request changed and the response did not".
+    { t: 'Compare two flows as evidence (same response?)', kw: 'compare evidence png proof idor broken access control same response render', run: () => { const ids = [...(state.selected || [])].map(Number).filter((n) => n > 0).sort((a, b) => a - b); if (ids.length !== 2) { toast('select exactly two flows to compare'); return; } import('./evidence-render.js').then((m) => { const p = m.comparePreview(ids[0], ids[1]); return m.open(p.kind, p.params); }).catch((e) => toastError('Render failed', e)); } },
     { t: 'Inspect session timeline', kw: 'session roles timeline', run: need(() => legacyOpen('session')) },
     { t: 'Auth timeline from the flow', kw: 'authentication login token', run: need(() => legacyOpen('auth-timeline')) },
   ];

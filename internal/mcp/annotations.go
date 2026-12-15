@@ -107,6 +107,7 @@ var toolClasses = map[string]toolClass{
 	"add_finding_image":              classAdd,
 	"classify_finding_image":         classAdd,
 	"render_flow_preview":            classAdd,
+	"render_flow_browser":            classAdd,
 	"remove_finding_poc":             classReplace,
 	"delete_finding":                 classReplace,
 	"export_report":                  classReadOnlyLocal,

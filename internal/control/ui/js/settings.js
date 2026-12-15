@@ -14,7 +14,7 @@ const loadScope = () => busEmit(EVENTS.PROXY_RELOAD_SCOPE);
 const loadRules = () => busEmit(EVENTS.INTERCEPT_RELOAD_RULES);
 import { prefersReducedMotion } from './motion.js';
 import { createSplitPane } from './split.js';
-import { matchSections, searchSummary, highlightRanges, systemProxyView, upstreamSummaryText, projectImportSummary, restoreNoticeText, upstreamPasswordDropWarning } from './settings-model.js';
+import { matchSections, searchSummary, highlightRanges, systemProxyView, upstreamSummaryText, parseDNSServer, dnsHelpText, projectImportSummary, restoreNoticeText, upstreamPasswordDropWarning } from './settings-model.js';
 import { confirmTyped } from './settings-confirm.js';
 import './settings-appearance.js';
 import { refreshSectionHealth } from './settings-health.js';
@@ -108,7 +108,7 @@ function settingsEditGeneration(el) {
 
 function settingsEditOwned(el,generation,value) {
   if(!el||settingsEditGeneration(el)!==generation)return false;
-  return value===undefined||el.value===value;
+  return value===undefined||(el.type==='checkbox'?el.checked:el.value)===value;
 }
 
 function clearSettingsDirty(ids=[], lists=[]) {
@@ -290,7 +290,7 @@ function restoreDirtySettingsDerived(snapshot) {
     state.oobEnabled=!!$('#setOobEnabled')?.checked;
     applyOobDisabledUI();
   }
-  if(['setUpstreamScheme','setUpstreamHost','setUpstreamPort','setUpstreamUser','setUpstreamPassword','setUpstreamCA'].some(dirty)){
+  if(['setUpstreamScheme','setUpstreamHost','setUpstreamPort','setUpstreamUser','setUpstreamPassword','setUpstreamCA','setUpstreamDNSServer','setUpstreamDNSViaProxy'].some(dirty)){
     renderUpstreamProxyFields($('#setUpstreamScheme').value);
   }
   if(dirty('originTLSVerifyMode'))setOriginTLSVerify($('#originTLSVerifyMode').value==='strict');
@@ -738,7 +738,7 @@ export async function loadSettings(){const epoch=++settingsLoadEpoch;const setti
   if($('#setControlAddr'))$('#setControlAddr').value=state.controlAddr;
   const tun=$('#oobModalTunnelCmd');if(tun)tun.textContent='cloudflared tunnel --url http://'+state.controlAddr;
    if($('#setUpstreamCA')&&document.activeElement!==$('#setUpstreamCA'))$('#setUpstreamCA').value=s.upstreamProxyCA||'';
-   parseUpstreamProxyURL(s.upstreamProxy||'',!!s.upstreamProxyPasswordSet);
+   parseUpstreamProxyURL(s.upstreamProxy||'',!!s.upstreamProxyPasswordSet,{dnsServer:typeof s.dnsServer==='string'?s.dnsServer:'',dnsViaProxy:s.dnsViaProxy===true});
   state.oobEnabled=settingsMutationValue('oobEnabled',!!s.oobEnabled,settingsRevision);
   if($('#setOobEnabled'))$('#setOobEnabled').checked=state.oobEnabled;
   if($('#capScopeToggle'))setCapScope(settingsMutationValue('captureScopeOnly',!!s.captureScopeOnly,settingsRevision));
@@ -1004,13 +1004,13 @@ const upstreamDefaultPorts={http:'80',https:'443',socks5:'1080',socks5h:'1080'};
 // upstreamSaved is the connection the server holds; the summary describes it.
 let upstreamSaved={scheme:'direct'};
 let upstreamPasswordSaved=false;
-const savedUpstreamOf=v=>({scheme:v.setUpstreamScheme,host:v.setUpstreamHost,port:v.setUpstreamPort});
-const upstreamProxyFieldIds=['setUpstreamScheme','setUpstreamHost','setUpstreamPort','setUpstreamUser','setUpstreamPassword','setUpstreamCA'];
+const savedUpstreamOf=(v,dns={})=>({scheme:v.setUpstreamScheme,host:v.setUpstreamHost,port:v.setUpstreamPort,dnsServer:dns.dnsServer||'',dnsViaProxy:!!dns.dnsViaProxy&&v.setUpstreamScheme!=='direct'});
+const upstreamProxyFieldIds=['setUpstreamScheme','setUpstreamHost','setUpstreamPort','setUpstreamUser','setUpstreamPassword','setUpstreamCA','setUpstreamDNSServer','setUpstreamDNSViaProxy'];
 function upstreamProxyFieldSnapshot(){
   const snapshot={};
   upstreamProxyFieldIds.forEach(id=>{
     const el=$('#'+id);
-    if(el)snapshot[id]={generation:settingsEditGeneration(el),value:el.value};
+    if(el)snapshot[id]={generation:settingsEditGeneration(el),value:el.type==='checkbox'?el.checked:el.value};
   });
   return snapshot;
 }
@@ -1023,8 +1023,15 @@ function renderUpstreamProxyFields(scheme,fillDefaultPort=false){
   const ca=$('#setUpstreamCAWrap');if(ca)ca.hidden=scheme!=='https';
   const port=$('#setUpstreamPort');
   if(port){port.placeholder=upstreamDefaultPorts[scheme]||'';if(fillDefaultPort&&scheme!=='direct'&&!port.value)port.value=upstreamDefaultPorts[scheme]||'';}
+  const dnsServer=$('#setUpstreamDNSServer')?.value.trim()||'',via=$('#setUpstreamDNSViaProxy');
+  if(via){
+    if(scheme==='direct')via.checked=false;
+    via.disabled=scheme==='direct';
+  }
+  const dnsHelp=$('#upstreamDNSHelp');
+  if(dnsHelp)dnsHelp.textContent=scheme==='direct'?dnsHelpText({scheme,via:false,server:dnsServer}):dnsHelpText({scheme,via:!!via?.checked,server:dnsServer});
   const summary=$('#upstreamProxySummary');
-  if(summary)summary.textContent=upstreamSummaryText(upstreamSaved,{scheme,host:$('#setUpstreamHost')?.value||'',port:port?.value||''});
+  if(summary)summary.textContent=upstreamSummaryText(upstreamSaved,{scheme,host:$('#setUpstreamHost')?.value||'',port:port?.value||'',dnsServer,dnsViaProxy:!!via?.checked});
 }
 function decodeURLCredential(value){try{return decodeURIComponent(value);}catch(_){return value;}}
 function upstreamProxyValues(raw){
@@ -1041,12 +1048,14 @@ function upstreamProxyValues(raw){
   }catch(_){values.invalid=true;}
   return values;
 }
-function parseUpstreamProxyURL(raw,passwordSaved=false){
+function parseUpstreamProxyURL(raw,passwordSaved=false,dns={}){
   const values=upstreamProxyValues(raw);
-  upstreamSaved=savedUpstreamOf(values);
+  upstreamSaved=savedUpstreamOf(values,dns);
   upstreamPasswordSaved=passwordSaved;
   markSavedSecret($('#setUpstreamPassword'),passwordSaved);
   upstreamProxyFieldIds.slice(0,5).forEach(id=>{const el=$('#'+id);if(el)el.value=values[id]||'';});
+  const dnsEl=$('#setUpstreamDNSServer');if(dnsEl)dnsEl.value=dns.dnsServer||'';
+  const viaEl=$('#setUpstreamDNSViaProxy');if(viaEl)viaEl.checked=!!dns.dnsViaProxy&&values.setUpstreamScheme!=='direct';
   renderUpstreamProxyFields(values.setUpstreamScheme);
   if(values.invalid){const summary=$('#upstreamProxySummary');if(summary)summary.textContent='Saved proxy URL is invalid — choose a connection type and replace it';}
 }
@@ -1066,25 +1075,32 @@ function buildUpstreamProxyURL(){
   return parsed.toString();
 }
 $('#setUpstreamScheme')&&($('#setUpstreamScheme').onchange=e=>renderUpstreamProxyFields(e.currentTarget.value,true));
-['setUpstreamHost','setUpstreamPort'].forEach(id=>{$('#'+id)?.addEventListener('input',()=>renderUpstreamProxyFields());});
+['setUpstreamHost','setUpstreamPort','setUpstreamDNSServer'].forEach(id=>{$('#'+id)?.addEventListener('input',()=>renderUpstreamProxyFields());});
+$('#setUpstreamDNSViaProxy')?.addEventListener('change',()=>renderUpstreamProxyFields());
 $('#saveUpstreamBtn')&&($('#saveUpstreamBtn').onclick=()=>runSettingsAction($('#saveUpstreamBtn'),async()=>{
   const submitted=upstreamProxyFieldSnapshot();
   const upstreamProxyCA=$('#setUpstreamCA')?.value.trim()||'';
   try{const upstreamProxy=buildUpstreamProxyURL();
+    const dnsCheck=parseDNSServer($('#setUpstreamDNSServer')?.value);
+    if(!dnsCheck.ok)throw new Error(dnsCheck.error);
+    const dnsServer=dnsCheck.value,dnsViaProxy=!!upstreamProxy&&!!$('#setUpstreamDNSViaProxy')?.checked;
     // A blank password with a saved one keeps it (the server never sends it back).
     const keep=upstreamPasswordSaved&&!$('#setUpstreamPassword')?.value;
-    const acknowledged=await saveSettingsPatch({upstreamProxy,upstreamProxyCA,...(keep?{upstreamProxyKeepPassword:true}:{})});
+    const acknowledged=await saveSettingsPatch({upstreamProxy,upstreamProxyCA,dnsServer,dnsViaProxy,...(keep?{upstreamProxyKeepPassword:true}:{})});
     upstreamPasswordSaved=!!acknowledged?.upstreamProxyPasswordSet;
     markSavedSecret($('#setUpstreamPassword'),upstreamPasswordSaved);
     renderPasswordGaps(acknowledged);
     const saved=upstreamProxyValues(typeof acknowledged?.upstreamProxy==='string'?acknowledged.upstreamProxy:upstreamProxy);
     const savedCA=typeof acknowledged?.upstreamProxyCA==='string'?acknowledged.upstreamProxyCA:upstreamProxyCA;
-    upstreamSaved=savedUpstreamOf(saved);
+    const savedDNS=typeof acknowledged?.dnsServer==='string'?acknowledged.dnsServer:dnsServer;
+    const savedVia=typeof acknowledged?.dnsViaProxy==='boolean'?acknowledged.dnsViaProxy:dnsViaProxy;
+    upstreamSaved=savedUpstreamOf(saved,{dnsServer:savedDNS,dnsViaProxy:savedVia});
     upstreamProxyFieldIds.forEach(id=>{
       const el=$('#'+id),snapshot=submitted[id];
       if(!el||!snapshot)return;
       if(settingsEditOwned(el,snapshot.generation,snapshot.value)){
-        el.value=id==='setUpstreamCA'?savedCA:(saved[id]||'');
+        if(el.type==='checkbox')el.checked=savedVia&&saved.setUpstreamScheme!=='direct';
+        else el.value=id==='setUpstreamCA'?savedCA:id==='setUpstreamDNSServer'?savedDNS:(saved[id]||'');
         clearSettingsDirty([id]);
       }
     });

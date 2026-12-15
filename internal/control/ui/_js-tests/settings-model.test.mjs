@@ -307,3 +307,48 @@ test('quick-decode preference defaults to on and persists on/off choices', () =>
   assert.equal(readQuickDecodePref(broken), true);
   assert.equal(writeQuickDecodePref(false, broken), false);
 });
+
+test('parseDNSServer accepts blank, IPv4, IPv6 and ports, and rejects the rest', async () => {
+  const { parseDNSServer } = await import('../js/settings-model.js');
+  for (const ok of ['', '  ', '1.1.1.1', '1.1.1.1:5353', '2001:4860:4860::8888', '[2001:4860:4860::8888]:53', '[::1]:5353']) {
+    assert.equal(parseDNSServer(ok).ok, true, ok);
+  }
+  assert.equal(parseDNSServer(' 8.8.8.8 ').value, '8.8.8.8');
+  assert.equal(parseDNSServer('').value, '');
+  for (const bad of ['dns.example.com', '1.1.1.1:0', '1.1.1.1:65536', '1.1.1.1:abc', '256.1.1.1', '::1:53x', '[::1]', '[1.1.1.1]:53', '1.1.1.1:', 'http://1.1.1.1', '[::1]:0']) {
+    const r = parseDNSServer(bad);
+    assert.equal(r.ok, false, bad);
+    assert.match(r.error, /DNS server/);
+  }
+});
+
+test('DNS help text explains blank, via-proxy and CONNECT behaviour without fallback', async () => {
+  const { dnsHelpText } = await import('../js/settings-model.js');
+  assert.match(dnsHelpText({ scheme: 'http', via: false, server: '' }), /normal .*defaults/i);
+  assert.match(dnsHelpText({ scheme: 'socks5', via: true, server: '' }), /proxy resolves the target hostname.*SOCKS5/i);
+  assert.match(dnsHelpText({ scheme: 'http', via: true, server: '' }), /proxy resolves the target hostname/i);
+  assert.match(dnsHelpText({ scheme: 'http', via: true, server: '9.9.9.9' }), /over TCP.*9\.9\.9\.9/);
+  assert.match(dnsHelpText({ scheme: 'https', via: false, server: '9.9.9.9' }), /CONNECT/);
+  assert.match(dnsHelpText({ scheme: 'socks5', via: false, server: '9.9.9.9' }), /no fallback/i);
+  assert.doesNotMatch(dnsHelpText({ scheme: 'socks5', via: false, server: '9.9.9.9' }), /CONNECT/);
+});
+
+test('upstream summary reports saved DNS and never claims proxy DNS for Direct', async () => {
+  const { upstreamSummaryText } = await import('../js/settings-model.js');
+  const base = { scheme: 'http', host: 'p.example.com', port: '8080' };
+  assert.equal(upstreamSummaryText({ ...base, dnsServer: '9.9.9.9' }, { ...base, dnsServer: '9.9.9.9' }), 'HTTP · p.example.com:8080 · DNS 9.9.9.9');
+  assert.equal(upstreamSummaryText({ ...base, dnsViaProxy: true }, { ...base, dnsViaProxy: true }), 'HTTP · p.example.com:8080 · DNS via proxy');
+  assert.equal(upstreamSummaryText({ ...base, dnsViaProxy: true, dnsServer: '9.9.9.9' }, { ...base, dnsViaProxy: true, dnsServer: '9.9.9.9' }), 'HTTP · p.example.com:8080 · DNS 9.9.9.9 over proxy TCP');
+  assert.equal(upstreamSummaryText({ scheme: 'direct', dnsServer: '9.9.9.9' }, { scheme: 'direct', dnsServer: '9.9.9.9' }), 'Direct connection · no upstream proxy · DNS 9.9.9.9');
+  assert.equal(upstreamSummaryText({ scheme: 'direct', dnsViaProxy: true }, { scheme: 'direct' }), 'Direct connection · no upstream proxy');
+  // Draft DNS edits are unsaved changes.
+  assert.match(upstreamSummaryText(base, { ...base, dnsServer: '9.9.9.9' }), /^Unsaved changes/);
+});
+
+test('DNS summary/help tolerate missing input and cover via+custom and Direct', async () => {
+  const { upstreamSummaryText, dnsHelpText } = await import('../js/settings-model.js');
+  assert.equal(upstreamSummaryText(undefined, undefined), 'Direct connection · no upstream proxy');
+  assert.match(dnsHelpText({ scheme: 'https', via: true, server: '9.9.9.9' }), /CONNECT/);
+  assert.doesNotMatch(dnsHelpText({ scheme: 'socks5h', via: true, server: '9.9.9.9' }), /CONNECT/);
+  assert.match(dnsHelpText({ scheme: 'direct', via: false, server: '9.9.9.9' }), /no fallback/i);
+});

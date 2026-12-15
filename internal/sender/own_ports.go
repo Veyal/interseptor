@@ -53,3 +53,16 @@ func localInterfaceIPs() []net.IP {
 	}
 	return ips
 }
+
+// checkProxiedOwnPortMode is checkProxiedOwnPort, except that when delegate is
+// set the proxy resolves names with no lookup here, so a name on an own port
+// is refused outright instead of being resolved locally.
+func checkProxiedOwnPortMode(ctx context.Context, ports []int, dns map[string]string, host string, port int, delegate bool) error {
+	if !delegate {
+		return checkProxiedOwnPort(ctx, ports, dns, host, port)
+	}
+	if len(ports) == 0 || !slices.Contains(ports, port) {
+		return nil
+	}
+	return checkProxiedHostDelegated(&IPGuard{OwnPorts: ports, OwnIPs: localInterfaceIPs()}, dns, host, port)
+}

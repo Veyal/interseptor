@@ -92,7 +92,7 @@ func TestR3StreamedBodyFramingIsRecordedAsSent(t *testing.T) {
 			srv.Start()
 		}
 		snd := newOptSender(t)
-		cl2, err := snd.clientFor(&SendOptions{HTTP2: h2})
+		cl2, err := snd.clientFor(&SendOptions{HTTP2: h2}, snd.curRoute())
 		if err != nil {
 			t.Fatal(err)
 		}

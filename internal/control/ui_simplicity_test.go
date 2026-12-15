@@ -111,16 +111,36 @@ func TestUIUpstreamHelpFollowsConnectionChoice(t *testing.T) {
 	src := readUIAsset(t, "js/settings.js")
 	start := strings.Index(src, "function renderUpstreamProxyFields(")
 	end := strings.Index(src[start:], "function decodeURLCredential")
-	script := `const fields=new Map(); const $=id=>{if(!fields.has(id))fields.set(id,{value:'',hidden:false,textContent:''});return fields.get(id)};
+	model := readUIAsset(t, "js/settings-model.js")
+	hs := strings.Index(model, "export function dnsHelpText(")
+	if hs < 0 {
+		t.Fatal("dnsHelpText not found in settings-model.js")
+	}
+	he := strings.Index(model[hs:], "\n}\n")
+	if he < 0 {
+		t.Fatal("dnsHelpText end not found")
+	}
+	helper := strings.Replace(model[hs:hs+he+3], "export function", "function", 1)
+	script := `const fields=new Map(); const $=id=>{if(!fields.has(id))fields.set(id,{value:'',hidden:false,textContent:'',checked:false,disabled:false});return fields.get(id)};
 const upstreamDefaultPorts={http:'8080',https:'443',socks5:'1080',socks5h:'1080'};
 const upstreamSaved={scheme:'direct'}; const upstreamSummaryText=()=>'';
-` + src[start:start+end] + `
+` + helper + src[start:start+end] + `
 renderUpstreamProxyFields('direct');
 if(!$('#upstreamSchemeHelp').hidden)throw new Error('Direct must not show DNS help');
 renderUpstreamProxyFields('socks5h');
 if($('#upstreamSchemeHelp').hidden||!$('#upstreamSchemeHelp').textContent.includes('proxy'))throw new Error('proxy DNS help missing');
 renderUpstreamProxyFields('https');
-if(!$('#upstreamSchemeHelp').hidden)throw new Error('HTTPS must not show SOCKS help');`
+if(!$('#upstreamSchemeHelp').hidden)throw new Error('HTTPS must not show SOCKS help');
+if(!/normal .*defaults/i.test($('#upstreamDNSHelp').textContent))throw new Error('blank DNS help missing: '+$('#upstreamDNSHelp').textContent);
+$('#setUpstreamDNSServer').value='192.0.2.53';
+renderUpstreamProxyFields('https');
+if(!/CONNECT/.test($('#upstreamDNSHelp').textContent))throw new Error('custom DNS over HTTPS proxy must mention CONNECT');
+$('#setUpstreamDNSViaProxy').checked=true;
+renderUpstreamProxyFields('socks5');
+if(!/over TCP/.test($('#upstreamDNSHelp').textContent)||/CONNECT/.test($('#upstreamDNSHelp').textContent))throw new Error('via-proxy SOCKS DNS help wrong: '+$('#upstreamDNSHelp').textContent);
+renderUpstreamProxyFields('direct');
+if($('#setUpstreamDNSViaProxy').checked||!$('#setUpstreamDNSViaProxy').disabled)throw new Error('Direct must clear and disable via-proxy');
+if(!/no fallback/i.test($('#upstreamDNSHelp').textContent))throw new Error('Direct DNS help wrong');`
 	if out, err := exec.Command("node", "-e", script).CombinedOutput(); err != nil {
 		t.Fatalf("conditional connection help: %v\n%s", err, out)
 	}

@@ -23,6 +23,7 @@ func TestEveryRenderCarriesTheGeneratedMarker(t *testing.T) {
 		"authz":        func() (Rendered, error) { return RenderAuthzMatrix(authzFixture(), Opts{}) },
 		"chain":        func() (Rendered, error) { return RenderFindingChain(linearChain(), Opts{}) },
 		"diff":         func() (Rendered, error) { return RenderFlowDiff(sampleFlowDiff(), Opts{}) },
+		"compare":      func() (Rendered, error) { return RenderFlowCompare(compareFixture(), Opts{}) },
 		"waterfall": func() (Rendered, error) {
 			return RenderFlowWaterfall(WaterfallInput{Rows: wfRows()}, Opts{})
 		},

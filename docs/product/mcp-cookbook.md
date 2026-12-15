@@ -53,7 +53,9 @@ captured flows, no separate Discover tab.
 1. match_playbooks for a captured flow; get_playbook for the applicable guide
 2. get_flow and analyze_flow to inspect the request and response
 3. Establish a baseline, then use send_request or start_intruder to test one hypothesis
-4. Compare responses with diff_flows and record evidence for any finding
+4. Compare responses with diff_flows and record evidence for any finding; for an access-control
+   lead, render_evidence kind=flow_compare (flowIdA, flowIdB, labelA, labelB) shows whether the
+   changed request still returned the same response
 5. record_playbook_coverage with the outcome and supporting flow IDs
 ```
 

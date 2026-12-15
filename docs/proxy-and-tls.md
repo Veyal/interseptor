@@ -259,6 +259,28 @@ Then select **SOCKS5H**, use host `127.0.0.1`, port `1080`, and leave credential
 server requires them. Choose plain **SOCKS5** only when DNS should be resolved locally before the
 connection is sent through SOCKS.
 
+### DNS server and DNS through upstream
+
+The same **Upstream proxy** panel (and `GET`/`PUT /api/settings`) has two DNS fields:
+
+- `dnsServer` (string): resolver IP, with an optional port that defaults to `53`. Bracket IPv6 when giving a port, for example `192.0.2.53`, `192.0.2.53:5353` or `[2001:db8::53]:53`.
+- `dnsViaProxy` (boolean): send DNS to `dnsServer` through the upstream proxy. It requires an upstream proxy.
+
+| `dnsServer` | `dnsViaProxy` | Behavior |
+| --- | --- | --- |
+| empty | `false` | Scheme defaults in the table above are unchanged |
+| empty | `true` | The hostname is delegated to the upstream, so SOCKS5 behaves as SOCKS5H. Guarded sends may refuse a name they cannot verify |
+| set | `false` | Interseptor resolves targets itself with the custom server over direct UDP, falling back to TCP |
+| set | `true` | Interseptor resolves targets with TCP queries tunneled through the upstream to the DNS server |
+
+With a blank server and `dnsViaProxy` on, Interseptor refuses unresolved names that point at its own listener ports, and plain HTTP over an HTTP or HTTPS upstream does not accept a `Host` override that differs from the target.
+
+With a custom server, the answer IP is pinned as the connection target, even for SOCKS5H. Host header and TLS SNI keep the original hostname. There is no fallback to local resolution if the custom lookup fails. Resolving the upstream proxy's own hostname still uses the system resolver. Plain DNS gives no encryption or integrity.
+
+With a custom `dnsServer` behind an HTTP or HTTPS upstream, the proxy must allow `CONNECT`
+to the target port, including plain HTTP ports. It must also allow `CONNECT` to the DNS port
+when `dnsViaProxy` is on.
+
 To disable chaining, select **Direct — no upstream proxy** and save. Stored proxy credentials are not
 sent to target origins; Interseptor uses them only on the upstream-proxy hop.
 

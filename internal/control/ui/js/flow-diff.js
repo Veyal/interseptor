@@ -3,8 +3,12 @@
 // volatile values), shown in a modal. It reuses repeater.js's buildDiffPanel so
 // the Proxy, Repeater and Intruder diffs behave identically. The old word-level
 // compare modal stays reachable from the command palette.
+//
+// Its head carries two evidence actions for the pair already on screen: "Copy
+// diff as PNG" and "Render compare evidence" (the 2x2 compare render from
+// evidence-render.js, stacked above this modal so the diff stays readable).
 
-import { api, toast, openModal, closeModal, state, copyPreviewPng, icon } from './core.js';
+import { api, toast, toastError, openModal, closeModal, state, copyPreviewPng, icon } from './core.js';
 import { buildDiffPanel } from './repeater.js';
 
 const MODAL_ID = 'flowDiffModal';
@@ -43,8 +47,27 @@ function build() {
     if (!shownIds) { toast('open a diff first'); return; }
     copyPreviewPng('/api/render/flow-diff.png?a=' + shownIds[0] + '&b=' + shownIds[1], 'flow-diff-' + shownIds[0] + '-' + shownIds[1]);
   });
+  // The Broken Access Control proof for the same pair: the request changed and
+  // the response did not. The render opens in its own modal above this one, so
+  // closing it returns to the diff rather than losing it.
+  const compare = document.createElement('button');
+  compare.type = 'button';
+  compare.id = 'proxyDiffCompare';
+  compare.className = 'btn xs';
+  compare.innerHTML = icon('image') + ' Render compare evidence';
+  compare.setAttribute('aria-label', 'Render compare evidence for these two flows');
+  compare.addEventListener('click', () => {
+    if (!shownIds) { toast('open a diff first'); return; }
+    import('./evidence-render.js')
+      .then((m) => { const p = m.comparePreview(shownIds[0], shownIds[1]); return m.open(p.kind, p.params, { opener: compare }); })
+      .catch((e) => toastError('Render failed', e));
+  });
   const head = shell.querySelector('.rep-diff-head');
-  if (head) head.insertBefore(copyPng, head.querySelector('#proxyDiffClose'));
+  if (head) {
+    const closeBtn = head.querySelector('#proxyDiffClose');
+    head.insertBefore(copyPng, closeBtn);
+    head.insertBefore(compare, closeBtn);
+  }
 }
 
 // selectedPair returns the two selected flow ids in ascending order, or null.

@@ -188,18 +188,19 @@ func (s *Sender) persistFor(r Request, flow *store.Flow) {
 // do performs the round trip, honouring per-send options.
 func (s *Sender) do(r Request, req *http.Request) (*http.Response, error) {
 	o := r.Options
+	rt := s.curRoute() // one route for the whole send
 	if rawWire(o) {
-		return s.rawRoundTrip(req, r.Body, o)
+		return s.rawRoundTrip(rt, req, r.Body, o)
 	}
 	if len(req.Header.Values("Transfer-Encoding")) > 0 && isChunkFramed(r.Body) {
 		// net/http drops a Transfer-Encoding header and re-frames the body by
 		// length; a template that carries its own framing goes out verbatim.
-		return s.rawRoundTrip(req, r.Body, framedOptions(o, req))
+		return s.rawRoundTrip(rt, req, r.Body, framedOptions(o, req))
 	}
 	if o == nil {
 		return s.cl.Do(req)
 	}
-	cl, err := s.clientFor(o)
+	cl, err := s.clientFor(o, rt)
 	if err != nil {
 		return nil, err
 	}
@@ -256,26 +257,26 @@ type optionClients struct {
 	m  map[string]*http.Client
 }
 
-func (o *SendOptions) cacheKey() string {
+func (o *SendOptions) cacheKey(rt *route) string {
 	dns := make([]string, 0, len(o.DNSOverride))
 	for k, v := range o.DNSOverride {
 		dns = append(dns, strings.ToLower(k)+"="+v)
 	}
 	sort.Strings(dns)
 	cert := sha256.Sum256(append(append([]byte{}, o.ClientCertPEM...), o.ClientKeyPEM...))
-	return fmt.Sprintf("v%t|h2=%t|sn=%s|c=%x|p=%s|np=%t|dns=%v|g=%s",
-		o.VerifyTLS, o.HTTP2, o.ServerName, cert[:8], o.ProxyURL, o.NoProxy, dns, o.Guard.fingerprint())
+	return fmt.Sprintf("r%d|v%t|h2=%t|sn=%s|c=%x|p=%s|np=%t|dns=%v|g=%s",
+		rt.id, o.VerifyTLS, o.HTTP2, o.ServerName, cert[:8], o.ProxyURL, o.NoProxy, dns, o.Guard.fingerprint())
 }
 
 // clientFor returns the cached client for the transport-affecting parts of o.
-func (s *Sender) clientFor(o *SendOptions) (*http.Client, error) {
-	key := o.cacheKey()
+func (s *Sender) clientFor(o *SendOptions, rt *route) (*http.Client, error) {
+	key := o.cacheKey(rt)
 	s.optCl.mu.Lock()
 	defer s.optCl.mu.Unlock()
 	if c, ok := s.optCl.m[key]; ok {
 		return c, nil
 	}
-	tr, err := s.newOptionsTransport(o)
+	tr, err := s.newOptionsTransport(o, rt)
 	if err != nil {
 		return nil, err
 	}
@@ -304,7 +305,7 @@ func (s *Sender) closeOptionClients() {
 	s.optCl.mu.Unlock()
 }
 
-func (s *Sender) effectiveUpstream(o *SendOptions) *url.URL {
+func (s *Sender) effectiveUpstream(o *SendOptions, rt *route) *url.URL {
 	switch {
 	case o.NoProxy:
 		return nil
@@ -315,7 +316,7 @@ func (s *Sender) effectiveUpstream(o *SendOptions) *url.URL {
 		}
 		return u
 	}
-	return s.upstream.Load()
+	return rt.up
 }
 
 func parseUpstream(raw string) (*url.URL, error) {
@@ -348,7 +349,7 @@ func (s *Sender) tlsConfigFor(o *SendOptions, host string) (*tls.Config, error) 
 	return cfg, nil
 }
 
-func (s *Sender) newOptionsTransport(o *SendOptions) (*http.Transport, error) {
+func (s *Sender) newOptionsTransport(o *SendOptions, rt *route) (*http.Transport, error) {
 	if o.ProxyURL != "" {
 		if _, err := parseUpstream(o.ProxyURL); err != nil {
 			return nil, err
@@ -358,20 +359,22 @@ func (s *Sender) newOptionsTransport(o *SendOptions) (*http.Transport, error) {
 	if err != nil {
 		return nil, err
 	}
+	ert := rt.withUpstream(s.effectiveUpstream(o, rt)) // immutable for this transport
 	dial := func(ctx context.Context, network, addr string) (net.Conn, error) {
-		up := s.effectiveUpstream(o)
-		if up != nil && !senderSOCKSUpstream(up) && addr == senderUpstreamAddress(up) {
+		up := ert.up
+		if up != nil && !senderSOCKSUpstream(up) && !rt.pinned() && addr == senderUpstreamAddress(up) {
 			return senderNetDialer().DialContext(ctx, network, addr) // proxy hop, vetted in Proxy()
 		}
-		return guardedDialVia(ctx, o.Guard, o.DNSOverride, resolvesRemotely(up), network, addr, func(ctx context.Context, n, a string) (net.Conn, error) {
-			return s.dialVia(up, ctx, n, a)
-		})
+		return s.dialRouted(ctx, ert, o.Guard, o.DNSOverride, network, addr)
 	}
 	tr := &http.Transport{
 		Proxy: func(req *http.Request) (*url.URL, error) {
-			up := s.effectiveUpstream(o)
-			if up == nil || senderSOCKSUpstream(up) {
-				return nil, nil
+			up := ert.up
+			if up == nil || senderSOCKSUpstream(up) || rt.pinned() {
+				return nil, nil // pinned DNS: the dial tunnels to the resolved IP
+			}
+			if err := checkDelegatedAuthority(rt, up, req); err != nil {
+				return nil, err
 			}
 			port, _ := strconv.Atoi(req.URL.Port())
 			if port == 0 {
@@ -379,11 +382,17 @@ func (s *Sender) newOptionsTransport(o *SendOptions) (*http.Transport, error) {
 			}
 			// The proxy resolves and connects on our behalf, so the dial-time
 			// own-listener guard never runs for this destination: vet it here.
-			if err := checkProxiedOwnPort(req.Context(), s.ownPortList(), o.DNSOverride, req.URL.Hostname(), port); err != nil {
+			if err := checkProxiedOwnPortMode(req.Context(), s.ownPortList(), o.DNSOverride, req.URL.Hostname(), port, rt.delegated()); err != nil {
 				return nil, err
 			}
 			if o.Guard != nil {
-				if err := checkProxiedHost(req.Context(), o.Guard, o.DNSOverride, req.URL.Hostname(), port); err != nil {
+				check := checkProxiedHost
+				if rt.delegated() {
+					check = func(_ context.Context, g *IPGuard, dns map[string]string, host string, port int) error {
+						return checkProxiedHostDelegated(g, dns, host, port)
+					}
+				}
+				if err := check(req.Context(), o.Guard, o.DNSOverride, req.URL.Hostname(), port); err != nil {
 					return nil, err
 				}
 			}
@@ -408,8 +417,8 @@ func (s *Sender) newOptionsTransport(o *SendOptions) (*http.Transport, error) {
 				raw.Close()
 				return nil, err
 			}
-			if up := s.effectiveUpstream(o); up != nil && up.Scheme == "https" && addr == senderUpstreamAddress(up) {
-				cfg = &tls.Config{ServerName: up.Hostname(), RootCAs: s.upstreamProxyRoots.Load()}
+			if up := ert.up; up != nil && up.Scheme == "https" && !rt.pinned() && addr == senderUpstreamAddress(up) {
+				cfg = &tls.Config{ServerName: up.Hostname(), RootCAs: rt.roots}
 			}
 			c := tls.Client(raw, cfg)
 			if err := c.HandshakeContext(ctx); err != nil {
@@ -443,14 +452,15 @@ type closeWith struct {
 
 func (c closeWith) Close() error { err := c.ReadCloser.Close(); c.extra(); return err }
 
-func (s *Sender) rawRoundTrip(req *http.Request, body []byte, o *SendOptions) (*http.Response, error) {
+func (s *Sender) rawRoundTrip(rt *route, req *http.Request, body []byte, o *SendOptions) (*http.Response, error) {
 	if o.ProxyURL != "" {
 		if _, err := parseUpstream(o.ProxyURL); err != nil {
 			return nil, err
 		}
 	}
-	up := s.effectiveUpstream(o)
-	if up != nil && !senderSOCKSUpstream(up) {
+	ert := rt.withUpstream(s.effectiveUpstream(o, rt))
+	up := ert.up
+	if up != nil && !senderSOCKSUpstream(up) && !rt.pinned() {
 		return nil, fmt.Errorf("raw headers are not supported through an HTTP(S) upstream proxy")
 	}
 	ctx := req.Context()
@@ -460,9 +470,7 @@ func (s *Sender) rawRoundTrip(req *http.Request, body []byte, o *SendOptions) (*
 		port = strconv.Itoa(defaultPort(u.Scheme))
 	}
 	addr := net.JoinHostPort(u.Hostname(), port)
-	conn, err := guardedDialVia(ctx, o.Guard, o.DNSOverride, resolvesRemotely(up), "tcp", addr, func(ctx context.Context, n, a string) (net.Conn, error) {
-		return s.dialVia(up, ctx, n, a)
-	})
+	conn, err := s.dialRouted(ctx, ert, o.Guard, o.DNSOverride, "tcp", addr)
 	if err != nil {
 		return nil, err
 	}

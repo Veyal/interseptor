@@ -1,6 +1,7 @@
 {{- /*
-  Previous and next pages in navigation order, as two sticker cards. Each card takes
-  the colour of the navigation group its page belongs to.
+  Previous and next pages in navigation order, as two floating island hops. Each card
+  takes the colour of the navigation group its page belongs to; CSS supplies the
+  platform art (hill/star) and the dotted sky route between the hops.
 */ -}}
 {{define "pager" -}}
 {{- if or .Page.Prev .Page.Next}}

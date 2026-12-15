@@ -1,6 +1,6 @@
-/* Interseptor pages: the features filter, the compare matrix's scroll cue and the 404's request line.
-   Every page works without this file: the features grid shows all 32 abilities, the matrix scrolls
-   on its own, and the 404 keeps its search link and its chips. */
+/* Interseptor pages: the ability-galaxy filter, the compare matrix's scroll cue and the 404's
+   request line. Every page works without this file: the features grid shows all 31 abilities,
+   the matrix scrolls on its own, and the 404 keeps its search link and its chips. */
 (() => {
   'use strict';
 
@@ -24,6 +24,7 @@
     if (!tools || !grid || !input) return;
 
     const cards = $$('.ability', grid);
+    const isles = $$('.ability-isle', grid);
     const cap = $('[data-ability-cap]', grid);
     const clear = $('[data-ability-clear]', tools);
     const shownEl = $('[data-ability-shown]', tools);
@@ -39,7 +40,7 @@
       card,
       theme: card.dataset.topic || '',
       text: fold([
-        $('h2', card)?.textContent,
+        $('.ability-title', card)?.textContent,
         $('.ability-text', card)?.textContent,
         $('.ability-theme', card)?.textContent,
       ].join(' ')),
@@ -59,6 +60,8 @@
         item.card.hidden = !match;
         if (match) shown += 1;
       }
+      // A constellation with nothing left in it leaves the sky; an empty search shows the empty state.
+      for (const isle of isles) isle.hidden = !$('.ability:not([hidden])', isle);
       const filtering = terms.length > 0 || chosen !== 'all';
       if (shownEl) shownEl.textContent = String(shown);
       if (clear) clear.hidden = input.value === '';

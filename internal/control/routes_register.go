@@ -77,6 +77,7 @@ func (h *Hub) registerFlowRoutes(f *flowAPI) {
 	h.mux.HandleFunc("GET /api/flows/{id}/slice", f.getFlowSlice)
 	h.mux.HandleFunc("GET /api/flows/{id}/decoded", f.getFlowDecoded)
 	h.mux.HandleFunc("GET /api/flows/{id}/preview.png", f.getFlowPreviewPNG)
+	h.mux.HandleFunc("GET /api/flows/{id}/browser-render", f.getFlowBrowserRender)
 	h.mux.HandleFunc("GET /api/flows/{id}/body", f.getFlowBody)
 	h.mux.HandleFunc("GET /api/flows/{id}/ws", f.flowWS)
 	h.mux.HandleFunc("PUT /api/flows/{id}/ws/{frameId}/note", f.putWSFrameNote)
@@ -197,6 +198,7 @@ func (h *Hub) registerFindingsRoutes(fd *findingsAPI) {
 	h.mux.HandleFunc("POST /api/findings/{id}/images", fd.attachFindingImage)
 	h.mux.HandleFunc("POST /api/findings/{id}/images/{hash}/classify", fd.classifyFindingImage)
 	h.mux.HandleFunc("POST /api/findings/{id}/flow-preview", fd.attachFindingFlowPreview)
+	h.mux.HandleFunc("POST /api/findings/{id}/browser-render", fd.attachFindingBrowserRender)
 	h.mux.HandleFunc("POST /api/findings/{id}/retest", fd.retestFinding)
 }
 
@@ -354,6 +356,7 @@ func (h *Hub) registerEvidenceRoutes(ev *evidenceAPI) {
 	h.mux.HandleFunc("GET /api/evidence-render", ev.getEvidenceRender)
 	h.mux.HandleFunc("GET /api/render/authz/{runId}", ev.getAuthzRender)
 	h.mux.HandleFunc("GET /api/render/flow-diff.png", ev.getFlowDiffRender)
+	h.mux.HandleFunc("GET /api/render/flow-compare.png", ev.getFlowCompareRender)
 	h.mux.HandleFunc("GET /api/render/flow-waterfall.png", ev.getFlowWaterfallRender)
 	h.mux.HandleFunc("GET /api/render/finding-chain.png", ev.getFindingChainRender)
 	h.mux.HandleFunc("POST /api/findings/{id}/evidence-render", ev.attachEvidenceRender)

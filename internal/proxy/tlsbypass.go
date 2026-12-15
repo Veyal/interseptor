@@ -38,7 +38,7 @@ func (s *Server) TLSBypassHosts() []string {
 // requests use updated policy.
 func (s *Server) SetOriginTLSVerify(v bool) {
 	s.originTLSVerify.Store(v)
-	s.tr.CloseIdleConnections()
+	s.closeIdleAll()
 }
 
 // OriginTLSVerify reports whether origin certificate verification is enabled.
@@ -48,7 +48,7 @@ func (s *Server) OriginTLSVerify() bool { return s.originTLSVerify.Load() }
 // certificate verification. This affects only origin TLS, never HTTPS upstream proxies.
 func (s *Server) SetOriginTLSVerifyBypassHosts(hosts []string) {
 	s.originTLSVerifyBypassHosts.Store(normalizeHosts(hosts))
-	s.tr.CloseIdleConnections()
+	s.closeIdleAll()
 }
 
 // OriginTLSVerifyBypassHosts returns current origin TLS verification exceptions.
@@ -298,15 +298,26 @@ func (s *Server) dialRawUpstream(host string, port int) (net.Conn, error) {
 		return nil, errSelfTarget
 	}
 	addr := net.JoinHostPort(host, strconv.Itoa(port))
+	rt := s.snapshot()
+	cfg, up := rt.cfg, rt.up
+	if cfg.Server != "" {
+		return s.dialTarget(context.Background(), rt, addr)
+	}
+	if err := s.guardDelegatedSelf(rt, addr); err != nil {
+		return nil, err
+	}
 	d := s.selfDialer(30 * time.Second)
-	if up := s.upstream.Load(); up != nil {
+	if up != nil {
 		if isHTTPUpstream(up) {
-			return dialViaUpstream(d, up, addr, s.upstreamProxyTLSConfig(up.Hostname()))
+			return dialViaUpstream(d, up, addr, s.upstreamProxyTLSConfigRoots(up.Hostname(), rt.roots))
 		}
 		if isSOCKSUpstream(up) {
-			return dialViaSOCKS(context.Background(), up, "tcp", addr)
+			return dialSOCKSDNS(context.Background(), cfg, up, "tcp", addr)
 		}
 		return nil, fmt.Errorf("unsupported upstream proxy scheme %q", up.Scheme)
+	}
+	if err := delegateFailClosed(cfg, up, addr); err != nil {
+		return nil, err
 	}
 	return d.Dial("tcp", addr)
 }

@@ -2400,6 +2400,23 @@ func (s *Server) registerTools() {
 		}, "flowId"),
 		func(a map[string]any) (string, error) { return s.renderFlowPreview(a) })
 
+	s.add("render_flow_browser", renderFlowBrowserDesc,
+		obj(map[string]any{
+			"flowId":    pt("integer"),
+			"findingId": p("integer", "attach the screenshot as source=browser_screenshot"),
+			"caption":   p("string", "default: Browser render of flow <id> + first dialog"),
+			"role":      p("string", "context|setup|baseline|action|result|control|retest|observation"),
+			"proof":     p("string", "what this browser render proves"),
+			"position":  p("integer", "block index when attaching; omit to append"),
+			"dom":       p("boolean", "include rendered DOM (default true; capped at 8 KiB)"),
+			"console":   p("boolean", "include console output (default true; capped at 30 lines)"),
+			"timeoutMs": pr("page timeout ms (default 20000)", 1000, 60000),
+			"width":     pr("viewport width (default 1280)", 200, 4000),
+			"height":    pr("viewport height (default 900)", 200, 4000),
+			"fullPage":  p("boolean", "full page (default true) or viewport only"),
+		}, "flowId"),
+		func(a map[string]any) (string, error) { return s.renderFlowBrowser(a) })
+
 	s.add("remove_finding_poc",
 		"Detach a PoC flow from a finding.",
 		obj(map[string]any{"findingId": pt("integer"), "flowId": pt("integer")}, "findingId", "flowId"),

@@ -36,6 +36,13 @@ theme: light renders light, dark and high contrast render dark. Browsers only al
 HTTPS or `localhost`; over plain HTTP (for example a Tailscale `http://` address) the toast says so and
 offers **Download** instead.
 
+**Compare two flows as evidence:** select exactly two History rows and choose **Render image →
+Compare: same response?** (also in the Diff modal and the command palette). It draws both requests and
+both responses side by side, highlights what changed, and states `SAME`, `EQUIVALENT` or `DIFFERENT
+RESPONSE`, so you can prove that changing a parameter (user id, cookie, tenant) still returns the same
+data. Label the two sides, then download it, copy it, or attach it to a finding. See
+[Same-response evidence](findings-and-reporting.md#same-response-evidence-flow-compare).
+
 Response views show different representations of the same captured body. **Raw** preserves the
 text representation, **Pretty** formats supported content, and **Render**
 previews HTML. Available views depend on the response. Message codecs can add a **Decoded** view;

@@ -84,6 +84,32 @@ test('renderFlowBody: oversized or binary bodies are never rendered, only offere
   assert.ok(huge.includes('not rendered') && huge.includes('/b/7/res'));
 });
 
+test('renderFlowBody: the response view offers Browser render only when wired', () => {
+  const deps = { highlight: escapeHTML, renderHTML: (raw) => '<iframe>' + raw + '</iframe>', mimeOf: () => 'text/html' };
+  const withButton = renderFlowBody({ id: 7, detail, raw: { res: '<html></html>' } }, 'response', { ...deps, browserRender: true });
+  assert.ok(withButton.includes('data-fd-browser-render'));
+  assert.ok(withButton.includes('Browser render'));
+  assert.ok(withButton.includes('flow-res-tools'));
+  // The raw/render toggle and the action share one toolbar row.
+  assert.ok(withButton.indexOf('data-fd-res-view="raw"') < withButton.indexOf('data-fd-browser-render'));
+  // A caller that does not pass the capability (Proxy's static panels) gets no
+  // dead action.
+  const plain = renderFlowBody({ id: 7, detail, raw: { res: '<html></html>' } }, 'response', deps);
+  assert.ok(!plain.includes('data-fd-browser-render'));
+  // The request side never offers it, and neither does a response with no body.
+  const req = renderFlowBody({ id: 7, detail, raw: { req: 'GET /' } }, 'request', { ...deps, browserRender: true });
+  assert.ok(!req.includes('data-fd-browser-render'));
+  const empty = renderFlowBody({ id: 7, detail: { ...detail, resLen: 0 }, raw: { res: '' } }, 'response', { ...deps, browserRender: true });
+  assert.ok(!empty.includes('data-fd-browser-render'));
+});
+
+test('renderFlowBody: a body over the render cap still offers Browser render', () => {
+  const html = renderFlowBody({ id: 7, detail: { ...detail, resLen: MAX_RENDER_BYTES * 3 }, raw: {} }, 'response',
+    { highlight: escapeHTML, browserRender: true, downloadHref: () => '' });
+  assert.ok(html.includes('not rendered'));
+  assert.ok(html.includes('data-fd-browser-render'));
+});
+
 test('renderFlowBody: missing data yields a loading placeholder, unknown tab yields empty', () => {
   assert.ok(renderFlowBody({ id: 7, detail, raw: {} }, 'request', { highlight: escapeHTML }).includes('Loading'));
   assert.equal(renderFlowBody({ id: 7, detail }, 'nope', {}), '');

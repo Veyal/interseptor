@@ -1,8 +1,8 @@
 # Interseptor website design
 
 The website at `https://veyal.github.io/interseptor/` shares its design language with the main site,
-[veyal](https://veyal.github.io): Kirby's Dream Land, grown up. Kirby art carries the personality
-and the layout stays disciplined. The landing page plays once, and the docs stay calm. Every page
+[veyal](https://veyal.github.io): Kirby's Dream Land, grown up. Since the user-approved Packet Isles
+redesign (section 10), the landing page opens on an illustrated map and the docs stay calm. Every page
 links back to veyal from the header, the drawer and the footer, marked with a Warp Star.
 
 Design read: a product landing page and documentation for pentesters and agent-driven security
@@ -11,11 +11,11 @@ testing, in a soft pastel language that stays legible and credible.
 ## 1. Visual theme and atmosphere
 
 A pink-tinted Cloud ground, Blush bands, puffy shapes and Plum Ink text. Hierarchy comes from bands,
-not outlines: Sky for the landing hero, Dream Night for the product recording, code and the footer,
+not outlines: the Packet Isles panorama for the landing hero, Dream Night for the product recording, code and the footer,
 Blush and Cloud for reading. Surfaces have a 1px hairline at most; the Kirby art has the outlines.
 There is one playful moment per page:
 
-- On the landing page, Kirby inhales a request into the hold tray (inhale pose, then cheeks-full).
+- On the landing page, in the existing demo, Kirby inhales a request into the hold tray (inhale pose, then cheeks-full).
   Forward makes Kirby spit it out as a Warp Star flying right. Drop makes Kirby swallow it.
 - On docs, nothing moves unless you touch it.
 
@@ -134,7 +134,8 @@ Transparent WebP stickers in `website/assets/img/kirby/`, 640px wide. Use them d
   `clamp(16px, 4vw, 24px)`.
 - Radii: 8 (inline), 12 (inner boxes), 16 (cards, code), 28 (panels, windows, the doc sheet), pill.
 - The header is a 64px sticky bar on Cloud with a hairline.
-- **Landing** sections, in order: Sky hero with the tray and Meadow hills, the real recording (Dream
+- **Landing** sections, in order: the compact map-first Packet Isles hero (section 10) with the
+  existing tray demo below it, the real recording (Dream
   Night, with sparse stars), the workflow (Capture, Replay, Fuzz, Prove, Report, a true sequence so it
   is numbered), capabilities, agents, honest limits, questions, install. Bands alternate Cloud and
   Blush. Section padding is 96px on desktop and 64px on mobile. No stat strip, no gradient, no orb.
@@ -156,7 +157,7 @@ drawer and search palette at 100, and the skip link at 1000.
 - DON'T add 2px outlines, offset shadows, gradients, glass, orbs, or a stat strip of big numbers.
 - DO show the real product: the recording and stills come from the real binary with synthetic
   `*.example.com` data. DON'T build fake screenshots out of divs. The tray is labelled as a toy.
-- DO use one playful moment per page. DON'T animate on scroll or fade sections in.
+- DO use one playful moment per page; the Packet Isles map is scenery, not a second one. DON'T animate on scroll or fade sections in.
 - DO write in plain, specific sentences in sentence case. CTAs say what happens.
 - DON'T use filler verbs, em dashes in new UI copy, game levels, or the author's name as a tagline.
 - DO let colour carry group identity and also print the group name.
@@ -220,3 +221,62 @@ Page structure:
 The build does not use Jekyll. `go run ./tools/docscheck build` renders `docs/*.md` and
 `website/pages/*` through `website/templates/` into a static `_site/` that GitHub Actions deploys.
 Canonical guides live in `docs/`. The navigation and feature data live in `website/data/`.
+
+## 10. Packet Isles redesign
+
+The user-approved whole-website redesign replaces the plain Sky hero and the plain docs header with
+Packet Isles, an original bright day and night panorama kept in `website/assets/img/isles/`. Fredoka
+and Recursive stay.
+
+The scenery is an original Kirby-inspired dimensional world, not generic fantasy: three floating
+green scalloped grass platforms (one per landmark), golden checkered cliffs, puffy gold stars,
+polka-dot hills and a bright sky. Day and night variants keep the same filenames, landmark anchors,
+page links and layout.
+
+- **Hero**: compact and map-first. The panorama carries three landmark links, at 15%, 50% and 83% of
+  its width: Getting started, Proxy & TLS, API & MCP. On mobile the landmarks become a vertical
+  trail of the same three links. The existing demo (the tray) stays beneath the map.
+- **Controls**: tactile, pill-shaped buttons and chips with the existing squish press.
+- **Docs**: a scenic guide header and a trail sidebar. Page content is quieter than the frame, with
+  no extra illustration inside the article.
+- **World throughout each page**: the world is not header-only. A shared layered backdrop (sky, far
+  isles, near ground) is fixed or sticky behind the whole page, so it is still visible at mid-scroll.
+  In front of it sit a raised field-journal reader (the article sheet), trail navigation and floating
+  panels (search palette, outline, tray). Depth comes from these layers, not from extra art.
+- **Motion**: backdrop layers may drift or shift in parallax only under `prefers-reduced-motion:
+  no-preference`. With reduced motion the layers are static and every control stays usable.
+
+### Diorama engine and spatial navigation
+
+- **Engine**: `website/assets/js/world.js`, `website/assets/css/world.css` and
+  `website/templates/base.html` build a 3D diorama. About 20 depth planes sit between `translateZ`
+  -780px and +430px with compensating scale, and a per-plane blur gives depth of field (far and near
+  soft, mid crisp). Pointer tilt is at most 4.5deg, the scroll dolly is normalized across the document
+  height so depth keeps changing to the page end, and day and night share the planes. With
+  `prefers-reduced-motion` there is no tilt, parallax or dolly, and flights jump instantly. Without
+  JavaScript the world is a static backdrop. The engine also centers the active docs trail stop on
+  mobile.
+- **Camera API**: `window.InterseptorWorld` exposes `flyTo(id, opts)`, `tilt(x, y)` and `reset()`.
+  Poses are read from `[data-cam]` elements through `--cam-x`, `--cam-y`, `--cam-z` and `--cam-ry`.
+  A finished flight fires a `world:fly` event on `window`. Plain scrolling never flies the camera.
+- **Landing**: a non-linear "places" hub. A persistent island hopper HUD (keys 1 to 6, arrows and Esc,
+  `aria-current` on the active chip, the active chip revealed on mobile) flies the camera between
+  places with `flyTo`. Each place has floating slabs at varied depth.
+- **Guides**: an island-trail sidebar, a star-map outline with visible h2 labels and a current mark,
+  stepping-stone breadcrumbs and an island-hop pager. Markdown tables render as rounded record rows
+  without grid lines, and the compare table becomes stacked labelled cards on mobile. Headings are
+  not sticky.
+- **Features, reference and 404**: an ability galaxy with constellations that keeps the filter
+  behavior, reference isles at different depths, and a "lost among the isles" 404.
+
+
+| Token | Day | Night | Role |
+|---|---|---|---|
+| `--isle-sky` | `#94d8ff` | `#15193f` | panorama sky and hero ground |
+| `--isle-ink` | `#192954` | `#fff7f9` | text on the isle surfaces |
+| `--isle-sun` | `#ffda55` | `#ffda55` | highlights and focus |
+| `--isle-berry` | `#a31959` | `#ffadd4` | links and accents |
+| `--isle-ground` | `#f1faff` | `#12182f` | surfaces under the map |
+
+The isle tokens are defined once in `website/assets/site.css` like the rest. The panorama is
+decorative (`alt=""`); the landmark and trail links carry the accessible names.

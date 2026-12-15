@@ -807,6 +807,20 @@ hypotheses, not proof: reproduce each one with `send_request`, then file with th
 cross-tenant ids, the baseline is the identity's own object and the action swaps in another identity's
 object id.
 
+To show that the changed request still returned the same data, render both flows as one image:
+
+```json
+{"name": "render_evidence", "arguments": {"kind": "flow_compare", "flowIdA": 21, "flowIdB": 22, "labelA": "Owner", "labelB": "Other customer", "findingId": 1, "role": "result", "proof": "What changed: another customer's session receives the owner's order unchanged."}}
+```
+
+The verdict is `SAME RESPONSE` (byte-identical body), `EQUIVALENT RESPONSE` (equal after ignoring dates,
+request ids, CSRF values and JSON formatting; it names the rules used) or `DIFFERENT RESPONSE`. Quote
+the verdict as written; never call an `EQUIVALENT` result identical. Optional arguments: `ignoreVolatile`
+(default `true`), `side` (`both`, `req`, `res`) and `scale` (1-3). Omit `findingId` to preview without
+attaching. A flow with no response returns `409`. REST: `GET /api/render/flow-compare.png?a=21&b=22`,
+or `POST /api/findings/{id}/evidence-render` with `{"kind":"flow-compare","flowIdA":21,"flowIdB":22}`.
+See [Same-response evidence](findings-and-reporting.md#same-response-evidence-flow-compare).
+
 ### Collections and the runner
 
 Collections hold saved requests, environments, and scripts. Through MCP you can `list_collections`,
@@ -902,7 +916,7 @@ The tables below are generated from the MCP tool registry and the REST route cat
 `go run ./tools/docscheck generate`. Do not edit them by hand.
 
 <!-- docscheck:begin reference -->
-### MCP tools (137)
+### MCP tools (138)
 
 Generated from the MCP tool registry (stdio `interseptor mcp` and `POST /mcp`). Read a tool's JSON Schema with `tools/list`; the table shows the first sentence of its description and its required parameters.
 
@@ -1008,7 +1022,8 @@ Generated from the MCP tool registry (stdio `interseptor mcp` and `POST /mcp`). 
 | `redact_value` | `value` | Describe a secret (bearer token, JWT, bcrypt hash, API key) as {len, sha256_prefix, kind} plus a... |
 | `remove_authz_identity` | `name` | Remove ONE authorization-test identity by name; other identities are untouched. |
 | `remove_finding_poc` | `findingId`, `flowId` | Detach a PoC flow from a finding. |
-| `render_evidence` | `kind` | Render recorded data as an evidence PNG: kind=authz_matrix (identities x requests, pass runId), flow_diff... |
+| `render_evidence` | `kind` | Render evidence from recorded data: flow_compare (flowIdA, flowIdB; labelA/labelB, ignoreVolatile, side)... |
+| `render_flow_browser` | `flowId` | Render a captured flow's response in a REAL headless Chrome at the flow's original URL and capture... |
 | `render_flow_preview` | `flowId` | Render a captured flow as an Interseptor-styled HTTP request/response PNG. |
 | `render_intruder_preview` | `kind` | Render a recorded Intruder run as a PNG: kind=timeline (rate-limit/lockout waterfall), distribution... |
 | `restore_finding_revision` | `id`, `revisionId` | Restore a selected historical finding version, including a deleted finding. |
@@ -1150,7 +1165,7 @@ Generated from the `create_finding` input schema. `update_finding` accepts the s
 | `verificationInstructions` | string | when status is needs_verification: exact steps for the human |
 | `why` | string | why this is a vulnerability — which security property breaks |
 
-### REST routes (308)
+### REST routes (311)
 
 Generated from the route catalog served by `GET /api/reference`. Paths are relative to the control address (default `http://127.0.0.1:9966`). `{name}` is a path parameter.
 
@@ -1263,6 +1278,7 @@ Generated from the route catalog served by `GET /api/reference`. Paths are relat
 | DELETE | `/api/findings/{id}` | Permanently delete a finding |
 | GET | `/api/findings/{id}` | Get one canonical finding with typed blocks, proof/provenance, PoC flows, tags, structured readiness, and... |
 | PATCH | `/api/findings/{id}` | Update only sent finding fields. |
+| POST | `/api/findings/{id}/browser-render` | Render the flow's captured response in a real headless Chrome, then atomically attach the screenshot with... |
 | POST | `/api/findings/{id}/evidence-render` | Render and atomically attach a generated evidence PNG with source=evidence_render and a server-stamped... |
 | POST | `/api/findings/{id}/flow-preview` | Render and atomically attach a labeled HTTP PNG with source=flow_preview and sourceFlowId. |
 | POST | `/api/findings/{id}/flows` | Attach a captured flow as evidence. |
@@ -1296,6 +1312,7 @@ Generated from the route catalog served by `GET /api/reference`. Paths are relat
 | GET | `/api/flows/{id}/analyze` | Compact AI-friendly summary of a flow |
 | GET | `/api/flows/{id}/auth-timeline` | Read-only auth timeline for a login flow and the same client's following flows (windowSeconds default 120 max... |
 | GET | `/api/flows/{id}/body` | Body bytes only (?side=req\|res) — for download with MIME extension |
+| GET | `/api/flows/{id}/browser-render` | Render the captured response in a real headless Chrome at the flow's original URL and report browser-side... |
 | PUT | `/api/flows/{id}/color` | Set or clear a flow's highlight color. |
 | GET | `/api/flows/{id}/curl` | Reconstruct the flow's request as a runnable curl command |
 | GET | `/api/flows/{id}/decoded` | App-layer message codec decode (?side=req\|res). |
@@ -1391,6 +1408,7 @@ Generated from the route catalog served by `GET /api/reference`. Paths are relat
 | GET | `/api/reference` | Machine-readable route catalog |
 | GET | `/api/render/authz/{runId}` | Authz differential matrix PNG for a run returned by POST /api/authz/run (runId in its response; kept in... |
 | GET | `/api/render/finding-chain.png` | Finding relation chain PNG (?findingId=, width=, format=json) from relatedFindings, max 12 nodes |
+| GET | `/api/render/flow-compare.png` | Same-response evidence PNG: a 2x2 grid (A\|B columns, request above response) of two flows, with the differing... |
 | GET | `/api/render/flow-diff.png` | Flow-vs-flow diff PNG (?a=&b= flow ids, width=, includeBody=1 for redacted body lines, format=json)... |
 | GET | `/api/render/flow-waterfall.png` | Flow timing waterfall PNG (?ids=1,2,3 max 50, width=, format=json); only total duration is recorded |
 | GET | `/api/repeater/history` | Repeater send history |

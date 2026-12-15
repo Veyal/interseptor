@@ -41,8 +41,8 @@ func TestOptionsHTTP2NegotiatesAndRecordsProto(t *testing.T) {
 
 func TestOptionsHTTP2SplitsClientCache(t *testing.T) {
 	snd := newOptSender(t)
-	h1, _ := snd.clientFor(&SendOptions{})
-	h2, _ := snd.clientFor(&SendOptions{HTTP2: true})
+	h1, _ := snd.clientFor(&SendOptions{}, snd.curRoute())
+	h2, _ := snd.clientFor(&SendOptions{HTTP2: true}, snd.curRoute())
 	if h1 == h2 {
 		t.Fatal("HTTP2 flag must not share a client with HTTP/1.1")
 	}

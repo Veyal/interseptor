@@ -3503,6 +3503,9 @@ if($('#selCompare'))$('#selCompare').onclick=()=>openFlowDiff();
     const open=(build)=>import('./evidence-render.js').then(m=>{const p=build(m);return m.open(p.kind,p.params,{opener:renderBtn});}).catch(e=>toastError('Render failed',e));
     const items=[{label:'Waterfall of '+Math.min(ids.length,50)+(ids.length>1?' flows':' flow'),act:()=>open(m=>m.waterfallPreview(ids))}];
     if(ids.length===2)items.push({label:'Diff of the two flows',act:()=>open(m=>m.diffPreview(ids[0],ids[1]))});
+    // Broken Access Control proof: A is the lower id and B the higher one, the
+    // order flow-diff.js's selectedPair uses.
+    if(ids.length===2){const pair=ids.map(Number).sort((a,b)=>a-b);items.push({label:'Compare: same response?',act:()=>open(m=>m.comparePreview(pair[0],pair[1]))});}
     openMenu(0,0,[{head:'RENDER IMAGE',items}],renderBtn);
   };
 }

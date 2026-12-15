@@ -23,7 +23,8 @@ var intruderRenderKinds = map[string]string{
 }
 
 var evidenceRenderKinds = map[string]bool{
-	"authz_matrix": true, "flow_diff": true, "flow_waterfall": true, "finding_chain": true,
+	"authz_matrix": true, "flow_diff": true, "flow_compare": true,
+	"flow_waterfall": true, "finding_chain": true,
 }
 
 // renderedPayload is the JSON a render GET returns; a bare PNG body is also accepted.
@@ -144,25 +145,30 @@ func (s *Server) registerEvidenceRenderTools() {
 		})
 
 	s.add("render_evidence",
-		"Render recorded data as an evidence PNG: kind=authz_matrix (identities x requests, pass runId), flow_diff (pass flowIdA and flowIdB), flow_waterfall (pass flowIds in order) or finding_chain (pass findingIds). "+evidenceRenderDisclaimer+" Without findingId returns alt text, a summary and a base64 data URI; with findingId attaches it to that finding.",
+		"Render evidence from recorded data: flow_compare (flowIdA, flowIdB; labelA/labelB, ignoreVolatile, side) states SAME, EQUIVALENT (volatile ignored) or DIFFERENT; also authz_matrix (runId), flow_diff, flow_waterfall (flowIds), finding_chain (findingIds). "+evidenceRenderDisclaimer+" Without findingId returns alt, summary and a data URI; with it, attaches.",
 		obj(map[string]any{
-			"kind":        p("string", "authz_matrix | flow_diff | flow_waterfall | finding_chain"),
-			"runId":       p("string", "authz run id (authz_matrix)"),
-			"flowIdA":     p("integer", "first flow (flow_diff)"),
-			"flowIdB":     p("integer", "second flow (flow_diff)"),
-			"flowIds":     map[string]any{"type": "array", "items": pt("integer"), "description": "flows in sequence order (flow_waterfall)"},
-			"findingIds":  map[string]any{"type": "array", "items": pt("integer"), "description": "findings to chain (finding_chain)"},
-			"title":       pt("string"),
-			"includeBody": p("boolean", "flow_diff: draw redacted response-body lines (default off: bodies can carry personal data)"),
-			"findingId":   p("integer", "if set, attach the PNG to this finding"),
-			"caption":     pt("string"),
-			"role":        p("string", "context|setup|baseline|action|result|control|retest|observation"),
-			"proof":       p("string", "what the recorded data in this render establishes"),
+			"kind":           pt("string"),
+			"runId":          p("string", "authz run id (authz_matrix)"),
+			"flowIdA":        p("integer", "flow A (flow_diff, flow_compare)"),
+			"flowIdB":        p("integer", "flow B (flow_diff, flow_compare)"),
+			"labelA":         p("string", "compare: A label"),
+			"labelB":         p("string", "compare: B label"),
+			"ignoreVolatile": p("boolean", "compare: ignore volatile values; default true"),
+			"side":           p("string", "compare: both|req|res"),
+			"scale":          p("integer", "compare: 1-3"),
+			"flowIds":        map[string]any{"type": "array", "items": pt("integer"), "description": "waterfall order"},
+			"findingIds":     map[string]any{"type": "array", "items": pt("integer"), "description": "chain order"},
+			"title":          pt("string"),
+			"includeBody":    p("boolean", "flow_diff: redacted body lines (off by default)"),
+			"findingId":      p("integer", "attach the PNG to this finding"),
+			"caption":        pt("string"),
+			"role":           p("string", "context|setup|baseline|action|result|control|retest|observation"),
+			"proof":          p("string", "what the render establishes"),
 		}, "kind"),
 		func(a map[string]any) (string, error) {
 			kind := strings.ToLower(strings.TrimSpace(argStr(a, "kind")))
 			if !evidenceRenderKinds[kind] {
-				return "", fmt.Errorf("kind must be one of authz_matrix, flow_diff, flow_waterfall, finding_chain (got %q)", argStr(a, "kind"))
+				return "", fmt.Errorf("kind must be one of authz_matrix, flow_diff, flow_compare, flow_waterfall, finding_chain (got %q)", argStr(a, "kind"))
 			}
 			lists := map[string][]int{}
 			for _, k := range []string{"flowIds", "findingIds"} {
@@ -175,10 +181,13 @@ func (s *Server) registerEvidenceRenderTools() {
 			if fid := argInt(a, "findingId", 0); fid > 0 {
 				body := map[string]any{"kind": kind, "caption": argStr(a, "caption"),
 					"role": argStr(a, "role"), "proof": argStr(a, "proof")}
-				for _, k := range []string{"runId", "flowIdA", "flowIdB", "title", "includeBody"} {
+				for _, k := range []string{"runId", "flowIdA", "flowIdB", "title", "includeBody", "labelA", "labelB", "side", "scale"} {
 					if v, ok := a[k]; ok && v != nil {
 						body[k] = v
 					}
+				}
+				if v, ok := a["ignoreVolatile"]; ok && v != nil {
+					body["ignoreVolatile"] = argBool(a, "ignoreVolatile", true)
 				}
 				for k, ids := range lists {
 					if _, given := a[k]; given && a[k] != nil {
@@ -191,6 +200,15 @@ func (s *Server) registerEvidenceRenderTools() {
 			q.Set("kind", kind)
 			setIf(q, "runId", argStr(a, "runId"))
 			setIf(q, "title", argStr(a, "title"))
+			setIf(q, "labelA", argStr(a, "labelA"))
+			setIf(q, "labelB", argStr(a, "labelB"))
+			setIf(q, "side", argStr(a, "side"))
+			if n := argInt(a, "scale", 0); n != 0 {
+				q.Set("scale", strconv.Itoa(n))
+			}
+			if v, ok := a["ignoreVolatile"]; ok && v != nil {
+				q.Set("ignore", strconv.FormatBool(argBool(a, "ignoreVolatile", true)))
+			}
 			if argBool(a, "includeBody", false) {
 				q.Set("includeBody", "1")
 			}

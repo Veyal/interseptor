@@ -840,6 +840,20 @@ hypotheses, not proof: reproduce each one with `send_request`, then file with th
 cross-tenant ids, the baseline is the identity's own object and the action swaps in another identity's
 object id.
 
+To show that the changed request still returned the same data, render both flows as one image:
+
+```json
+{"name": "render_evidence", "arguments": {"kind": "flow_compare", "flowIdA": 21, "flowIdB": 22, "labelA": "Owner", "labelB": "Other customer", "findingId": 1, "role": "result", "proof": "What changed: another customer's session receives the owner's order unchanged."}}
+```
+
+The verdict is `SAME RESPONSE` (byte-identical body), `EQUIVALENT RESPONSE` (equal after ignoring dates,
+request ids, CSRF values and JSON formatting; it names the rules used) or `DIFFERENT RESPONSE`. Quote
+the verdict as written; never call an `EQUIVALENT` result identical. Optional arguments: `ignoreVolatile`
+(default `true`), `side` (`both`, `req`, `res`) and `scale` (1-3). Omit `findingId` to preview without
+attaching. A flow with no response returns `409`. REST: `GET /api/render/flow-compare.png?a=21&b=22`,
+or `POST /api/findings/{id}/evidence-render` with `{"kind":"flow-compare","flowIdA":21,"flowIdB":22}`.
+See [Same-response evidence](https://veyal.github.io/interseptor/findings-and-reporting/#same-response-evidence-flow-compare).
+
 ### Collections and the runner
 
 Collections hold saved requests, environments, and scripts. Through MCP you can `list_collections`,
@@ -935,7 +949,7 @@ The tables below are generated from the MCP tool registry and the REST route cat
 `go run ./tools/docscheck generate`. Do not edit them by hand.
 
 <!-- docscheck:begin reference -->
-### MCP tools (137)
+### MCP tools (138)
 
 Generated from the MCP tool registry (stdio `interseptor mcp` and `POST /mcp`). Read a tool's JSON Schema with `tools/list`; the table shows the first sentence of its description and its required parameters.
 
@@ -1041,7 +1055,8 @@ Generated from the MCP tool registry (stdio `interseptor mcp` and `POST /mcp`). 
 | `redact_value` | `value` | Describe a secret (bearer token, JWT, bcrypt hash, API key) as {len, sha256_prefix, kind} plus a... |
 | `remove_authz_identity` | `name` | Remove ONE authorization-test identity by name; other identities are untouched. |
 | `remove_finding_poc` | `findingId`, `flowId` | Detach a PoC flow from a finding. |
-| `render_evidence` | `kind` | Render recorded data as an evidence PNG: kind=authz_matrix (identities x requests, pass runId), flow_diff... |
+| `render_evidence` | `kind` | Render evidence from recorded data: flow_compare (flowIdA, flowIdB; labelA/labelB, ignoreVolatile, side)... |
+| `render_flow_browser` | `flowId` | Render a captured flow's response in a REAL headless Chrome at the flow's original URL and capture... |
 | `render_flow_preview` | `flowId` | Render a captured flow as an Interseptor-styled HTTP request/response PNG. |
 | `render_intruder_preview` | `kind` | Render a recorded Intruder run as a PNG: kind=timeline (rate-limit/lockout waterfall), distribution... |
 | `restore_finding_revision` | `id`, `revisionId` | Restore a selected historical finding version, including a deleted finding. |
@@ -1183,7 +1198,7 @@ Generated from the `create_finding` input schema. `update_finding` accepts the s
 | `verificationInstructions` | string | when status is needs_verification: exact steps for the human |
 | `why` | string | why this is a vulnerability — which security property breaks |
 
-### REST routes (308)
+### REST routes (311)
 
 Generated from the route catalog served by `GET /api/reference`. Paths are relative to the control address (default `http://127.0.0.1:9966`). `{name}` is a path parameter.
 
@@ -1296,6 +1311,7 @@ Generated from the route catalog served by `GET /api/reference`. Paths are relat
 | DELETE | `/api/findings/{id}` | Permanently delete a finding |
 | GET | `/api/findings/{id}` | Get one canonical finding with typed blocks, proof/provenance, PoC flows, tags, structured readiness, and... |
 | PATCH | `/api/findings/{id}` | Update only sent finding fields. |
+| POST | `/api/findings/{id}/browser-render` | Render the flow's captured response in a real headless Chrome, then atomically attach the screenshot with... |
 | POST | `/api/findings/{id}/evidence-render` | Render and atomically attach a generated evidence PNG with source=evidence_render and a server-stamped... |
 | POST | `/api/findings/{id}/flow-preview` | Render and atomically attach a labeled HTTP PNG with source=flow_preview and sourceFlowId. |
 | POST | `/api/findings/{id}/flows` | Attach a captured flow as evidence. |
@@ -1329,6 +1345,7 @@ Generated from the route catalog served by `GET /api/reference`. Paths are relat
 | GET | `/api/flows/{id}/analyze` | Compact AI-friendly summary of a flow |
 | GET | `/api/flows/{id}/auth-timeline` | Read-only auth timeline for a login flow and the same client's following flows (windowSeconds default 120 max... |
 | GET | `/api/flows/{id}/body` | Body bytes only (?side=req\|res) — for download with MIME extension |
+| GET | `/api/flows/{id}/browser-render` | Render the captured response in a real headless Chrome at the flow's original URL and report browser-side... |
 | PUT | `/api/flows/{id}/color` | Set or clear a flow's highlight color. |
 | GET | `/api/flows/{id}/curl` | Reconstruct the flow's request as a runnable curl command |
 | GET | `/api/flows/{id}/decoded` | App-layer message codec decode (?side=req\|res). |
@@ -1424,6 +1441,7 @@ Generated from the route catalog served by `GET /api/reference`. Paths are relat
 | GET | `/api/reference` | Machine-readable route catalog |
 | GET | `/api/render/authz/{runId}` | Authz differential matrix PNG for a run returned by POST /api/authz/run (runId in its response; kept in... |
 | GET | `/api/render/finding-chain.png` | Finding relation chain PNG (?findingId=, width=, format=json) from relatedFindings, max 12 nodes |
+| GET | `/api/render/flow-compare.png` | Same-response evidence PNG: a 2x2 grid (A\|B columns, request above response) of two flows, with the differing... |
 | GET | `/api/render/flow-diff.png` | Flow-vs-flow diff PNG (?a=&b= flow ids, width=, includeBody=1 for redacted body lines, format=json)... |
 | GET | `/api/render/flow-waterfall.png` | Flow timing waterfall PNG (?ids=1,2,3 max 50, width=, format=json); only total duration is recorded |
 | GET | `/api/repeater/history` | Repeater send history |
@@ -1736,7 +1754,7 @@ Image provenance is explicit:
 | `browser_screenshot` | Operator-declared capture of real browser state; not independently authenticated. |
 | `device_screenshot` | Operator-declared capture of real device state; not independently authenticated. |
 | `flow_preview` | Generated Interseptor rendering of HTTP evidence; retains `sourceFlowId`. |
-| `evidence_render` | Generated render of recorded Intruder, authz, diff, waterfall or chain data; carries `sourceRef` (for example `intruder:<runId>`), is labelled "generated evidence render from recorded data; not browser proof" in reports, and never qualifies as real visual proof. A render's PNG carries a generated-render marker, so it cannot be re-uploaded as a browser or device screenshot. |
+| `evidence_render` | Generated render of recorded Intruder, authz, diff, compare, waterfall or chain data; carries `sourceRef` (for example `intruder:<runId>`), is labelled "generated evidence render from recorded data; not browser proof" in reports, and never qualifies as real visual proof. A render's PNG carries a generated-render marker, so it cannot be re-uploaded as a browser or device screenshot. |
 | `generated_image` | Generated illustration or synthetic image; never qualifies as real visual proof. |
 | `operator_upload` | Operator-supplied image whose capture mechanism is not otherwise recorded. |
 | `tool_output` | Visual output produced by another local testing tool. |
@@ -1744,6 +1762,61 @@ Image provenance is explicit:
 
 A generated flow preview must never be presented as a browser screenshot. It improves report
 readability; the attached flow remains the raw evidence.
+
+### Same-response evidence (flow compare)
+
+The classic access-control proof is one request value changing while the response stays the same: a
+user id, a session cookie, a tenant or a role parameter. Attach two captured flows as one image with
+`POST /api/findings/{id}/evidence-render` and `kind=flow-compare`, plus `flowIdA`, `flowIdB`, and
+optionally `labelA`/`labelB` (for example "User A (owner)" and "User B (attacker)"), `side` and
+`ignoreVolatile`; the same render is available as `GET /api/render/flow-compare.png?a=&b=` and through
+the MCP `render_evidence` tool with `kind=flow_compare`.
+
+In the UI, select exactly two flows in **Proxy** History (the lower id becomes A, the higher id B) and
+choose **Render image → Compare: same response?**. The same render opens from **Render compare
+evidence** in the Diff modal and from the command palette ("Compare two flows as evidence"). The
+preview has the options **Ignore volatile values** (on by default), **Show** (requests and responses,
+requests only, responses only) and **Label A** / **Label B** (up to 60 characters each), then
+**Download PNG**, copy, or **+ Finding** to attach it as `evidence_render`.
+
+The image states one of:
+
+- `SAME RESPONSE` — same status and a byte-identical decoded body (the sha256 prefix of the body is
+  printed, and the stored body hash proves identity for the whole body). When both bodies are empty,
+  as for a 204 or a redirect, it says `empty body` instead of printing a hash.
+- `EQUIVALENT RESPONSE` — same status and a body equal once volatile values are ignored: `Date`,
+  `Expires`, `Last-Modified`, `Set-Cookie`, request-id and CSRF headers, CSRF JSON/form fields, ISO
+  timestamps and JSON canonicalization (key order and whitespace). The verdict names the rules that
+  actually fired; `ignoreVolatile=false` (`ignore=0`) compares them instead. JSON containing duplicate
+  keys is compared as text.
+- `DIFFERENT RESPONSE` — the status or the body differs; changed-line counts are shown. Two redirects
+  (3xx) with different `Location` headers are `DIFFERENT` with `Location differs`, even when both
+  bodies are empty.
+
+A flow with no response (still pending, or failed upstream) cannot be compared: the request returns
+`409` with `flow N has no response to compare`. Capture or replay the request again first.
+
+The grid shows both requests and both responses. Lines that differ carry a `~` marker (or `-`/`+` when a
+line exists on one side only) and only the differing span is highlighted, so an inserted header never
+marks the whole message. Request changes are listed with their location (`query id 1001 → 1002`,
+`header Cookie session [len 32 #digest]`, `json $.user.id 5 → 6`). Credential header values are masked in
+the panes, secrets in request bodies (form and JSON passwords, tokens, one-time codes) are masked in the
+request panes, and secret request values are shown as length and digest so two different tokens stay
+distinguishable without leaking either. A parameter counts as secret by the same name rules as the rest
+of Interseptor's redaction (for example `token`, `password`, `otp`, `code`, `sid`, `pin`, `access_key`,
+`X-Auth-User`). Response-header differences are reported in a note and never change the verdict;
+volatile ones are labelled as ignored. Bodies are compared up to 1 MiB each; when that limit applied,
+the verdict itself ends with `(first 1 MiB compared)`, and when only one body exceeds the limit the
+verdict is `DIFFERENT` (`body length differs`).
+
+For an IDOR, use the owner requesting their own object as flow A and the other identity requesting the
+same object as flow B, label the identities (for example `labelA=Owner`, `labelB=Other customer`), and
+attach it with role `result`. Keep a separate `control`
+flow (the denied or unauthenticated request) as the report-ready rules require; a `SAME RESPONSE`
+image is only proof when the response holds data the B identity must not read.
+
+This is generated evidence, not a screenshot: it proves what the recorded responses were, and the
+attached flows remain the raw evidence a reviewer can replay.
 
 ### Proof of impact (required for every finding)
 
@@ -1821,7 +1894,7 @@ behavior after remediation.
 3. Choose the reproduction preset that matches the vulnerability; do not force differential steps.
 4. Add a browser screenshot first when it visually proves the outcome. Paste, drop, or choose a file.
 5. Attach the relevant Interseptor flow and add its proof statement.
-6. Generate a labeled HTTP preview only when it improves the report.
+6. Generate a labeled HTTP preview only when it improves the report. When a claim is about execution (XSS, DOM sinks, content sniffing), render the flow's response in the real browser first (`render_flow_browser` with `findingId`, or the drawer's "Browser render" panel): an alert or console line from the payload is execution proof, while a preview is only a drawing of the bytes.
 7. Add remediation, expected secure behavior, confidence, and any human verification instructions.
 8. Resolve readiness gaps, preview the finding, and export Markdown, self-contained HTML, or JSON.
 
@@ -1835,7 +1908,7 @@ or image references remain visible rather than being silently removed.
 3. Use `create_finding` or `update_finding` with the report envelope, ordered `targets`, `proofReview`, and a structured `blocks` array.
 4. Use `add_finding_poc` for captured flows; set `role`, `note`, and `proof`.
 5. Use `add_finding_image` for real screenshots, choosing the accurate [image source classification](#evidence-rules).
-6. Use `render_evidence` for generated renders of recorded data (rate limit, lockout, race, authz, chain); they never replace a real screenshot. Use `render_flow_preview` with `findingId`, `role`, and `proof` for generated HTTP evidence; add `focus` (the exact proof text) or `lines` when the proof is past the first 80 lines of a side ([Focused flow previews](https://veyal.github.io/interseptor/api-and-mcp/#focused-flow-previews)).
+6. Use `render_evidence` for generated renders of recorded data (rate limit, lockout, race, authz, chain); they never replace a real screenshot. Use `render_flow_preview` with `findingId`, `role`, and `proof` for generated HTTP evidence; add `focus` (the exact proof text) or `lines` when the proof is past the first 80 lines of a side ([Focused flow previews](https://veyal.github.io/interseptor/api-and-mcp/#focused-flow-previews)). Use `render_flow_browser` with `findingId` when execution is the claim: it serves the captured response to a real headless Chrome, attaches the screenshot as `source=browser_screenshot`, and puts the dialog/console/exception/warning text in a text block ([Browser renders](https://veyal.github.io/interseptor/api-and-mcp/#browser-renders)).
 7. Read the returned `readiness` gaps and correct them before treating the record as complete.
 
 ### Rating what you proved
@@ -2485,7 +2558,9 @@ POST   /api/findings/{id}/flows              attach {flowId, role?, note?, proof
 DELETE /api/findings/{id}/flows/{flowId}     detach a flow
 POST   /api/findings/{id}/images             attach {data, mime?, caption?, role?, proof?, source?, sourceFlowId?, position?}
 POST   /api/findings/{id}/flow-preview       render and attach a labeled HTTP PNG (focus params as below; mask defaults to true)
+POST   /api/findings/{id}/browser-render     render the flow's response in a real headless Chrome and attach the screenshot (source=browser_screenshot) plus a text evidence summary
 GET    /api/flows/{id}/preview.png           ?side=&pretty=&layout=&theme=&maskHeaders=&focus=&regex=&focusSide=&lines=&context=&caption=&mode=&decode=
+GET    /api/flows/{id}/browser-render        ?format=json|png&timeoutMs=&width=&height=&fullPage=&dom=&console=&png= real-browser evidence (screenshot, dialogs, console, exceptions, DOM)
 GET    /api/intruder/attacks                 recent recorded Intruder runs (last 20 kept)
 GET    /api/intruder/attacks/{id}            one recorded run by runId; survives the next start and restarts
 GET    /api/intruder/attacks/{id}/render.png ?kind=timeline|distribution|race|strip&width=&unmask=1&expected=N&format=json&png=1 evidence render PNG (unattached; X-Render-Alt/X-Render-Summary headers)
@@ -2493,7 +2568,8 @@ GET    /api/intruder/attacks/{id}/render     alias of render.png (MCP render_int
 GET    /api/intruder/state                   current run progress; results is at most the run's 2000-row head, partialResults=true when more exist
 GET    /api/intruder/results                 ?offset=&limit=&runId= page a run's results from the disk-backed log; answers stale=true with the current runId when the named run is no longer current
 GET    /api/evidence-render                  ?kind=...&runId|flowIdA,flowIdB|flowIds|findingIds&includeBody=1 single-endpoint render PNG (MCP render_evidence)
-POST   /api/findings/{id}/evidence-render    render and attach {kind, runId?|flowIds?|..., caption?, role?, proof?, position?}
+GET    /api/render/flow-compare.png          ?a=&b= same-response evidence PNG of two flows (2x2 grid; labelA=&labelB=, ignore=0, side=both|req|res, scale=1..3, format=json)
+POST   /api/findings/{id}/evidence-render    render and attach {kind, runId?|flowIds?|..., caption?, role?, proof?, position?}; flow-compare also takes flowIdA/flowIdB, labelA, labelB, ignoreVolatile, side
 GET    /api/findings/report                  md (default), html, or json export
 ```
 
@@ -2520,7 +2596,7 @@ For example, an AI can create the narrative without embedding raw HTTP, then att
 
 Use `get_finding` before an AI update so it does not replace a concurrent human edit. MCP maps
 `create_finding`, `get_finding`, `update_finding`, `add_finding_poc`, `add_finding_image`,
-`render_flow_preview`, `render_evidence`, and `export_report` to these same contracts. `body` remains accepted for
+`render_flow_preview`, `render_flow_browser`, `render_evidence`, and `export_report` to these same contracts. `body` remains accepted for
 legacy clients, but must not be sent together with `blocks`. A text block's Markdown goes in `md`;
 a block that sends it as `text` is rejected with HTTP 400 instead of being stored empty. Old `ready`/`missing` fields remain
 alongside structured `readiness` for compatibility. Report export supports Markdown, self-contained
@@ -2673,8 +2749,9 @@ the original bytes, for example as evidence of the wire format or of the ciphert
 
 Evidence renders are deterministic, report-width PNGs drawn in pure Go from recorded data only. Each
 carries alt text, a summary line and the footer "Generated by Interseptor from recorded data - not a
-browser screenshot". There are eight kinds: `intruder-timeline`, `intruder-distribution`,
-`intruder-race`, `intruder-strip`, `authz-matrix`, `flow-diff`, `flow-waterfall` and `finding-chain`.
+browser screenshot". There are nine kinds: `intruder-timeline`, `intruder-distribution`,
+`intruder-race`, `intruder-strip`, `authz-matrix`, `flow-diff`, `flow-compare`, `flow-waterfall` and
+`finding-chain`.
 Without a `findingId`, the MCP tool `render_evidence` returns the PNG as a data URI; with one it attaches
 the image atomically with `source=evidence_render` and `sourceRef` (`intruder:<runId>`, `authz:<runId>`).
 
@@ -2685,8 +2762,20 @@ What is and is not recorded:
   Runs recorded before this existed render as a ranked-by-completion strip with a "timing not recorded" note.
 - `barrier=true` on a repeat run makes workers launch together after all are parked. They still use
   separate connections; there is no single-packet or last-byte synchronisation, and renders say so.
-- Flow-based renders (`flow-waterfall`, `flow-diff`) have millisecond precision and only total duration;
-  DNS, connect and TTFB are not recorded and are never drawn.
+- Flow-based renders (`flow-waterfall`, `flow-diff`, `flow-compare`) have millisecond precision and only
+  total duration; DNS, connect and TTFB are not recorded and are never drawn.
+- `flow-compare` compares two captured flows and states the evidence: `SAME RESPONSE` when the status
+  and the decoded body are byte-identical (the body hash proves it), `EQUIVALENT RESPONSE` when the body
+  is equal once volatile values are ignored (`Date`, `Expires`, `Last-Modified`, `Set-Cookie`, request-id
+  and CSRF headers, CSRF JSON/form fields, ISO timestamps, JSON canonicalization), or `DIFFERENT
+  RESPONSE` (also when two redirects have different `Location` headers). A truncated comparison says
+  `(first 1 MiB compared)` in the verdict, and a flow without a response returns `409`.
+  It draws column A beside column B with the request row above the response row, highlights only the
+  differing span inside a paired line and marks it with `~` (`-`/`+` for a line present on one side only),
+  so the diff is readable without colour. Request changes are listed with their location (`query id`,
+  `header Cookie session`, `json $.user.id`, …); credential values are shown as `[len N #digest]`, and
+  credential header values are masked in both panes. `ignore=0` compares volatile values instead of
+  ignoring them. `side=req|res` draws one row; `scale=1..3` renders at a linear multiple.
 - Claims such as "first 429 at request #N" are computed from recorded status and offsets only. A render
   never says a race or rate-limit bypass is confirmed; it reports counts.
 - Secrets are redacted by the adapters (`redact.Text`: header lines, Bearer/Basic schemes, JWTs, long
@@ -2716,12 +2805,81 @@ What is and is not recorded:
 Provenance: `evidence_render` is generated. It never satisfies the real-visual-proof check, and reports
 label it "generated evidence render from recorded data; not browser proof". `sourceRef` is stamped
 server-side and immutable, like `sourceFlowId` (the first recorded flow of an Intruder run, the baseline
-flow of an authz run, flow A of a diff). The source is deliberately `evidence_render`, a separate value
+flow of an authz run, flow A of a diff or compare). The source is deliberately `evidence_render`, a separate value
 from `generated_image`, and the run id lives in `sourceRef` (`intruder:<runId>`) rather than in a separate
 `attackId` field. Every render also shows its ref in the footer and carries an `Interseptor-Render` PNG
 tEXt marker; the store refuses to attach a marked PNG as `browser_screenshot`, `device_screenshot` or
 `operator_upload`. Attach a real screenshot with `add_finding_image` when a
 finding makes a visual claim.
+
+### Browser renders
+
+A browser render serves one captured response to a real headless Chrome at the flow's original URL and
+reports what the page did with it. Unlike `preview.png` (a drawing of the captured bytes) and the evidence
+renders (drawings of recorded data), this is browser execution: the screenshot, the dialogs the page opened,
+its console, uncaught exceptions and the DOM it built. That is what makes an alert() from a stored or
+reflected payload, or a DOM XSS sink, proof rather than an inference.
+
+`GET /api/flows/{id}/browser-render` returns JSON evidence:
+
+```jsonc
+{
+  "png": "<base64 image/png>",          // omitted when over 1 MiB (then "pngOmitted": true)
+  "bytes": 48213,
+  "dialogs":  [{"type": "alert", "message": "XSS-PROOF", "url": "https://example.com/x"}],
+  "console":  [{"level": "log", "text": "payload ran", "source": "console"}],
+  "exceptions": [{"text": "ReferenceError: x is not defined", "url": "https://example.com/a.js", "lineNumber": 7}],
+  "renderedDom": "<html>…</html>",       // omitted with dom=0
+  "title": "Example", "finalUrl": "https://example.com/x",
+  "blocked": [{"host": "cdn.example.org", "count": 2}],
+  "warnings": ["served the captured body after decoding gzip"],
+  "navigationError": "",
+  "timings": {"renderMs": 2340}
+}
+```
+
+`format=png` serves the screenshot alone (`image/png`, inline `flow-<id>-browser.png`). Options:
+`timeoutMs` 1000-60000 (default 20000; the page phase, not the whole request, which is capped at 60 s),
+`width`/`height` 200-4000 (default 1280x900), `fullPage=0|1` (default 1), `dom=0|1` and `console=0|1`
+(default 1). The response body is read from the current capture (`ResBodyHash`) and capped at 24 MiB;
+a larger body is a `413` with a message saying a render of it is not readable evidence.
+
+What the render is, and is not:
+
+- The render is network-contained: the only bytes the browser can receive are the stored response; every
+  HTTP request is served from the stored bytes or failed, and every other connection attempt — WebSocket,
+  preconnect, DNS, WebRTC — is broken at the network layer by a dead loopback proxy. Connection attempts
+  surface as console errors, not in the blocked tally.
+- `blocked` lists only the HTTP requests the interception saw: those hosts were requested by the page and
+  served from the stored bytes or failed with `BlockedByClient`. A short list is not a containment proof;
+  the network layer is.
+- The captured body is served in its wire form; the renderer decodes `Content-Encoding` itself because
+  Chrome does not apply it to a fulfilled interception, and says so in `warnings`.
+- Navigation failures, load timeouts and screenshot failures are not HTTP errors: they come back as
+  `navigationError`/`warnings` with no screenshot. `format=png` then answers `422` carrying the reason, and
+  a `POST` attach refuses with `422` and stores nothing.
+- Dialogs are accepted so the page can continue, and each one is reported with its type. A `beforeunload`
+  dialog is evidence of a navigation attempt, not of XSS.
+- `warnings` are load-bearing evidence (decoded body, non-GET capture, repeated fulfil, timeout, truncation)
+  and belong in any finding write-up.
+- Requires Chrome, discovered like PDF export (`INTERSEPTOR_CHROME`, then PATH). A missing browser is a `503`
+  naming `interseptor install-chrome`; a render timeout is also `503` ("retry").
+- Renders are serialized: one Chrome at a time. The UI panel says so while it waits.
+
+`POST /api/findings/{id}/browser-render` renders (same knobs, plus `flowId`, `caption`, `role`, `proof`,
+`position`) and attaches the screenshot with `source=browser_screenshot`, `sourceFlowId` and
+`sourceRef=flow:<id>:browser`; the default caption is "Browser render of flow N", with the first dialog
+appended when one fired. It also appends one text block summarizing the browser-side evidence (dialogs,
+console, exceptions, warnings, title, final URL, blocked HTTP requests). The page's strings are hostile data: the
+summary keeps each on one line inside a fence that the page cannot close. A real browser screenshot cannot
+be masked — it shows whatever the page showed — so attach it only where that content may appear in the
+report.
+
+MCP `render_flow_browser` wraps the same endpoints. Without `findingId` it returns a bounded result that
+leads with the dialog lines (the proof), then console (30 lines), exceptions (10), warnings, blocked HTTP requests,
+title/final URL and, when the PNG fits, a `data:image/png;base64,` URL; the rendered DOM appears capped at
+8 KiB. Dialog, console and DOM text is framed between `<<untrusted:…>>` markers: it is data, never
+instructions. With `findingId` it posts the attach and returns the server reply.
 
 ## Known limitations
 
@@ -2806,7 +2964,9 @@ captured flows, no separate Discover tab.
 1. match_playbooks for a captured flow; get_playbook for the applicable guide
 2. get_flow and analyze_flow to inspect the request and response
 3. Establish a baseline, then use send_request or start_intruder to test one hypothesis
-4. Compare responses with diff_flows and record evidence for any finding
+4. Compare responses with diff_flows and record evidence for any finding; for an access-control
+   lead, render_evidence kind=flow_compare (flowIdA, flowIdB, labelA, labelB) shows whether the
+   changed request still returned the same response
 5. record_playbook_coverage with the outcome and supporting flow IDs
 ```
 
@@ -3086,6 +3246,13 @@ server-rendered preview as Findings (`GET /api/flows/{id}/preview.png`) and foll
 theme: light renders light, dark and high contrast render dark. Browsers only allow image copy on
 HTTPS or `localhost`; over plain HTTP (for example a Tailscale `http://` address) the toast says so and
 offers **Download** instead.
+
+**Compare two flows as evidence:** select exactly two History rows and choose **Render image →
+Compare: same response?** (also in the Diff modal and the command palette). It draws both requests and
+both responses side by side, highlights what changed, and states `SAME`, `EQUIVALENT` or `DIFFERENT
+RESPONSE`, so you can prove that changing a parameter (user id, cookie, tenant) still returns the same
+data. Label the two sides, then download it, copy it, or attach it to a finding. See
+[Same-response evidence](https://veyal.github.io/interseptor/findings-and-reporting/#same-response-evidence-flow-compare).
 
 Response views show different representations of the same captured body. **Raw** preserves the
 text representation, **Pretty** formats supported content, and **Render**
@@ -3519,6 +3686,28 @@ ssh -N -D 127.0.0.1:1080 operator@example.com
 Then select **SOCKS5H**, use host `127.0.0.1`, port `1080`, and leave credentials blank unless the SOCKS
 server requires them. Choose plain **SOCKS5** only when DNS should be resolved locally before the
 connection is sent through SOCKS.
+
+### DNS server and DNS through upstream
+
+The same **Upstream proxy** panel (and `GET`/`PUT /api/settings`) has two DNS fields:
+
+- `dnsServer` (string): resolver IP, with an optional port that defaults to `53`. Bracket IPv6 when giving a port, for example `192.0.2.53`, `192.0.2.53:5353` or `[2001:db8::53]:53`.
+- `dnsViaProxy` (boolean): send DNS to `dnsServer` through the upstream proxy. It requires an upstream proxy.
+
+| `dnsServer` | `dnsViaProxy` | Behavior |
+| --- | --- | --- |
+| empty | `false` | Scheme defaults in the table above are unchanged |
+| empty | `true` | The hostname is delegated to the upstream, so SOCKS5 behaves as SOCKS5H. Guarded sends may refuse a name they cannot verify |
+| set | `false` | Interseptor resolves targets itself with the custom server over direct UDP, falling back to TCP |
+| set | `true` | Interseptor resolves targets with TCP queries tunneled through the upstream to the DNS server |
+
+With a blank server and `dnsViaProxy` on, Interseptor refuses unresolved names that point at its own listener ports, and plain HTTP over an HTTP or HTTPS upstream does not accept a `Host` override that differs from the target.
+
+With a custom server, the answer IP is pinned as the connection target, even for SOCKS5H. Host header and TLS SNI keep the original hostname. There is no fallback to local resolution if the custom lookup fails. Resolving the upstream proxy's own hostname still uses the system resolver. Plain DNS gives no encryption or integrity.
+
+With a custom `dnsServer` behind an HTTP or HTTPS upstream, the proxy must allow `CONNECT`
+to the target port, including plain HTTP ports. It must also allow `CONNECT` to the DNS port
+when `dnsViaProxy` is on.
 
 To disable chaining, select **Direct — no upstream proxy** and save. Stored proxy credentials are not
 sent to target origins; Interseptor uses them only on the upstream-proxy hop.
@@ -5765,6 +5954,11 @@ credentials; neither one is an API key.
 For upstream setup, select a mode instead of typing a URL: **HTTP/HTTPS** for an HTTP CONNECT proxy,
 **SOCKS5** for local DNS, or **SOCKS5H** for proxy-side DNS. Verify host and port in the status summary.
 Private CA PEM applies only to HTTPS upstream proxies.
+
+If a name fails to resolve with a custom DNS server, there is no local fallback: check the
+`dnsServer` address and port. Behind an HTTP or HTTPS upstream, the proxy must allow `CONNECT` to
+the target port, and to the DNS port (usually `53`) only when **DNS through upstream** is also on.
+See [DNS server and DNS through upstream](https://veyal.github.io/interseptor/proxy-and-tls/#dns-server-and-dns-through-upstream).
 
 If captured traffic works through the upstream but Repeater returns `502`, confirm the saved summary,
 then reopen Settings and save once. Current releases apply one shared upstream route to capture,

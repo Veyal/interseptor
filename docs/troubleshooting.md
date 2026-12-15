@@ -46,6 +46,11 @@ For upstream setup, select a mode instead of typing a URL: **HTTP/HTTPS** for an
 **SOCKS5** for local DNS, or **SOCKS5H** for proxy-side DNS. Verify host and port in the status summary.
 Private CA PEM applies only to HTTPS upstream proxies.
 
+If a name fails to resolve with a custom DNS server, there is no local fallback: check the
+`dnsServer` address and port. Behind an HTTP or HTTPS upstream, the proxy must allow `CONNECT` to
+the target port, and to the DNS port (usually `53`) only when **DNS through upstream** is also on.
+See [DNS server and DNS through upstream](proxy-and-tls.md#dns-server-and-dns-through-upstream).
+
 If captured traffic works through the upstream but Repeater returns `502`, confirm the saved summary,
 then reopen Settings and save once. Current releases apply one shared upstream route to capture,
 Repeater, Intruder, login macros, and custom-check sends. The Repeater flow's error field

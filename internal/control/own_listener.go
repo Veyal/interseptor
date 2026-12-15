@@ -29,7 +29,7 @@ func (h *Hub) isOwnListener(f *store.Flow) bool {
 	if !isLocalLiteralHost(f.Host) {
 		return false
 	}
-	for _, addr := range []string{h.GetSelfAddr(), h.currentProxyAddr()} {
+	for _, addr := range append([]string{h.GetSelfAddr(), h.currentProxyAddr()}, h.protectedSelfAddrs()...) {
 		if _, port, err := net.SplitHostPort(addr); err == nil {
 			if n, err := strconv.Atoi(port); err == nil && n == f.Port {
 				return true
