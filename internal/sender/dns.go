@@ -58,9 +58,11 @@ func (s *Sender) curRoute() *route {
 // transports bound to the old one. Requests already in flight finish on the
 // route they started with.
 func (s *Sender) updateRoute(mut func(*route)) {
-	cur := s.curRoute()
 	s.routeMu.Lock()
-	cur = s.route.Load()
+	cur := s.route.Load()
+	if cur == nil {
+		cur = &route{}
+	}
 	n := *cur
 	n.id++
 	mut(&n)
